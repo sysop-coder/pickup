@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>考卷袋 QR Code 標籤 A4 列印｜豐東國中</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="firebase-config.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #0d1117; color: #f0f6fc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    .toolbar {
+      position: sticky; top: 0; z-index: 20;
+      background: #161b22; border-bottom: 1px solid #30363d;
+      padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 12px;
+      align-items: center; justify-content: space-between;
+    }
+    .group { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .inp, select {
+      padding: 8px 12px; border-radius: 8px; border: 1px solid #30363d;
+      background: #0d1117; color: #fff; font-size: 0.95rem;
+    }
+    .btn {
+      padding: 9px 16px; border-radius: 8px; border: 1px solid #30363d;
+      background: #2f81f7; color: #fff; font-weight: 700; cursor: pointer; font-size: 0.95rem;
+      text-decoration: none;
+    }
+    .btn-green { background: #2ea043; border-color: #2ea043; }
+    .btn-gray { background: #21262d; }
+
+    /* A4 Preview Canvas */
+    .preview-wrap {
+      padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 20px;
+    }
+    .a4-page {
+      width: 210mm; min-height: 297mm; background: #ffffff; color: #000000;
+      padding: 10mm; box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+      display: grid; gap: 4mm; align-content: start;
+    }
+    .a4-page.layout-12 {
+      grid-template-columns: repeat(3, 1fr);
+      grid-auto-rows: 65mm;
+    }
+    .a4-page.layout-15 {
+      grid-template-columns: repeat(3, 1fr);
+      grid-auto-rows: 52mm;
+    }
+    .label-card {
+      border: 1.5px dashed #666; border-radius: 4mm;
+      padding: 3.5mm; display: flex; flex-direction: column;
+      align-items: center; justify-content: space-between;
+      background: #fff; page-break-inside: avoid; break-inside: avoid;
+    }
+    .label-school {
+      font-size: 9.5pt; font-weight: 700; color: #333; letter-spacing: 1px;
+    }
+    .label-mid {
+      display: flex; align-items: center; justify-content: center; gap: 4mm; width: 100%;
+    }
+    .label-code {
+      font-size: 34pt; font-weight: 900; letter-spacing: 1px; color: #000;
+      line-height: 1; font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+    }
+    .layout-15 .label-code { font-size: 28pt; }
+    .qr-box {
+      width: 30mm; height: 30mm; display: flex; align-items: center; justify-content: center;
+    }
+    .layout-15 .qr-box { width: 25mm; height: 25mm; }
+    .qr-box img, .qr-box canvas { width: 100% !important; height: 100% !important; }
+    .label-foot {
+      font-size: 8.5pt; color: #555; border-top: 1px solid #ddd; width: 100%;
+      text-align: center; padding-top: 1.5mm;
+    }
+
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      body { background: #fff; }
+      .toolbar { display: none !important; }
+      .preview-wrap { padding: 0; gap: 0; }
+      .a4-page {
+        box-shadow: none; margin: 0; page-break-after: always; break-after: page;
+        height: 297mm; overflow: hidden;
+      }
+      .a4-page:last-child { page-break-after: auto; break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="group">
+    <strong>🖨️ 豐東國中 考卷袋 QR Code 標籤列印</strong>
+    <select id="gradeFilter">
+      <option value="ALL">全部年級（預設 74 班）</option>
+      <option value="7">僅七年級</option>
+      <option value="8">僅八年級</option>
+      <option value="9">僅九年級</option>
+    </select>
+    <select id="layoutMode">
+      <option value="12">每頁 12 張（3×4 大標籤，最易掃描）</option>
+      <option value="15">每頁 15 張（3×5 省紙版）</option>
+    </select>
+    <input id="customClasses" class="inp" style="width:220px;" placeholder="補印指定班級（例：705,812）" />
+    <button id="btnRender" class="btn">重新排版</button>
+  </div>
+  <div class="group">
+    <button id="btnPrint" class="btn btn-green">🖨️ 列印 / 另存 PDF</button>
+    <a href="dashboard.html" class="btn btn-gray">返回看板</a>
+  </div>
+</div>
+
+<div id="previewWrap" class="preview-wrap"></div>
+
+<script>
+(function () {
+  const Core = window.ExamCore;
+  const db = Core.initFirebase();
+  let classCounts = Object.assign({}, Core.DEFAULT_CLASS_COUNTS);
+
+  function loadCountsAndRender() {
+    if (!db) {
+      try {
+        const cached = JSON.parse(localStorage.getItem('fdjh_exam_cache_v1') || 'null');
+        if (cached?.termData?.meta?.classCounts) classCounts = cached.termData.meta.classCounts;
+      } catch (e) {}
+      renderPages();
+      return;
+    }
+    db.ref('config/activeTerm').once('value').then(snap => {
+      const term = snap.val() || '115-1';
+      return db.ref(`terms/${term}/meta/classCounts`).once('value');
+    }).then(snap => {
+      if (snap.val()) classCounts = snap.val();
+      renderPages();
+    }).catch(() => renderPages());
+  }
+
+  function getSelectedClasses() {
+    const custom = document.getElementById('customClasses').value.trim();
+    if (custom) {
+      return custom.split(/[\s,、]+/).map(s => s.trim()).filter(s => /^\d{3}$/.test(s));
+    }
+    const gFilter = document.getElementById('gradeFilter').value;
+    const all = Core.getAllClassCodes(classCounts);
+    if (gFilter === 'ALL') return all;
+    return all.filter(c => c.startsWith(gFilter));
+  }
+
+  function renderPages() {
+    const codes = getSelectedClasses();
+    const perPage = Number(document.getElementById('layoutMode').value);
+    const wrap = document.getElementById('previewWrap');
+    wrap.innerHTML = '';
+
+    if (!codes.length) {
+      wrap.innerHTML = '<p style="color:#8b949e;">查無符合條件的班級代碼</p>';
+      return;
+    }
+
+    for (let i = 0; i < codes.length; i += perPage) {
+      const slice = codes.slice(i, i + perPage);
+      const page = document.createElement('div');
+      page.className = `a4-page layout-${perPage}`;
+
+      slice.forEach(code => {
+        const card = document.createElement('div');
+        card.className = 'label-card';
+        const qrId = `qr_${code}_${i}`;
+        card.innerHTML = `
+          <div class="label-school">豐東國中 定期考考卷袋</div>
+          <div class="label-mid">
+            <div class="label-code">${code}</div>
+            <div id="${qrId}" class="qr-box"></div>
+          </div>
+          <div class="label-foot">領卷請先掃描確認監考教師（建議使用霧面護貝）</div>
+        `;
+        page.appendChild(card);
+
+        setTimeout(() => {
+          const el = document.getElementById(qrId);
+          if (el) {
+            new QRCode(el, {
+              text: code,
+              width: 140,
+              height: 140,
+              colorDark: '#000000',
+              colorLight: '#ffffff',
+              correctLevel: QRCode.CorrectLevel.H
+            });
+          }
+        }, 0);
+      });
+
+      wrap.appendChild(page);
+    }
+  }
+
+  document.getElementById('btnRender').onclick = renderPages;
+  document.getElementById('gradeFilter').onchange = renderPages;
+  document.getElementById('layoutMode').onchange = renderPages;
+  document.getElementById('btnPrint').onclick = () => window.print();
+
+  loadCountsAndRender();
+})();
+</script>
+</body>
+</html>

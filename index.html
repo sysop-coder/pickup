@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>定期考領卷掃描站｜豐東國中</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="firebase-config.js"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --panel-2: #1f2630;
+      --border: #30363d;
+      --text: #f0f6fc;
+      --muted: #8b949e;
+      --green: #2ea043;
+      --green-bright: #39d353;
+      --blue: #2f81f7;
+      --orange: #f0883e;
+      --red: #f85149;
+      --amber: #d29922;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      overflow: hidden;
+    }
+    .app {
+      display: flex; flex-direction: column; height: 100dvh; width: 100%;
+    }
+    /* Top Header */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+      gap: 10px; flex-shrink: 0; z-index: 20;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem;
+    }
+    .status-dot {
+      width: 11px; height: 11px; border-radius: 50%; background: var(--amber);
+      box-shadow: 0 0 8px var(--amber); flex-shrink: 0;
+    }
+    .status-dot.online { background: var(--green-bright); box-shadow: 0 0 8px var(--green-bright); }
+    .rule-bar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
+    }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; background: var(--panel-2);
+      border: 1px solid var(--border); font-size: 0.92rem; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .pill.accent { border-color: var(--blue); color: #79c0ff; }
+    .pill.shift { border-color: var(--orange); color: #ffa657; }
+    .pill.btn-lock { cursor: pointer; }
+    .pill.btn-lock:active { transform: scale(0.96); }
+
+    /* Main Content: responsive portrait/landscape */
+    .main {
+      flex: 1; display: flex; flex-direction: column; min-height: 0;
+    }
+    @media (min-width: 900px) and (orientation: landscape) {
+      .main { flex-direction: row; }
+      .camera-zone { flex: 1.15; height: 100%; }
+      .result-zone { flex: 0.85; height: 100%; border-left: 1px solid var(--border); border-top: none !important; }
+    }
+
+    /* Camera Viewport */
+    .camera-zone {
+      position: relative; flex: 1.05; background: #000; overflow: hidden;
+      display: flex; align-items: center; justify-content: center; min-height: 240px;
+    }
+    #video {
+      width: 100%; height: 100%; object-fit: cover;
+    }
+    #overlay {
+      position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+    }
+    .cam-float-top {
+      position: absolute; top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center; z-index: 10;
+    }
+    .icon-btn {
+      width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(13,17,23,0.68); color: #fff; font-size: 1.3rem;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+    .icon-btn.active { background: var(--green); border-color: var(--green-bright); }
+    .icon-btn:active { transform: scale(0.93); }
+    .cam-float-left { display: flex; gap: 10px; }
+
+    /* OCR Guide Box */
+    .ocr-guide {
+      position: absolute; width: 260px; height: 100px;
+      border: 2px dashed rgba(255,255,255,0.65); border-radius: 14px;
+      pointer-events: none; display: none; align-items: flex-end; justify-content: center;
+      padding-bottom: 6px; color: rgba(255,255,255,0.85); font-size: 0.85rem;
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.35);
+    }
+    .ocr-guide.show { display: flex; }
+
+    /* Mode Switcher Pill (仿發票掃描器) */
+    .mode-switch {
+      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; background: rgba(13,17,23,0.78); border-radius: 999px;
+      padding: 4px; border: 1px solid rgba(255,255,255,0.18); z-index: 10;
+      backdrop-filter: blur(8px);
+    }
+    .mode-btn {
+      border: none; background: transparent; color: #c9d1d9;
+      padding: 10px 20px; border-radius: 999px; font-size: 0.95rem; font-weight: 700;
+      cursor: pointer; white-space: nowrap; transition: all 0.15s;
+    }
+    .mode-btn.active {
+      background: #ffffff; color: #0d1117; box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+
+    /* Result Zone */
+    .result-zone {
+      flex: 0.95; background: var(--panel); border-top: 1px solid var(--border);
+      padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between;
+      gap: 12px; overflow-y: auto;
+    }
+    .result-card {
+      background: var(--panel-2); border: 2px solid var(--border); border-radius: 18px;
+      padding: 18px; text-align: center; flex: 1; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; gap: 8px; transition: border-color 0.2s, background 0.2s;
+    }
+    .result-card.state-ready { border-color: var(--green-bright); }
+    .result-card.state-sub { border-color: var(--orange); background: rgba(240, 136, 62, 0.08); }
+    .result-card.state-checked { border-color: var(--red); background: rgba(248, 81, 73, 0.10); }
+    .result-card.state-proxy { border-color: var(--blue); background: rgba(47, 129, 247, 0.10); }
+    .result-card.state-noexam { border-color: var(--amber); background: rgba(210, 153, 34, 0.12); }
+
+    .res-badge-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .badge {
+      padding: 4px 12px; border-radius: 999px; font-size: 0.9rem; font-weight: 700;
+    }
+    .badge-orange { background: var(--orange); color: #0d1117; }
+    .badge-amber { background: var(--amber); color: #0d1117; }
+    .badge-red { background: var(--red); color: #fff; }
+    .badge-blue { background: var(--blue); color: #fff; }
+    .badge-green { background: var(--green); color: #fff; }
+
+    .res-class { font-size: 2.3rem; font-weight: 800; letter-spacing: 2px; color: #79c0ff; line-height: 1.1; }
+    .res-teacher { font-size: 3.1rem; font-weight: 900; color: #fff; line-height: 1.15; }
+    .res-sub { font-size: 1.05rem; color: var(--muted); }
+    .res-alert {
+      margin-top: 6px; padding: 10px 14px; border-radius: 12px; font-size: 1.05rem; font-weight: 700;
+      width: 100%;
+    }
+    .res-alert.red { background: rgba(248, 81, 73, 0.2); color: #ff7b72; border: 1px solid var(--red); }
+    .res-alert.blue { background: rgba(47, 129, 247, 0.2); color: #79c0ff; border: 1px solid var(--blue); }
+
+    /* Action Buttons */
+    .action-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;
+    }
+    .action-row.single { grid-template-columns: 1fr; }
+    .big-btn {
+      border: none; border-radius: 14px; padding: 16px 12px; font-size: 1.2rem; font-weight: 800;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      color: #fff; transition: transform 0.1s, opacity 0.15s;
+    }
+    .big-btn:active { transform: scale(0.97); }
+    .btn-green { background: var(--green); }
+    .btn-blue { background: var(--blue); }
+    .btn-red { background: var(--red); }
+    .btn-outline {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      padding: 13px 10px; font-size: 1rem;
+    }
+
+    /* Bottom Tools */
+    .tool-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex-shrink: 0;
+    }
+
+    /* Start Overlay */
+    .start-overlay {
+      position: fixed; inset: 0; background: rgba(13, 17, 23, 0.94); z-index: 100;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; text-align: center; gap: 18px;
+    }
+    .start-btn {
+      background: linear-gradient(135deg, #2ea043, #238636); color: #fff; border: none;
+      border-radius: 20px; padding: 22px 36px; font-size: 1.45rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 8px 28px rgba(46, 160, 67, 0.4);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 80;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 20px;
+      width: 100%; max-width: 520px; max-height: 88dvh; display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; font-size: 1.15rem; font-weight: 800;
+    }
+    .modal-close {
+      background: transparent; border: none; color: var(--muted); font-size: 1.6rem; cursor: pointer;
+    }
+    .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Virtual Keypad */
+    .keypad-display {
+      background: var(--bg); border: 2px solid var(--blue); border-radius: 14px;
+      padding: 14px; text-align: center; font-size: 2.4rem; font-weight: 900; letter-spacing: 6px;
+      min-height: 70px; color: #79c0ff;
+    }
+    .grade-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .key-btn {
+      background: var(--panel-2); border: 1px solid var(--border); color: #fff;
+      border-radius: 14px; padding: 18px 0; font-size: 1.6rem; font-weight: 800; cursor: pointer;
+    }
+    .key-btn:active { background: var(--blue); }
+    .key-btn.grade { background: #1c2d42; border-color: var(--blue); color: #79c0ff; font-size: 1.25rem; padding: 14px 0; }
+    .key-btn.confirm { background: var(--green); border-color: var(--green-bright); }
+    .key-btn.clear { background: #3b1d1d; border-color: var(--red); color: #ff7b72; }
+
+    /* Search & Teacher List */
+    .search-input {
+      width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--bg); color: #fff; font-size: 1.15rem;
+    }
+    .teacher-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 280px; overflow-y: auto;
+    }
+    .teacher-chip {
+      background: var(--panel-2); border: 1px solid var(--border); color: #fff;
+      border-radius: 10px; padding: 12px 6px; font-size: 1.05rem; font-weight: 700; cursor: pointer;
+      text-align: center;
+    }
+    .teacher-chip:active { background: var(--blue); }
+    .quick-proxy-btn {
+      background: linear-gradient(135deg, #2f81f7, #1f6feb); border: 2px solid #79c0ff;
+      color: #fff; border-radius: 14px; padding: 16px; font-size: 1.2rem; font-weight: 800;
+      cursor: pointer; text-align: center;
+    }
+    .toast {
+      position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+      background: rgba(22,27,34,0.95); border: 1px solid var(--green-bright); color: #fff;
+      padding: 12px 22px; border-radius: 999px; font-weight: 700; z-index: 120;
+      display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    }
+    .form-row { display: flex; flex-direction: column; gap: 6px; }
+    .form-row label { font-size: 0.9rem; color: var(--muted); }
+    .form-select {
+      padding: 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: #fff; font-size: 1.05rem;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- Start Overlay for iPad Safari Camera & Speech Unlock -->
+  <div id="startOverlay" class="start-overlay">
+    <div style="font-size:3.2rem;">📋</div>
+    <h1 style="margin:0;font-size:1.8rem;">豐東國中 定期考領卷掃描站</h1>
+    <p style="margin:0;color:#8b949e;max-width:420px;line-height:1.6;">
+      使用 iPad 後鏡頭往下掃描考卷袋 QR Code（或切換數字 OCR 辨識），立即語音播報監考老師並同步教務處看板。
+    </p>
+    <button id="btnStartStation" class="start-btn">📷 開始領卷掃描（解鎖鏡頭與語音）</button>
+    <div id="firebaseWarn" style="color:#d29922;font-size:0.9rem;display:none;">
+      ⚠️ 尚未設定 Firebase，目前將以本機離線快取模式運行
+    </div>
+  </div>
+
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <span id="statusDot" class="status-dot" title="連線狀態"></span>
+      <span>領卷掃描站</span>
+      <span id="termBadge" class="pill" style="font-size:0.82rem;padding:4px 10px;">載入中</span>
+    </div>
+    <div class="rule-bar">
+      <span id="periodPill" class="pill accent">週一 第一節</span>
+      <span id="shiftPill" class="pill shift">規則 +1 班</span>
+      <span id="gradesPill" class="pill">考: 7/8/9年級</span>
+      <button id="btnLockToggle" class="pill btn-lock" title="教務處解鎖測試/切換節次">🔒 鎖定中</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="main">
+    <!-- Camera Viewport -->
+    <section class="camera-zone">
+      <video id="video" playsinline autoplay muted></video>
+      <canvas id="overlay"></canvas>
+      <div id="ocrGuide" class="ocr-guide">將考卷袋 3 碼班號對準框內</div>
+
+      <div class="cam-float-top">
+        <div class="cam-float-left">
+          <button id="btnTorch" class="icon-btn" title="補光燈">⚡</button>
+          <button id="btnFlipCam" class="icon-btn" title="切換前後鏡頭">🔄</button>
+        </div>
+        <button id="btnVoice" class="icon-btn active" title="語音播報開關">🔊</button>
+      </div>
+
+      <div class="mode-switch">
+        <button id="modeQR" class="mode-btn active">QR 條碼掃描</button>
+        <button id="modeOCR" class="mode-btn">數字 OCR 辨識</button>
+      </div>
+    </section>
+
+    <!-- Bottom / Right Result Panel -->
+    <section class="result-zone">
+      <div id="resultCard" class="result-card">
+        <div style="font-size:2.4rem;opacity:0.7;">🎯</div>
+        <div style="font-size:1.35rem;font-weight:700;">請將考卷袋置於鏡頭下方</div>
+        <div style="color:var(--muted);font-size:0.95rem;">掃描 QR Code 自動綠框鎖定，或使用下方手動輸入／查老師</div>
+      </div>
+
+      <div id="actionArea" class="action-row" style="display:none;"></div>
+
+      <div class="tool-row">
+        <button id="btnOpenKeypad" class="big-btn btn-outline">⌨️ 虛擬鍵盤輸班號</button>
+        <button id="btnOpenTeacher" class="big-btn btn-outline">🔍 查我監考哪班／去向</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<!-- Modal 1: Virtual Numeric Keypad -->
+<div id="modalKeypad" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <span>⌨️ 手動輸入考卷袋班號</span>
+      <button class="modal-close" data-close="modalKeypad">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="keypadDisplay" class="keypad-display">---</div>
+      <div class="grade-quick">
+        <button class="key-btn grade" data-grade="7">七年級 (7)</button>
+        <button class="key-btn grade" data-grade="8">八年級 (8)</button>
+        <button class="key-btn grade" data-grade="9">九年級 (9)</button>
+      </div>
+      <div class="keypad-grid">
+        <button class="key-btn" data-key="1">1</button>
+        <button class="key-btn" data-key="2">2</button>
+        <button class="key-btn" data-key="3">3</button>
+        <button class="key-btn" data-key="4">4</button>
+        <button class="key-btn" data-key="5">5</button>
+        <button class="key-btn" data-key="6">6</button>
+        <button class="key-btn" data-key="7">7</button>
+        <button class="key-btn" data-key="8">8</button>
+        <button class="key-btn" data-key="9">9</button>
+        <button class="key-btn clear" id="keyClear">清除</button>
+        <button class="key-btn" data-key="0">0</button>
+        <button class="key-btn confirm" id="keyConfirm">查詢</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 2: Proxy Pickup (幫同事代領) -->
+<div id="modalProxy" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="proxyModalTitle">🤝 幫同事代領登記</span>
+      <button class="modal-close" data-close="modalProxy">&times;</button>
+    </div>
+    <div class="modal-body">
+      <button id="btnQuickProxy" class="quick-proxy-btn" style="display:none;"></button>
+      <input id="proxySearch" class="search-input" type="text" placeholder="輸入代領老師姓氏或姓名搜尋..." />
+      <div id="proxyTeacherGrid" class="teacher-grid"></div>
+      <button id="btnProxyCustom" class="big-btn btn-blue" style="display:none;">確認由輸入姓名代領</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 3: Reverse Lookup (查我監考哪班 / 考卷去向) -->
+<div id="modalTeacher" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <span>🔍 查我監考哪班／考卷去向</span>
+      <button class="modal-close" data-close="modalTeacher">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input id="lookupSearch" class="search-input" type="text" placeholder="輸入老師姓名搜尋（例如：劉永福）..." />
+      <div id="lookupResultBox" style="display:none;"></div>
+      <div id="lookupTeacherGrid" class="teacher-grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 4: Admin PIN & Local Override -->
+<div id="modalAdmin" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <span>🔓 教務處測試／手動切換節次</span>
+      <button class="modal-close" data-close="modalAdmin">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="pinGate" style="display:flex;flex-direction:column;gap:12px;">
+        <input id="pinInput" class="search-input" type="password" inputmode="numeric" maxlength="6" placeholder="請輸入管理 PIN 碼（預設 1234）" />
+        <button id="btnVerifyPin" class="big-btn btn-blue">驗證解鎖</button>
+      </div>
+      <div id="adminControls" style="display:none;flex-direction:column;gap:12px;">
+        <div class="form-row">
+          <label>本機測試模式（不影響其他 iPad）</label>
+          <select id="localOverrideToggle" class="form-select">
+            <option value="sync">同步教務處後台與自動鐘聲（預設）</option>
+            <option value="local">本機手動模擬星期／節次</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>模擬星期</label>
+          <select id="localDay" class="form-select">
+            <option value="週一">週一</option><option value="週二">週二</option>
+            <option value="週三">週三</option><option value="週四">週四</option>
+            <option value="週五">週五</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>模擬節次</label>
+          <select id="localPeriod" class="form-select">
+            <option value="1">第一節 (08:20)</option><option value="2">第二節 (09:15)</option>
+            <option value="3">第三節 (10:10)</option><option value="4">第四節 (11:05)</option>
+            <option value="5">第五節 (13:15)</option><option value="6">第六節 (14:10)</option>
+            <option value="7">第七節 (15:10)</option>
+          </select>
+        </div>
+        <button id="btnSaveLocalOverride" class="big-btn btn-green">套用設定</button>
+        <a href="dashboard.html" style="text-align:center;color:#79c0ff;margin-top:6px;">前往教務處監控看板 &rarr;</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const Core = window.ExamCore;
+  const db = Core.initFirebase();
+  const CACHE_KEY = 'fdjh_exam_cache_v1';
+
+  const state = {
+    online: false,
+    config: { activeTerm: '115-1', pin: '1234', simMode: null, liveOverride: null },
+    termData: { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [] }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
+    localOverride: { enabled: false, day: '週一', period: 1 },
+    scanMode: 'qr', // 'qr' | 'ocr'
+    voiceEnabled: true,
+    facingMode: 'environment',
+    torchOn: false,
+    currentClass: null,
+    lastScannedCode: null,
+    lastScannedAt: 0,
+    lastSelfPicker: null, // { name, at }
+    pinUnlocked: false,
+    ocrWorker: null,
+    ocrBusy: false,
+    ocrLastCandidate: null
+  };
+
+  // Load cached data immediately for offline resilience
+  try {
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if (cached) {
+      if (cached.config) state.config = cached.config;
+      if (cached.termData) state.termData = cached.termData;
+    }
+  } catch (e) {}
+
+  function saveCache() {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ config: state.config, termData: state.termData }));
+    } catch (e) {}
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+  }
+
+  // Audio Beep & Speech
+  let audioCtx = null;
+  function unlockAudioAndVoice() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && !audioCtx) audioCtx = new AC();
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+    try {
+      if ('speechSynthesis' in window) {
+        const u = new SpeechSynthesisUtterance('');
+        u.lang = 'zh-TW';
+        window.speechSynthesis.speak(u);
+      }
+    } catch (e) {}
+  }
+
+  function playBeep(freq = 1200, dur = 0.09) {
+    if (!audioCtx) return;
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.value = 0.18;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  function speak(text) {
+    if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-TW';
+      u.rate = 1.05;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function speakClassCode(code) {
+    const map = { '0':'零','1':'一','2':'二','3':'三','4':'四','5':'五','6':'六','7':'七','8':'八','9':'九' };
+    return String(code).split('').map(c => map[c] || c).join('');
+  }
+
+  // Current active context (Date, Day, Period, Rule)
+  function getActiveContext() {
+    const sim = state.config.simMode;
+    let dateStr = Core.getTodayDateStr();
+    let day = Core.getDayNameFromDate(dateStr);
+    let period = Core.getAutoPeriod();
+
+    if (sim && sim.enabled) {
+      dateStr = sim.date || dateStr;
+      day = sim.day || Core.getDayNameFromDate(dateStr);
+      period = Number(sim.period || period);
+    }
+    if (state.localOverride.enabled) {
+      day = state.localOverride.day;
+      period = Number(state.localOverride.period);
+    }
+
+    const rule = Core.getEffectivePeriodRule({
+      dateStr,
+      period,
+      liveOverride: state.config.liveOverride,
+      dayPlans: state.termData.dayPlans
+    });
+
+    return { dateStr, day, period, rule };
+  }
+
+  function updateHeaderUI() {
+    const ctx = getActiveContext();
+    const dot = document.getElementById('statusDot');
+    dot.classList.toggle('online', state.online);
+    document.getElementById('termBadge').textContent = state.config.activeTerm || '未設定學期';
+
+    const pInfo = Core.BELL_SCHEDULE.find(b => b.period === ctx.period);
+    const simTag = (state.localOverride.enabled || (state.config.simMode && state.config.simMode.enabled)) ? ' [模擬]' : '';
+    document.getElementById('periodPill').textContent = `${ctx.day} ${pInfo ? pInfo.label : '第'+ctx.period+'節'}${simTag}`;
+    document.getElementById('shiftPill').textContent = `規則 ${Core.formatShift(ctx.rule.shift)}`;
+
+    const eg = ctx.rule.examGrades || { 7: true, 8: true, 9: true };
+    const activeG = [7, 8, 9].filter(g => eg[g] !== false && eg[String(g)] !== false);
+    document.getElementById('gradesPill').textContent = activeG.length ? `考: ${activeG.join('/')}年級` : '本節無考試';
+
+    if (state.currentClass) renderResult(state.currentClass, false);
+  }
+
+  // Firebase Realtime Subscriptions
+  let currentTermRef = null;
+  function bindFirebase() {
+    if (!db) {
+      document.getElementById('firebaseWarn').style.display = 'block';
+      updateHeaderUI();
+      return;
+    }
+    db.ref('.info/connected').on('value', snap => {
+      state.online = !!snap.val();
+      updateHeaderUI();
+    });
+    db.ref('config').on('value', snap => {
+      const val = snap.val();
+      if (val) {
+        const prevTerm = state.config.activeTerm;
+        state.config = Object.assign({ activeTerm: '115-1', pin: '1234' }, val);
+        saveCache();
+        if (state.config.activeTerm !== prevTerm || !currentTermRef) {
+          bindTerm(state.config.activeTerm);
+        }
+      } else if (!currentTermRef) {
+        bindTerm(state.config.activeTerm);
+      }
+      updateHeaderUI();
+    });
+  }
+
+  function bindTerm(termId) {
+    if (!db || !termId) return;
+    if (currentTermRef) currentTermRef.off();
+    currentTermRef = db.ref(`terms/${termId}`);
+    currentTermRef.on('value', snap => {
+      const val = snap.val();
+      if (val) {
+        state.termData = Object.assign(
+          { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [] }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
+          val
+        );
+        saveCache();
+        updateHeaderUI();
+      }
+    });
+  }
+
+  // Checkout helpers
+  function getCheckoutRecord(dateStr, period, classCode) {
+    const c = state.termData.checkouts;
+    return c && c[dateStr] && (c[dateStr][String(period)] || c[dateStr][period]) &&
+           (c[dateStr][String(period)] || c[dateStr][period])[classCode] || null;
+  }
+
+  function writeCheckout(classCode, record) {
+    const ctx = getActiveContext();
+    const termId = state.config.activeTerm || '115-1';
+    if (!state.termData.checkouts) state.termData.checkouts = {};
+    if (!state.termData.checkouts[ctx.dateStr]) state.termData.checkouts[ctx.dateStr] = {};
+    if (!state.termData.checkouts[ctx.dateStr][ctx.period]) state.termData.checkouts[ctx.dateStr][ctx.period] = {};
+
+    if (record) {
+      state.termData.checkouts[ctx.dateStr][ctx.period][classCode] = record;
+    } else {
+      delete state.termData.checkouts[ctx.dateStr][ctx.period][classCode];
+    }
+    saveCache();
+
+    if (db) {
+      const path = `terms/${termId}/checkouts/${ctx.dateStr}/${ctx.period}/${classCode}`;
+      if (record) db.ref(path).set(record);
+      else db.ref(path).remove();
+    }
+    renderResult(classCode, false);
+  }
+
+  // Render Result Card
+  function renderResult(classCode, triggerVoice = true) {
+    state.currentClass = classCode;
+    const ctx = getActiveContext();
+    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const daySubs = (state.termData.substitutes && state.termData.substitutes[ctx.dateStr]) || null;
+
+    const info = Core.resolveInvigilator({
+      targetClass: classCode,
+      day: ctx.day,
+      period: ctx.period,
+      shift: ctx.rule.shift,
+      schedule: state.termData.schedule,
+      classCounts: counts,
+      substitutes: daySubs
+    });
+
+    const card = document.getElementById('resultCard');
+    const actionArea = document.getElementById('actionArea');
+    card.className = 'result-card';
+
+    if (info.error) {
+      card.innerHTML = `<div class="res-alert red">${info.error}</div>`;
+      actionArea.style.display = 'none';
+      return;
+    }
+
+    const eg = ctx.rule.examGrades || { 7: true, 8: true, 9: true };
+    const gradeHasExam = eg[info.grade] !== false && eg[String(info.grade)] !== false;
+    const checkout = getCheckoutRecord(ctx.dateStr, ctx.period, classCode);
+
+    const badges = [];
+    if (!gradeHasExam) badges.push(`<span class="badge badge-amber">⚠️ 本節 ${info.grade} 年級無考試</span>`);
+    if (info.isSub) badges.push(`<span class="badge badge-orange">🔄 正式代課／代監考</span>`);
+    if (checkout) {
+      if (checkout.status === 'proxy') badges.push(`<span class="badge badge-blue">🤝 同事已代領</span>`);
+      else badges.push(`<span class="badge badge-red">⚠️ 已領取</span>`);
+    }
+
+    if (!gradeHasExam) card.classList.add('state-noexam');
+    else if (checkout) card.classList.add(checkout.status === 'proxy' ? 'state-proxy' : 'state-checked');
+    else if (info.isSub) card.classList.add('state-sub');
+    else card.classList.add('state-ready');
+
+    let alertHtml = '';
+    if (checkout) {
+      if (checkout.status === 'proxy') {
+        alertHtml = `<div class="res-alert blue">🤝 ${classCode} 班已於 ${checkout.timeStr} 由「${checkout.pickedBy} 老師」幫您代領</div>`;
+      } else {
+        alertHtml = `<div class="res-alert red">⚠️ ${classCode} 班已於 ${checkout.timeStr} 領出（${checkout.pickedBy} 本人領取）</div>`;
+      }
+    }
+
+    card.innerHTML = `
+      <div class="res-badge-row">${badges.join('')}</div>
+      <div class="res-class">${classCode} 班考卷</div>
+      <div class="res-teacher">${info.invigilator} <span style="font-size:1.5rem;font-weight:600;color:var(--muted);">老師</span></div>
+      <div class="res-sub">${info.subNote}</div>
+      ${alertHtml}
+    `;
+
+    actionArea.style.display = 'grid';
+    if (!checkout) {
+      actionArea.className = 'action-row';
+      actionArea.innerHTML = `
+        <button id="btnConfirmSelf" class="big-btn btn-green">✅ 本人確認領取</button>
+        <button id="btnOpenProxy" class="big-btn btn-blue">🤝 幫同事代領</button>
+      `;
+      document.getElementById('btnConfirmSelf').onclick = () => {
+        const rec = {
+          status: 'self',
+          invigilator: info.invigilator,
+          pickedBy: info.invigilator,
+          isSub: info.isSub,
+          origClass: info.origClass,
+          timestamp: Date.now(),
+          timeStr: Core.getCurrentTimeStr()
+        };
+        writeCheckout(classCode, rec);
+        state.lastSelfPicker = { name: info.invigilator, at: Date.now() };
+        playBeep(1500, 0.12);
+        showToast(`✅ ${classCode} 班已登記領取`);
+      };
+      document.getElementById('btnOpenProxy').onclick = () => openProxyModal(classCode, info);
+    } else {
+      actionArea.className = 'action-row single';
+      actionArea.innerHTML = `
+        <button id="btnCancelCheckout" class="big-btn btn-red">❌ 拿錯了／取消領出</button>
+      `;
+      document.getElementById('btnCancelCheckout').onclick = () => {
+        writeCheckout(classCode, null);
+        playBeep(600, 0.12);
+        showToast(`已取消 ${classCode} 班領卷紀錄`);
+      };
+    }
+
+    if (triggerVoice) {
+      playBeep(checkout ? 520 : 1200, 0.09);
+      const clsSpoken = speakClassCode(classCode) + '班';
+      if (!gradeHasExam) {
+        speak(`注意，${clsSpoken}本節無考試`);
+      } else if (checkout) {
+        speak(`注意，${clsSpoken}已經領過了`);
+      } else if (info.isSub) {
+        speak(`${clsSpoken}，代課，${info.invigilator}老師`);
+      } else {
+        speak(`${clsSpoken}，${info.invigilator}老師`);
+      }
+    }
+  }
+
+  // Handle Scanned Class Code (with 2.5s cooldown)
+  function onDetectedClass(code) {
+    const now = Date.now();
+    if (code === state.lastScannedCode && now - state.lastScannedAt < 2500) return;
+    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    if (!Core.isValidClassCode(code, counts)) return;
+
+    state.lastScannedCode = code;
+    state.lastScannedAt = now;
+    renderResult(code, true);
+  }
+
+  // Camera + Canvas Loop (QR & OCR)
+  const video = document.getElementById('video');
+  const overlay = document.getElementById('overlay');
+  const octx = overlay.getContext('2d');
+  const procCanvas = document.createElement('canvas');
+  const pctx = procCanvas.getContext('2d', { willReadFrequently: true });
+  let mediaStream = null;
+  let greenBoxUntil = 0;
+  let lastBoxPoints = null;
+
+  async function startCamera() {
+    if (mediaStream) {
+      mediaStream.getTracks().forEach(t => t.stop());
+    }
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: state.facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      video.srcObject = mediaStream;
+      await video.play();
+      requestWakeLock();
+      requestAnimationFrame(scanLoop);
+    } catch (err) {
+      showToast('無法開啟鏡頭，請確認 Safari 權限或改用虛擬鍵盤');
+    }
+  }
+
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator) await navigator.wakeLock.request('screen');
+    } catch (e) {}
+  }
+
+  function drawGreenPolygon(points, videoW, videoH) {
+    const cw = overlay.width = overlay.clientWidth;
+    const ch = overlay.height = overlay.clientHeight;
+    octx.clearRect(0, 0, cw, ch);
+    if (!points || points.length < 4) return;
+
+    // Map video coordinates to object-fit: cover canvas coordinates
+    const scale = Math.max(cw / videoW, ch / videoH);
+    const offsetX = (cw - videoW * scale) / 2;
+    const offsetY = (ch - videoH * scale) / 2;
+
+    octx.beginPath();
+    points.forEach((pt, idx) => {
+      const x = pt.x * scale + offsetX;
+      const y = pt.y * scale + offsetY;
+      if (idx === 0) octx.moveTo(x, y);
+      else octx.lineTo(x, y);
+    });
+    octx.closePath();
+    octx.lineWidth = 5;
+    octx.strokeStyle = '#39ff14';
+    octx.fillStyle = 'rgba(57, 255, 20, 0.22)';
+    octx.fill();
+    octx.stroke();
+  }
+
+  function scanLoop() {
+    if (video.readyState === video.HAVE_ENOUGH_DATA) {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+
+      if (state.scanMode === 'qr') {
+        // Downscale slightly for crisp 30fps jsQR tracking on iPad
+        const scale = Math.min(1, 640 / vw);
+        const pw = Math.floor(vw * scale);
+        const ph = Math.floor(vh * scale);
+        procCanvas.width = pw;
+        procCanvas.height = ph;
+        pctx.drawImage(video, 0, 0, pw, ph);
+        const imgData = pctx.getImageData(0, 0, pw, ph);
+        const qr = jsQR(imgData.data, pw, ph, { inversionAttempts: 'dontInvert' });
+
+        if (qr && qr.data) {
+          const code = qr.data.trim();
+          const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+          if (Core.isValidClassCode(code, counts)) {
+            const inv = 1 / scale;
+            lastBoxPoints = [
+              { x: qr.location.topLeftCorner.x * inv, y: qr.location.topLeftCorner.y * inv },
+              { x: qr.location.topRightCorner.x * inv, y: qr.location.topRightCorner.y * inv },
+              { x: qr.location.bottomRightCorner.x * inv, y: qr.location.bottomRightCorner.y * inv },
+              { x: qr.location.bottomLeftCorner.x * inv, y: qr.location.bottomLeftCorner.y * inv }
+            ];
+            greenBoxUntil = Date.now() + 350;
+            onDetectedClass(code);
+          }
+        }
+      } else if (state.scanMode === 'ocr' && !state.ocrBusy && state.ocrWorker) {
+        runOcrFrame(vw, vh);
+      }
+
+      if (Date.now() < greenBoxUntil && lastBoxPoints) {
+        drawGreenPolygon(lastBoxPoints, vw, vh);
+      } else {
+        octx.clearRect(0, 0, overlay.width, overlay.height);
+      }
+    }
+    requestAnimationFrame(scanLoop);
+  }
+
+  // Lazy-load Tesseract.js for OCR mode
+  async function ensureOcrWorker() {
+    if (state.ocrWorker) return;
+    showToast('正在載入數字 OCR 辨識引擎...');
+    if (typeof Tesseract === 'undefined') {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload = res; s.onerror = rej;
+        document.head.appendChild(s);
+      });
+    }
+    state.ocrWorker = await Tesseract.createWorker('eng');
+    await state.ocrWorker.setParameters({ tessedit_char_whitelist: '0123456789' });
+    showToast('數字 OCR 引擎已就緒');
+  }
+
+  async function runOcrFrame(vw, vh) {
+    state.ocrBusy = true;
+    try {
+      // Crop center region matching ocr-guide
+      const rw = Math.floor(vw * 0.55);
+      const rh = Math.floor(vh * 0.28);
+      const rx = Math.floor((vw - rw) / 2);
+      const ry = Math.floor((vh - rh) / 2);
+      procCanvas.width = rw;
+      procCanvas.height = rh;
+      pctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+
+      const { data } = await state.ocrWorker.recognize(procCanvas);
+      const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+      const matches = (data.text || '').match(/[789]\d{2}/g) || [];
+      const valid = matches.find(m => Core.isValidClassCode(m, counts));
+
+      if (valid) {
+        // Require 2 consecutive matching frames to eliminate jitter
+        if (state.ocrLastCandidate === valid) {
+          lastBoxPoints = [
+            { x: rx, y: ry }, { x: rx + rw, y: ry },
+            { x: rx + rw, y: ry + rh }, { x: rx, y: ry + rh }
+          ];
+          greenBoxUntil = Date.now() + 900;
+          onDetectedClass(valid);
+          state.ocrLastCandidate = null;
+        } else {
+          state.ocrLastCandidate = valid;
+        }
+      } else {
+        state.ocrLastCandidate = null;
+      }
+    } catch (e) {}
+    setTimeout(() => { state.ocrBusy = false; }, 350);
+  }
+
+  // Proxy Modal (60s memory + teacher search)
+  function openProxyModal(classCode, info) {
+    document.getElementById('proxyModalTitle').textContent = `🤝 幫 ${info.invigilator} 老師代領 (${classCode} 班)`;
+    const quickBtn = document.getElementById('btnQuickProxy');
+    if (state.lastSelfPicker && (Date.now() - state.lastSelfPicker.at) <= 60000 && state.lastSelfPicker.name !== info.invigilator) {
+      const pName = state.lastSelfPicker.name;
+      quickBtn.style.display = 'block';
+      quickBtn.textContent = `⚡ 由「${pName} 老師」順便代領（1 秒完成）`;
+      quickBtn.onclick = () => confirmProxy(classCode, info, pName);
+    } else {
+      quickBtn.style.display = 'none';
+    }
+
+    const searchEl = document.getElementById('proxySearch');
+    const customBtn = document.getElementById('btnProxyCustom');
+    searchEl.value = '';
+    customBtn.style.display = 'none';
+
+    const renderList = (kw = '') => {
+      const teachers = (state.termData.meta && state.termData.meta.teachers) || [];
+      const filtered = teachers.filter(t => t.includes(kw.trim())).slice(0, 60);
+      const grid = document.getElementById('proxyTeacherGrid');
+      grid.innerHTML = filtered.map(t => `<button class="teacher-chip" data-name="${t}">${t}</button>`).join('');
+      grid.querySelectorAll('.teacher-chip').forEach(btn => {
+        btn.onclick = () => confirmProxy(classCode, info, btn.dataset.name);
+      });
+      if (kw.trim().length >= 2) {
+        customBtn.style.display = 'flex';
+        customBtn.textContent = `確認由「${kw.trim()}」代領`;
+        customBtn.onclick = () => confirmProxy(classCode, info, kw.trim());
+      } else {
+        customBtn.style.display = 'none';
+      }
+    };
+    searchEl.oninput = () => renderList(searchEl.value);
+    renderList('');
+    document.getElementById('modalProxy').classList.add('open');
+  }
+
+  function confirmProxy(classCode, info, proxyName) {
+    const rec = {
+      status: 'proxy',
+      invigilator: info.invigilator,
+      pickedBy: proxyName,
+      isSub: info.isSub,
+      origClass: info.origClass,
+      timestamp: Date.now(),
+      timeStr: Core.getCurrentTimeStr()
+    };
+    writeCheckout(classCode, rec);
+    document.getElementById('modalProxy').classList.remove('open');
+    playBeep(1400, 0.12);
+    showToast(`🤝 已登記由 ${proxyName} 老師代領 ${classCode} 班`);
+  }
+
+  // Reverse Lookup Modal (查老師監考哪班 & 考卷去向)
+  function openTeacherLookup() {
+    const searchEl = document.getElementById('lookupSearch');
+    const resultBox = document.getElementById('lookupResultBox');
+    searchEl.value = '';
+    resultBox.style.display = 'none';
+
+    const showTeacherResult = (teacherName) => {
+      const ctx = getActiveContext();
+      const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+      const daySubs = (state.termData.substitutes && state.termData.substitutes[ctx.dateStr]) || null;
+      const allClasses = Core.getAllClassCodes(counts);
+
+      const assigned = [];
+      for (const code of allClasses) {
+        const r = Core.resolveInvigilator({
+          targetClass: code, day: ctx.day, period: ctx.period,
+          shift: ctx.rule.shift, schedule: state.termData.schedule,
+          classCounts: counts, substitutes: daySubs
+        });
+        if (r.invigilator === teacherName) assigned.push(r);
+      }
+
+      resultBox.style.display = 'block';
+      if (!assigned.length) {
+        resultBox.innerHTML = `<div class="res-alert blue">${teacherName} 老師在 ${ctx.day} 第${ctx.period}節 無排定監考班級（空堂或已安排代課）。</div>`;
+        return;
+      }
+
+      resultBox.innerHTML = assigned.map(r => {
+        const chk = getCheckoutRecord(ctx.dateStr, ctx.period, r.targetClass);
+        let statusLine = `<span class="badge badge-green">尚未領取，請直接領取 ${r.targetClass} 班考卷袋</span>`;
+        if (chk) {
+          if (chk.status === 'proxy') {
+            statusLine = `<div class="res-alert blue">🤝 已於 ${chk.timeStr} 由「${chk.pickedBy} 老師」幫您代領！</div>`;
+          } else {
+            statusLine = `<div class="res-alert red">⚠️ 已於 ${chk.timeStr} 由 ${chk.pickedBy} 領取</div>`;
+          }
+        }
+        return `
+          <div style="background:var(--panel-2);border:2px solid var(--blue);border-radius:14px;padding:16px;text-align:center;margin-bottom:8px;">
+            <div style="font-size:1.1rem;color:var(--muted);">${teacherName} 老師本節監考</div>
+            <div style="font-size:2.4rem;font-weight:900;color:#79c0ff;margin:4px 0;">${r.targetClass} 班</div>
+            <div style="font-size:0.95rem;color:var(--muted);margin-bottom:10px;">${r.subNote}</div>
+            ${statusLine}
+          </div>
+        `;
+      }).join('');
+    };
+
+    const renderList = (kw = '') => {
+      const teachers = (state.termData.meta && state.termData.meta.teachers) || [];
+      const filtered = teachers.filter(t => t.includes(kw.trim())).slice(0, 60);
+      const grid = document.getElementById('lookupTeacherGrid');
+      grid.innerHTML = filtered.map(t => `<button class="teacher-chip" data-name="${t}">${t}</button>`).join('');
+      grid.querySelectorAll('.teacher-chip').forEach(btn => {
+        btn.onclick = () => showTeacherResult(btn.dataset.name);
+      });
+    };
+    searchEl.oninput = () => renderList(searchEl.value);
+    renderList('');
+    document.getElementById('modalTeacher').classList.add('open');
+  }
+
+  // Virtual Keypad Logic
+  let keypadVal = '';
+  const updateKeypadDisplay = () => {
+    document.getElementById('keypadDisplay').textContent = keypadVal.padEnd(3, '-');
+  };
+  document.querySelectorAll('[data-grade]').forEach(btn => {
+    btn.onclick = () => { keypadVal = btn.dataset.grade; updateKeypadDisplay(); };
+  });
+  document.querySelectorAll('[data-key]').forEach(btn => {
+    btn.onclick = () => {
+      if (keypadVal.length < 3) { keypadVal += btn.dataset.key; updateKeypadDisplay(); }
+    };
+  });
+  document.getElementById('keyClear').onclick = () => { keypadVal = ''; updateKeypadDisplay(); };
+  document.getElementById('keyConfirm').onclick = () => {
+    if (keypadVal.length !== 3) { showToast('請輸入完整 3 碼班號（例如 706）'); return; }
+    document.getElementById('modalKeypad').classList.remove('open');
+    renderResult(keypadVal, true);
+    keypadVal = ''; updateKeypadDisplay();
+  };
+
+  // UI Event Bindings
+  document.getElementById('btnStartStation').onclick = () => {
+    document.getElementById('startOverlay').style.display = 'none';
+    unlockAudioAndVoice();
+    startCamera();
+  };
+  document.getElementById('btnOpenKeypad').onclick = () => {
+    keypadVal = ''; updateKeypadDisplay();
+    document.getElementById('modalKeypad').classList.add('open');
+  };
+  document.getElementById('btnOpenTeacher').onclick = openTeacherLookup;
+
+  document.getElementById('btnVoice').onclick = (e) => {
+    state.voiceEnabled = !state.voiceEnabled;
+    e.currentTarget.classList.toggle('active', state.voiceEnabled);
+    e.currentTarget.textContent = state.voiceEnabled ? '🔊' : '🔇';
+  };
+  document.getElementById('btnFlipCam').onclick = () => {
+    state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+    startCamera();
+  };
+  document.getElementById('btnTorch').onclick = async (e) => {
+    if (!mediaStream) return;
+    const track = mediaStream.getVideoTracks()[0];
+    try {
+      state.torchOn = !state.torchOn;
+      await track.applyConstraints({ advanced: [{ torch: state.torchOn }] });
+      e.currentTarget.classList.toggle('active', state.torchOn);
+    } catch (err) {
+      state.torchOn = false;
+      showToast('此裝置不支援網頁補光燈');
+    }
+  };
+  document.getElementById('modeQR').onclick = () => {
+    state.scanMode = 'qr';
+    document.getElementById('modeQR').classList.add('active');
+    document.getElementById('modeOCR').classList.remove('active');
+    document.getElementById('ocrGuide').classList.remove('show');
+  };
+  document.getElementById('modeOCR').onclick = async () => {
+    state.scanMode = 'ocr';
+    document.getElementById('modeOCR').classList.add('active');
+    document.getElementById('modeQR').classList.remove('active');
+    document.getElementById('ocrGuide').classList.add('show');
+    await ensureOcrWorker();
+  };
+
+  // Admin Lock Modal
+  document.getElementById('btnLockToggle').onclick = () => {
+    document.getElementById('pinInput').value = '';
+    document.getElementById('pinGate').style.display = state.pinUnlocked ? 'none' : 'flex';
+    document.getElementById('adminControls').style.display = state.pinUnlocked ? 'flex' : 'none';
+    document.getElementById('modalAdmin').classList.add('open');
+  };
+  document.getElementById('btnVerifyPin').onclick = () => {
+    const val = document.getElementById('pinInput').value.trim();
+    if (val === String(state.config.pin || '1234')) {
+      state.pinUnlocked = true;
+      document.getElementById('btnLockToggle').textContent = '🔓 已解鎖';
+      document.getElementById('pinGate').style.display = 'none';
+      document.getElementById('adminControls').style.display = 'flex';
+    } else {
+      showToast('PIN 碼錯誤');
+    }
+  };
+  document.getElementById('btnSaveLocalOverride').onclick = () => {
+    const mode = document.getElementById('localOverrideToggle').value;
+    state.localOverride.enabled = (mode === 'local');
+    state.localOverride.day = document.getElementById('localDay').value;
+    state.localOverride.period = Number(document.getElementById('localPeriod').value);
+    document.getElementById('modalAdmin').classList.remove('open');
+    updateHeaderUI();
+    showToast(state.localOverride.enabled ? '已切換為本機模擬模式' : '已恢復自動同步模式');
+  };
+
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.onclick = () => document.getElementById(btn.dataset.close).classList.remove('open');
+  });
+
+  // Periodic bell-time auto refresh (every 15 seconds)
+  setInterval(updateHeaderUI, 15000);
+  bindFirebase();
+})();
+</script>
+</body>
+</html>
