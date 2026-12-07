@@ -189,7 +189,6 @@ window.ExamCore = (function () {
     }
     const dayPlan = dayPlans && dayPlans[dateStr];
     if (dayPlan) {
-      // 新格式：當日全校統一 { shift, examGrades }
       if (dayPlan.shift !== undefined || dayPlan.examGrades !== undefined) {
         return {
           shift: Number(dayPlan.shift ?? 1),
@@ -197,7 +196,6 @@ window.ExamCore = (function () {
           source: 'plan'
         };
       }
-      // 向後相容舊格式：依節次儲存
       const pPlan = dayPlan[String(period)] || dayPlan[period];
       if (pPlan) {
         return {
@@ -208,6 +206,20 @@ window.ExamCore = (function () {
       }
     }
     return defaultRule;
+  }
+
+  /**
+   * 取得教師辦公室／分機顯示文字（例如：圖書館/5503）
+   */
+  function getExtensionLabel(teacherName, extensions) {
+    if (!teacherName || !extensions) return '';
+    const info = extensions[String(teacherName).trim()];
+    if (!info) return '';
+    if (typeof info === 'string') return info;
+    const loc = (info.loc || '').trim();
+    const ext = (info.ext || '').trim();
+    if (loc && ext) return `${loc}/${ext}`;
+    return loc || ext || '';
   }
 
   /**
@@ -267,6 +279,43 @@ window.ExamCore = (function () {
     };
   }
 
+  /**
+   * 解析 分機.csv 文字內容（欄位：處室/大樓、分機、姓名）
+   */
+  function parseExtensionsCsv(csvText) {
+    const cleanText = csvText.replace(/^\uFEFF/, '');
+    const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) throw new Error('分機 CSV 內容為空或格式不正確');
+
+    const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
+    const idxLoc = headers.findIndex(h => h.includes('處室') || h.includes('大樓') || h.includes('辦公室') || h.includes('地點'));
+    const idxExt = headers.findIndex(h => h.includes('分機'));
+    const idxName = headers.findIndex(h => h.includes('姓名'));
+
+    if (idxLoc === -1 || idxExt === -1 || idxName === -1) {
+      throw new Error('找不到必要欄位（需包含：處室/大樓、分機、姓名）');
+    }
+
+    const extensions = {};
+    let count = 0;
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+      if (cols.length < 3) continue;
+      const loc = cols[idxLoc] || '';
+      const ext = cols[idxExt] || '';
+      const name = cols[idxName] || '';
+      if (!name) continue;
+      // Firebase key 不可含 . # $ [ ] /
+      const safeName = name.replace(/[.#$\[\]\/]/g, '');
+      if (!safeName) continue;
+      extensions[safeName] = { loc, ext };
+      count++;
+    }
+
+    return { extensions, count };
+  }
+
   return {
     BELL_SCHEDULE,
     DAYS,
@@ -282,6 +331,8 @@ window.ExamCore = (function () {
     isValidClassCode,
     resolveInvigilator,
     getEffectivePeriodRule,
-    parseSTCCsv
+    getExtensionLabel,
+    parseSTCCsv,
+    parseExtensionsCsv
   };
 })();
