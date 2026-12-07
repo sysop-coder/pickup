@@ -257,10 +257,11 @@
       text-align: center;
     }
     .teacher-chip:active { background: var(--blue); }
-    .quick-proxy-btn {
-      background: linear-gradient(135deg, #2f81f7, #1f6feb); border: 2px solid #79c0ff;
-      color: #fff; border-radius: 14px; padding: 16px; font-size: 1.15rem; font-weight: 800;
-      cursor: pointer; text-align: center;
+    .big-btn:disabled {
+      opacity: 0.42; cursor: not-allowed; transform: none;
+    }
+    .proxy-hint {
+      font-size: 0.9rem; color: var(--muted); margin: 0; line-height: 1.45;
     }
     .toast {
       position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
@@ -375,7 +376,7 @@
   </div>
 </div>
 
-<!-- Modal 2: Proxy Pickup (幫同事代領，層級高於結果彈窗) -->
+<!-- Modal 2: Proxy Pickup (幫同事代領，必填姓名＋確認／取消) -->
 <div id="modalProxy" class="modal-backdrop layer-top">
   <div class="modal">
     <div class="modal-head">
@@ -383,10 +384,13 @@
       <button class="modal-close" data-close="modalProxy">&times;</button>
     </div>
     <div class="modal-body">
-      <button id="btnQuickProxy" class="quick-proxy-btn" style="display:none;"></button>
-      <input id="proxySearch" class="search-input" type="text" placeholder="輸入代領老師姓氏或姓名搜尋..." />
-      <div id="proxyTeacherGrid" class="teacher-grid"></div>
-      <button id="btnProxyCustom" class="big-btn btn-blue" style="display:none;">確認由輸入姓名代領</button>
+      <p id="proxyHint" class="proxy-hint">請輸入代領老師姓名（必填），以便同事查詢考卷去向：</p>
+      <input id="proxyNameInput" class="search-input" type="text" list="proxyTeacherList" autocomplete="off" placeholder="請輸入代領老師姓名（必填）..." />
+      <datalist id="proxyTeacherList"></datalist>
+      <div class="popup-actions" style="margin-top:4px;">
+        <button id="btnProxyCancel" class="big-btn" style="background:var(--panel-2);border:1px solid var(--border);color:#c9d1d9;">❌ 取消</button>
+        <button id="btnProxyConfirm" class="big-btn btn-blue" disabled>✅ 確認代領</button>
+      </div>
     </div>
   </div>
 </div>
@@ -969,43 +973,55 @@
     requestAnimationFrame(scanLoop);
   }
 
-  // Proxy Modal (60s memory + teacher search)
+  // Proxy Modal (必填姓名輸入框 + 60秒自動預填 + 確認／取消)
   function openProxyModal(classCode, info) {
     document.getElementById('proxyModalTitle').textContent = `🤝 幫 ${info.invigilator} 老師代領 (${classCode} 班)`;
-    const quickBtn = document.getElementById('btnQuickProxy');
+    const inputEl = document.getElementById('proxyNameInput');
+    const confirmBtn = document.getElementById('btnProxyConfirm');
+    const cancelBtn = document.getElementById('btnProxyCancel');
+    const hintEl = document.getElementById('proxyHint');
+    const dl = document.getElementById('proxyTeacherList');
+
+    // 更新自動補全教師名單
+    const teachers = (state.termData.meta && state.termData.meta.teachers) || [];
+    dl.innerHTML = teachers.map(t => `<option value="${t}">`).join('');
+
+    // 若 60 秒內有剛完成本人領取的同事，自動預填姓名方便快速確認
     if (state.lastSelfPicker && (Date.now() - state.lastSelfPicker.at) <= 60000 && state.lastSelfPicker.name !== info.invigilator) {
-      const pName = state.lastSelfPicker.name;
-      quickBtn.style.display = 'block';
-      quickBtn.textContent = `⚡ 由「${pName} 老師」順便代領（1 秒完成）`;
-      quickBtn.onclick = () => confirmProxy(classCode, info, pName);
+      inputEl.value = state.lastSelfPicker.name;
+      hintEl.textContent = `已自動帶入剛領卷的「${state.lastSelfPicker.name} 老師」，可直接按確認或自行修改：`;
     } else {
-      quickBtn.style.display = 'none';
+      inputEl.value = '';
+      hintEl.textContent = '請輸入代領老師姓名（必填），以便同事查詢考卷去向：';
     }
 
-    const searchEl = document.getElementById('proxySearch');
-    const customBtn = document.getElementById('btnProxyCustom');
-    searchEl.value = '';
-    customBtn.style.display = 'none';
+    const syncConfirmState = () => {
+      confirmBtn.disabled = inputEl.value.trim().length === 0;
+    };
+    syncConfirmState();
 
-    const renderList = (kw = '') => {
-      const teachers = (state.termData.meta && state.termData.meta.teachers) || [];
-      const filtered = teachers.filter(t => t.includes(kw.trim())).slice(0, 60);
-      const grid = document.getElementById('proxyTeacherGrid');
-      grid.innerHTML = filtered.map(t => `<button class="teacher-chip" data-name="${t}">${t}</button>`).join('');
-      grid.querySelectorAll('.teacher-chip').forEach(btn => {
-        btn.onclick = () => confirmProxy(classCode, info, btn.dataset.name);
-      });
-      if (kw.trim().length >= 2) {
-        customBtn.style.display = 'flex';
-        customBtn.textContent = `確認由「${kw.trim()}」代領`;
-        customBtn.onclick = () => confirmProxy(classCode, info, kw.trim());
-      } else {
-        customBtn.style.display = 'none';
+    const submitProxy = () => {
+      const name = inputEl.value.trim();
+      if (!name) {
+        showToast('請先輸入代領老師姓名');
+        inputEl.focus();
+        return;
+      }
+      confirmProxy(classCode, info, name);
+    };
+
+    inputEl.oninput = syncConfirmState;
+    inputEl.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitProxy();
       }
     };
-    searchEl.oninput = () => renderList(searchEl.value);
-    renderList('');
+    confirmBtn.onclick = submitProxy;
+    cancelBtn.onclick = () => document.getElementById('modalProxy').classList.remove('open');
+
     document.getElementById('modalProxy').classList.add('open');
+    setTimeout(() => inputEl.focus(), 80);
   }
 
   function confirmProxy(classCode, info, proxyName) {
