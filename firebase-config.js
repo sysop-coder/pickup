@@ -14,15 +14,16 @@ window.FIREBASE_CONFIG = {
 };
 
 window.ExamCore = (function () {
-  // 段考作息表（第一～七節，不含第八節；於上一節下課自動切換）
+  // 段考作息表（第一～七節，不含第八節；依「考前固定提前 M 分鐘」自動切換）
+  const DEFAULT_ADVANCE_MINUTES = 35;
   const BELL_SCHEDULE = [
-    { period: 1, label: '第一節', startSwitch: '07:50', examTime: '08:20～09:05' },
-    { period: 2, label: '第二節', startSwitch: '09:05', examTime: '09:15～10:00' },
-    { period: 3, label: '第三節', startSwitch: '10:00', examTime: '10:10～10:55' },
-    { period: 4, label: '第四節', startSwitch: '10:55', examTime: '11:05～11:50' },
-    { period: 5, label: '第五節', startSwitch: '12:55', examTime: '13:15～14:00' },
-    { period: 6, label: '第六節', startSwitch: '14:00', examTime: '14:10～14:55' },
-    { period: 7, label: '第七節', startSwitch: '14:55', examTime: '15:10～15:55' }
+    { period: 1, label: '第一節', examStart: '08:20', examTime: '08:20～09:05' },
+    { period: 2, label: '第二節', examStart: '09:15', examTime: '09:15～10:00' },
+    { period: 3, label: '第三節', examStart: '10:10', examTime: '10:10～10:55' },
+    { period: 4, label: '第四節', examStart: '11:05', examTime: '11:05～11:50' },
+    { period: 5, label: '第五節', examStart: '13:15', examTime: '13:15～14:00' },
+    { period: 6, label: '第六節', examStart: '14:10', examTime: '14:10～14:55' },
+    { period: 7, label: '第七節', examStart: '15:10', examTime: '15:10～15:55' }
   ];
 
   const DAYS = ['週一', '週二', '週三', '週四', '週五'];
@@ -68,12 +69,27 @@ window.ExamCore = (function () {
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   }
 
-  function getAutoPeriod(d = new Date()) {
+  function normalizeAdvanceMinutes(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return DEFAULT_ADVANCE_MINUTES;
+    return Math.min(50, Math.max(5, Math.round(n)));
+  }
+
+  function getSwitchTimeStr(slot, advanceMinutes = DEFAULT_ADVANCE_MINUTES) {
+    const adv = normalizeAdvanceMinutes(advanceMinutes);
+    const [h, m] = slot.examStart.split(':').map(Number);
+    const total = Math.max(0, h * 60 + m - adv);
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  }
+
+  function getAutoPeriod(d = new Date(), advanceMinutes = DEFAULT_ADVANCE_MINUTES) {
+    const adv = normalizeAdvanceMinutes(advanceMinutes);
     const curMin = d.getHours() * 60 + d.getMinutes();
     let active = 1;
     for (const slot of BELL_SCHEDULE) {
-      const [h, m] = slot.startSwitch.split(':').map(Number);
-      if (curMin >= h * 60 + m) {
+      const [h, m] = slot.examStart.split(':').map(Number);
+      const switchMin = h * 60 + m - adv;
+      if (curMin >= switchMin) {
         active = slot.period;
       }
     }
@@ -317,9 +333,12 @@ window.ExamCore = (function () {
   }
 
   return {
+    DEFAULT_ADVANCE_MINUTES,
     BELL_SCHEDULE,
     DAYS,
     DEFAULT_CLASS_COUNTS,
+    normalizeAdvanceMinutes,
+    getSwitchTimeStr,
     isFirebaseConfigured,
     initFirebase,
     getTodayDateStr,
