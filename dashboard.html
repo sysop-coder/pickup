@@ -40,6 +40,9 @@
       padding: 32px; width: 100%; max-width: 380px; text-align: center;
       display: flex; flex-direction: column; gap: 14px;
     }
+    #gatePinInput::placeholder {
+      letter-spacing: normal; font-size: 0.96rem;
+    }
     input, select, button {
       font-family: inherit;
     }
@@ -263,7 +266,6 @@
         <div class="ctrl-group">
           <button id="btnFilterAll" class="btn btn-active">全部班級</button>
           <button id="btnFilterPending" class="btn">🔥 只看未領班級</button>
-          <button id="btnCopyPending" class="btn btn-orange">📋 一鍵複製催領名單</button>
         </div>
         <div class="ctrl-group">
           <button id="btnExportCsv" class="btn btn-blue">📥 匯出當日領卷紀錄 CSV</button>
@@ -376,7 +378,7 @@
       <div class="card">
         <h3 style="margin-top:0;">2. 匯入教師分機表（分機.csv）</h3>
         <div style="display:flex;flex-direction:column;gap:12px;">
-          <p style="color:var(--muted);font-size:0.9rem;margin:0;">匯入後，即時領卷燈號牆卡片與「一鍵複製催領名單」將自動顯示每位老師的 <strong>處室/分機</strong>（例如：圖書館/5503）。目前本學期已載入：<strong id="extCountBadge" style="color:#79c0ff;">0 筆</strong></p>
+          <p style="color:var(--muted);font-size:0.9rem;margin:0;">匯入後，即時領卷燈號牆卡片將自動顯示每位老師的 <strong>處室/分機</strong>（例如：圖書館/5503）。目前本學期已載入：<strong id="extCountBadge" style="color:#79c0ff;">0 筆</strong></p>
           <input id="extCsvFileInput" type="file" accept=".csv,text/csv" class="inp" />
           <div id="extCsvPreviewBox" style="color:var(--muted);font-size:0.92rem;"></div>
           <button id="btnUploadExtCsv" class="btn btn-green" disabled>☁️ 確認匯入分機表</button>
@@ -656,7 +658,6 @@
   }
 
   // Render 74-Class Status Wall
-  let pendingListCache = [];
   function renderWall(ctx) {
     const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
     const extensions = (state.termData.meta && state.termData.meta.extensions) || {};
@@ -666,7 +667,6 @@
     const eg = ctx.rule.examGrades || { 7: true, 8: true, 9: true };
 
     let totalExam = 0, selfCnt = 0, proxyCnt = 0, pendingCnt = 0;
-    pendingListCache = [];
 
     const wall = document.getElementById('statusWall');
     wall.innerHTML = '';
@@ -709,7 +709,6 @@
           totalExam++;
           if (!chk) {
             pendingCnt++;
-            pendingListCache.push(extLabel ? `${code} ${displayTeacher}(${extLabel})` : `${code} ${displayTeacher}`);
           } else if (chk.status === 'proxy') proxyCnt++;
           else selfCnt++;
         }
@@ -878,18 +877,6 @@
     document.getElementById('btnFilterPending').classList.add('btn-active');
     document.getElementById('btnFilterAll').classList.remove('btn-active');
     syncUIFromState();
-  };
-
-  document.getElementById('btnCopyPending').onclick = async () => {
-    const ctx = getActiveContext();
-    if (!pendingListCache.length) { toast('目前無未領班級！'); return; }
-    const text = `【${ctx.day} 第${ctx.period}節 未領考卷催領名單（共${pendingListCache.length}班）】\n${pendingListCache.join('、')}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(`已複製 ${pendingListCache.length} 班催領名單到剪貼簿`);
-    } catch (e) {
-      prompt('請複製以下催領名單：', text);
-    }
   };
 
   document.getElementById('btnExportCsv').onclick = () => {
