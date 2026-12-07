@@ -38,29 +38,39 @@
     /* Top Header */
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
-      gap: 10px; flex-shrink: 0; z-index: 20;
+      padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+      gap: 8px; flex-shrink: 0; z-index: 20; flex-wrap: wrap;
     }
     .brand {
-      display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem;
+      display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1rem;
+      white-space: nowrap; flex-shrink: 0;
     }
     .status-dot {
-      width: 11px; height: 11px; border-radius: 50%; background: var(--amber);
+      width: 10px; height: 10px; border-radius: 50%; background: var(--amber);
       box-shadow: 0 0 8px var(--amber); flex-shrink: 0;
     }
     .status-dot.online { background: var(--green-bright); box-shadow: 0 0 8px var(--green-bright); }
     .rule-bar {
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
     }
     .pill {
-      padding: 6px 12px; border-radius: 999px; background: var(--panel-2);
-      border: 1px solid var(--border); font-size: 0.92rem; font-weight: 600;
-      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; background: var(--panel-2);
+      border: 1px solid var(--border); font-size: 0.86rem; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
     }
     .pill.accent { border-color: var(--blue); color: #79c0ff; }
     .pill.shift { border-color: var(--orange); color: #ffa657; }
-    .pill.btn-lock { cursor: pointer; }
+    .pill.btn-lock { cursor: pointer; color: var(--text); }
     .pill.btn-lock:active { transform: scale(0.96); }
+
+    @media (max-width: 680px) {
+      .topbar { padding: 8px 10px; gap: 6px; }
+      .brand { font-size: 0.94rem; }
+      .rule-bar { width: 100%; justify-content: space-between; gap: 5px; }
+      .pill { padding: 4px 8px; font-size: 0.78rem; }
+      .res-class { font-size: 1.9rem !important; }
+      .res-teacher { font-size: 2.5rem !important; }
+    }
 
     /* Main Content: responsive portrait/landscape */
     .main {
@@ -84,39 +94,44 @@
       position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
     }
     .cam-float-top {
-      position: absolute; top: 14px; left: 14px; right: 14px;
+      position: absolute; top: 12px; left: 12px; right: 12px;
       display: flex; justify-content: space-between; align-items: center; z-index: 10;
+      pointer-events: none;
     }
+    .cam-float-top > * { pointer-events: auto; }
     .icon-btn {
-      width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
-      background: rgba(13,17,23,0.68); color: #fff; font-size: 1.3rem;
+      width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(13,17,23,0.68); color: #fff; font-size: 1.2rem;
       display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
       backdrop-filter: blur(6px);
     }
     .icon-btn.active { background: var(--green); border-color: var(--green-bright); }
     .icon-btn:active { transform: scale(0.93); }
-    .cam-float-left { display: flex; gap: 10px; }
+    .cam-float-left { display: flex; gap: 8px; }
 
-    /* OCR Guide Box */
-    .ocr-guide {
-      position: absolute; width: 260px; height: 100px;
-      border: 2px dashed rgba(255,255,255,0.65); border-radius: 14px;
-      pointer-events: none; display: none; align-items: flex-end; justify-content: center;
-      padding-bottom: 6px; color: rgba(255,255,255,0.85); font-size: 0.85rem;
-      box-shadow: 0 0 0 9999px rgba(0,0,0,0.35);
+    /* Subtle OCR Status Chip (no dark mask / no dashed guide box) */
+    .ocr-chip {
+      display: none; padding: 6px 14px; border-radius: 999px;
+      background: rgba(13, 17, 23, 0.72); border: 1px solid rgba(57, 255, 20, 0.45);
+      color: #e6edf3; font-size: 0.84rem; font-weight: 700; backdrop-filter: blur(6px);
+      white-space: nowrap; max-width: 60%; overflow: hidden; text-overflow: ellipsis;
     }
-    .ocr-guide.show { display: flex; }
+    .ocr-chip.show { display: inline-flex; align-items: center; gap: 6px; }
+    .color-swatch {
+      width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+      border: 1px solid rgba(255,255,255,0.6); background: #8b949e;
+    }
 
     /* Mode Switcher Pill (仿發票掃描器) */
     .mode-switch {
-      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
       display: flex; background: rgba(13,17,23,0.78); border-radius: 999px;
       padding: 4px; border: 1px solid rgba(255,255,255,0.18); z-index: 10;
       backdrop-filter: blur(8px);
     }
     .mode-btn {
       border: none; background: transparent; color: #c9d1d9;
-      padding: 10px 20px; border-radius: 999px; font-size: 0.95rem; font-weight: 700;
+      padding: 9px 18px; border-radius: 999px; font-size: 0.92rem; font-weight: 700;
       cursor: pointer; white-space: nowrap; transition: all 0.15s;
     }
     .mode-btn.active {
@@ -126,13 +141,13 @@
     /* Result Zone */
     .result-zone {
       flex: 0.95; background: var(--panel); border-top: 1px solid var(--border);
-      padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between;
-      gap: 12px; overflow-y: auto;
+      padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between;
+      gap: 10px; overflow-y: auto;
     }
     .result-card {
       background: var(--panel-2); border: 2px solid var(--border); border-radius: 18px;
-      padding: 18px; text-align: center; flex: 1; display: flex; flex-direction: column;
-      justify-content: center; align-items: center; gap: 8px; transition: border-color 0.2s, background 0.2s;
+      padding: 16px; text-align: center; flex: 1; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; gap: 6px; transition: border-color 0.2s, background 0.2s;
     }
     .result-card.state-ready { border-color: var(--green-bright); }
     .result-card.state-sub { border-color: var(--orange); background: rgba(240, 136, 62, 0.08); }
@@ -142,7 +157,7 @@
 
     .res-badge-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
     .badge {
-      padding: 4px 12px; border-radius: 999px; font-size: 0.9rem; font-weight: 700;
+      padding: 4px 12px; border-radius: 999px; font-size: 0.88rem; font-weight: 700;
     }
     .badge-orange { background: var(--orange); color: #0d1117; }
     .badge-amber { background: var(--amber); color: #0d1117; }
@@ -152,9 +167,9 @@
 
     .res-class { font-size: 2.3rem; font-weight: 800; letter-spacing: 2px; color: #79c0ff; line-height: 1.1; }
     .res-teacher { font-size: 3.1rem; font-weight: 900; color: #fff; line-height: 1.15; }
-    .res-sub { font-size: 1.05rem; color: var(--muted); }
+    .res-sub { font-size: 1rem; color: var(--muted); }
     .res-alert {
-      margin-top: 6px; padding: 10px 14px; border-radius: 12px; font-size: 1.05rem; font-weight: 700;
+      margin-top: 4px; padding: 10px 14px; border-radius: 12px; font-size: 1rem; font-weight: 700;
       width: 100%;
     }
     .res-alert.red { background: rgba(248, 81, 73, 0.2); color: #ff7b72; border: 1px solid var(--red); }
@@ -162,12 +177,12 @@
 
     /* Action Buttons */
     .action-row {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%;
     }
     .action-row.single { grid-template-columns: 1fr; }
     .big-btn {
-      border: none; border-radius: 14px; padding: 16px 12px; font-size: 1.2rem; font-weight: 800;
-      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      border: none; border-radius: 14px; padding: 14px 10px; font-size: 1.12rem; font-weight: 800;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
       color: #fff; transition: transform 0.1s, opacity 0.15s;
     }
     .big-btn:active { transform: scale(0.97); }
@@ -176,7 +191,7 @@
     .btn-red { background: var(--red); }
     .btn-outline {
       background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
-      padding: 13px 10px; font-size: 1rem;
+      padding: 12px 10px; font-size: 0.96rem;
     }
 
     /* Bottom Tools */
@@ -192,7 +207,7 @@
     }
     .start-btn {
       background: linear-gradient(135deg, #2ea043, #238636); color: #fff; border: none;
-      border-radius: 20px; padding: 22px 36px; font-size: 1.45rem; font-weight: 800;
+      border-radius: 20px; padding: 20px 32px; font-size: 1.35rem; font-weight: 800;
       cursor: pointer; box-shadow: 0 8px 28px rgba(46, 160, 67, 0.4);
     }
 
@@ -229,14 +244,14 @@
       border-radius: 14px; padding: 18px 0; font-size: 1.6rem; font-weight: 800; cursor: pointer;
     }
     .key-btn:active { background: var(--blue); }
-    .key-btn.grade { background: #1c2d42; border-color: var(--blue); color: #79c0ff; font-size: 1.25rem; padding: 14px 0; }
+    .key-btn.grade { background: #1c2d42; border-color: var(--blue); color: #79c0ff; font-size: 1.2rem; padding: 14px 0; }
     .key-btn.confirm { background: var(--green); border-color: var(--green-bright); }
     .key-btn.clear { background: #3b1d1d; border-color: var(--red); color: #ff7b72; }
 
     /* Search & Teacher List */
     .search-input {
       width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border);
-      background: var(--bg); color: #fff; font-size: 1.15rem;
+      background: var(--bg); color: #fff; font-size: 1.12rem;
     }
     .teacher-grid {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 280px; overflow-y: auto;
@@ -249,14 +264,16 @@
     .teacher-chip:active { background: var(--blue); }
     .quick-proxy-btn {
       background: linear-gradient(135deg, #2f81f7, #1f6feb); border: 2px solid #79c0ff;
-      color: #fff; border-radius: 14px; padding: 16px; font-size: 1.2rem; font-weight: 800;
+      color: #fff; border-radius: 14px; padding: 16px; font-size: 1.15rem; font-weight: 800;
       cursor: pointer; text-align: center;
     }
+    /* Toast anchored at bottom so it never overlaps topbar */
     .toast {
-      position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
-      background: rgba(22,27,34,0.95); border: 1px solid var(--green-bright); color: #fff;
-      padding: 12px 22px; border-radius: 999px; font-weight: 700; z-index: 120;
-      display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(22,27,34,0.96); border: 1px solid var(--green-bright); color: #fff;
+      padding: 11px 20px; border-radius: 999px; font-weight: 700; font-size: 0.92rem;
+      z-index: 120; display: none; box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+      max-width: 90vw; text-align: center;
     }
     .form-row { display: flex; flex-direction: column; gap: 6px; }
     .form-row label { font-size: 0.9rem; color: var(--muted); }
@@ -271,9 +288,9 @@
   <!-- Start Overlay for iPad Safari Camera & Speech Unlock -->
   <div id="startOverlay" class="start-overlay">
     <div style="font-size:3.2rem;">📋</div>
-    <h1 style="margin:0;font-size:1.8rem;">豐東國中 定期考領卷掃描站</h1>
+    <h1 style="margin:0;font-size:1.75rem;">豐東國中 定期考領卷掃描站</h1>
     <p style="margin:0;color:#8b949e;max-width:420px;line-height:1.6;">
-      使用 iPad 後鏡頭往下掃描考卷袋 QR Code（或切換數字 OCR 辨識），立即語音播報監考老師並同步教務處看板。
+      使用 iPad 後鏡頭往下掃描考卷袋 QR Code 或試場記錄表班號（自動辨識粉紅/淺綠/淺黃紙色判定年級），立即綠框鎖定並語音播報監考老師。
     </p>
     <button id="btnStartStation" class="start-btn">📷 開始領卷掃描（解鎖鏡頭與語音）</button>
     <div id="firebaseWarn" style="color:#d29922;font-size:0.9rem;display:none;">
@@ -286,7 +303,7 @@
     <div class="brand">
       <span id="statusDot" class="status-dot" title="連線狀態"></span>
       <span>領卷掃描站</span>
-      <span id="termBadge" class="pill" style="font-size:0.82rem;padding:4px 10px;">載入中</span>
+      <span id="termBadge" class="pill" style="font-size:0.78rem;padding:3px 9px;">載入中</span>
     </div>
     <div class="rule-bar">
       <span id="periodPill" class="pill accent">週一 第一節</span>
@@ -302,12 +319,15 @@
     <section class="camera-zone">
       <video id="video" playsinline autoplay muted></video>
       <canvas id="overlay"></canvas>
-      <div id="ocrGuide" class="ocr-guide">將考卷袋 3 碼班號對準框內</div>
 
       <div class="cam-float-top">
         <div class="cam-float-left">
           <button id="btnTorch" class="icon-btn" title="補光燈">⚡</button>
           <button id="btnFlipCam" class="icon-btn" title="切換前後鏡頭">🔄</button>
+        </div>
+        <div id="ocrChip" class="ocr-chip">
+          <span id="ocrSwatch" class="color-swatch"></span>
+          <span id="ocrChipText">OCR 掃描中（對準班號）</span>
         </div>
         <button id="btnVoice" class="icon-btn active" title="語音播報開關">🔊</button>
       </div>
@@ -322,8 +342,8 @@
     <section class="result-zone">
       <div id="resultCard" class="result-card">
         <div style="font-size:2.4rem;opacity:0.7;">🎯</div>
-        <div style="font-size:1.35rem;font-weight:700;">請將考卷袋置於鏡頭下方</div>
-        <div style="color:var(--muted);font-size:0.95rem;">掃描 QR Code 自動綠框鎖定，或使用下方手動輸入／查老師</div>
+        <div style="font-size:1.3rem;font-weight:700;">請將考卷袋置於鏡頭下方</div>
+        <div style="color:var(--muted);font-size:0.92rem;">支援 QR Code 與試場記錄表班號即時綠框鎖定，或使用下方手動查詢</div>
       </div>
 
       <div id="actionArea" class="action-row" style="display:none;"></div>
@@ -470,7 +490,6 @@
     ocrLastCandidate: null
   };
 
-  // Load cached data immediately for offline resilience
   try {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
     if (cached) {
@@ -541,7 +560,7 @@
     return String(code).split('').map(c => map[c] || c).join('');
   }
 
-  // Current active context (Date, Day, Period, Rule)
+  // Active Context
   function getActiveContext() {
     const sim = state.config.simMode;
     let dateStr = Core.getTodayDateStr();
@@ -575,13 +594,13 @@
     document.getElementById('termBadge').textContent = state.config.activeTerm || '未設定學期';
 
     const pInfo = Core.BELL_SCHEDULE.find(b => b.period === ctx.period);
-    const simTag = (state.localOverride.enabled || (state.config.simMode && state.config.simMode.enabled)) ? ' [模擬]' : '';
+    const simTag = (state.localOverride.enabled || (state.config.simMode && state.config.simMode.enabled)) ? '[模擬]' : '';
     document.getElementById('periodPill').textContent = `${ctx.day} ${pInfo ? pInfo.label : '第'+ctx.period+'節'}${simTag}`;
     document.getElementById('shiftPill').textContent = `規則 ${Core.formatShift(ctx.rule.shift)}`;
 
     const eg = ctx.rule.examGrades || { 7: true, 8: true, 9: true };
     const activeG = [7, 8, 9].filter(g => eg[g] !== false && eg[String(g)] !== false);
-    document.getElementById('gradesPill').textContent = activeG.length ? `考: ${activeG.join('/')}年級` : '本節無考試';
+    document.getElementById('gradesPill').textContent = activeG.length ? `考:${activeG.join('/')}年` : '無考試';
 
     if (state.currentClass) renderResult(state.currentClass, false);
   }
@@ -716,7 +735,7 @@
     card.innerHTML = `
       <div class="res-badge-row">${badges.join('')}</div>
       <div class="res-class">${classCode} 班考卷</div>
-      <div class="res-teacher">${info.invigilator} <span style="font-size:1.5rem;font-weight:600;color:var(--muted);">老師</span></div>
+      <div class="res-teacher">${info.invigilator} <span style="font-size:1.45rem;font-weight:600;color:var(--muted);">老師</span></div>
       <div class="res-sub">${info.subNote}</div>
       ${alertHtml}
     `;
@@ -783,15 +802,101 @@
     renderResult(code, true);
   }
 
-  // Camera + Canvas Loop (QR & OCR)
+  // =========================================================================
+  // Paper Color Classifier (calibrated from real 7th Pink / 8th Green / 9th Yellow sheets)
+  // =========================================================================
+  function rgbToHsvDeg(r, g, b) {
+    const rn = r / 255, gn = g / 255, bn = b / 255;
+    const mx = Math.max(rn, gn, bn);
+    const mn = Math.min(rn, gn, bn);
+    const d = mx - mn;
+    let h = 0;
+    if (d > 1e-6) {
+      if (mx === rn) h = 60 * (((gn - bn) / d) % 6);
+      else if (mx === gn) h = 60 * (((bn - rn) / d) + 2);
+      else h = 60 * (((rn - gn) / d) + 4);
+      if (h < 0) h += 360;
+    }
+    const s = mx < 1e-6 ? 0 : (d / mx) * 100;
+    const v = mx * 100;
+    return { h, s, v };
+  }
+
+  function classifyGradeFromRgb(r, g, b) {
+    const { h, s } = rgbToHsvDeg(r, g, b);
+    // 1. 七年級：粉紅（G 明顯低於 R 與 B，或色相落於粉紅區）
+    if ((r - g >= 14 && b - g >= 5) || ((h >= 275 || h <= 20) && s >= 12 && r - g >= 12)) {
+      return { grade: 7, label: '粉紅(七年)', swatch: '#f4a8c8' };
+    }
+    // 2. 八年級：淺綠（G 明顯高於 R，色相落於綠～青綠區，相容冷白燈偏移）
+    if (g - r >= 8 && h >= 75 && h <= 215) {
+      return { grade: 8, label: '淺綠(八年)', swatch: '#8fd694' };
+    }
+    // 3. 九年級：淺黃／米黃（暖黃色相或低飽和米白）
+    if ((h > 20 && h < 78 && r >= b && g >= b) || (s < 16 && Math.abs(r - g) < 12)) {
+      return { grade: 9, label: '淺黃(九年)', swatch: '#e8dfa8' };
+    }
+    // Fallback
+    if (g > r && g >= b) return { grade: 8, label: '淺綠(八年)', swatch: '#8fd694' };
+    if (r > g && b > g) return { grade: 7, label: '粉紅(七年)', swatch: '#f4a8c8' };
+    return { grade: 9, label: '淺黃(九年)', swatch: '#e8dfa8' };
+  }
+
+  function medianNum(arr) {
+    if (!arr.length) return 200;
+    arr.sort((a, b) => a - b);
+    const mid = Math.floor(arr.length / 2);
+    return arr.length % 2 ? arr[mid] : (arr[mid - 1] + arr[mid]) / 2;
+  }
+
+  /**
+   * Sample paper background color around a detected bounding box on colorCanvas.
+   * Excludes dark ink/shadows (max < 95) and plastic sleeve specular glare (min > 242 && max-min < 10).
+   */
+  function samplePaperGrade(colorData, pw, ph, bbox) {
+    const bw = Math.max(10, bbox.x1 - bbox.x0);
+    const bh = Math.max(10, bbox.y1 - bbox.y0);
+    const padX = Math.max(24, Math.floor(bw * 1.1));
+    const padY = Math.max(16, Math.floor(bh * 0.8));
+
+    const x0 = Math.max(0, Math.floor(bbox.x0 - padX));
+    const y0 = Math.max(0, Math.floor(bbox.y0 - padY));
+    const x1 = Math.min(pw - 1, Math.ceil(bbox.x1 + padX));
+    const y1 = Math.min(ph - 1, Math.ceil(bbox.y1 + padY));
+
+    const rs = [], gs = [], bs = [];
+    const step = 2;
+    for (let y = y0; y <= y1; y += step) {
+      for (let x = x0; x <= x1; x += step) {
+        const idx = (y * pw + x) * 4;
+        const r = colorData[idx];
+        const g = colorData[idx + 1];
+        const b = colorData[idx + 2];
+        const mx = Math.max(r, g, b);
+        const mn = Math.min(r, g, b);
+        // Filter out dark ink/shadows and specular glare highlights from transparent plastic sleeves
+        if (mx <= 95) continue;
+        if (mn > 242 && (mx - mn) < 10) continue;
+        rs.push(r); gs.push(g); bs.push(b);
+      }
+    }
+    if (rs.length < 15) return null;
+    return classifyGradeFromRgb(medianNum(rs), medianNum(gs), medianNum(bs));
+  }
+
+  // Camera + Canvas Loop (QR & Upgraded Free-Framing OCR)
   const video = document.getElementById('video');
   const overlay = document.getElementById('overlay');
   const octx = overlay.getContext('2d');
   const procCanvas = document.createElement('canvas');
   const pctx = procCanvas.getContext('2d', { willReadFrequently: true });
+  const colorCanvas = document.createElement('canvas');
+  const cctx = colorCanvas.getContext('2d', { willReadFrequently: true });
+
   let mediaStream = null;
   let greenBoxUntil = 0;
   let lastBoxPoints = null;
+  let lastBoxLabel = '';
 
   async function startCamera() {
     if (mediaStream) {
@@ -817,30 +922,42 @@
     } catch (e) {}
   }
 
-  function drawGreenPolygon(points, videoW, videoH) {
+  function drawGreenPolygon(points, videoW, videoH, tagText = '') {
     const cw = overlay.width = overlay.clientWidth;
     const ch = overlay.height = overlay.clientHeight;
     octx.clearRect(0, 0, cw, ch);
     if (!points || points.length < 4) return;
 
-    // Map video coordinates to object-fit: cover canvas coordinates
     const scale = Math.max(cw / videoW, ch / videoH);
     const offsetX = (cw - videoW * scale) / 2;
     const offsetY = (ch - videoH * scale) / 2;
 
+    let minX = Infinity, minY = Infinity;
     octx.beginPath();
     points.forEach((pt, idx) => {
       const x = pt.x * scale + offsetX;
       const y = pt.y * scale + offsetY;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
       if (idx === 0) octx.moveTo(x, y);
       else octx.lineTo(x, y);
     });
     octx.closePath();
     octx.lineWidth = 5;
     octx.strokeStyle = '#39ff14';
-    octx.fillStyle = 'rgba(57, 255, 20, 0.22)';
+    octx.fillStyle = 'rgba(57, 255, 20, 0.20)';
     octx.fill();
     octx.stroke();
+
+    if (tagText) {
+      octx.font = 'bold 16px -apple-system, BlinkMacSystemFont, sans-serif';
+      const tw = octx.measureText(tagText).width + 16;
+      const ty = Math.max(28, minY - 8);
+      octx.fillStyle = '#39ff14';
+      octx.fillRect(minX, ty - 22, tw, 24);
+      octx.fillStyle = '#0d1117';
+      octx.fillText(tagText, minX + 8, ty - 5);
+    }
   }
 
   function scanLoop() {
@@ -849,7 +966,6 @@
       const vh = video.videoHeight;
 
       if (state.scanMode === 'qr') {
-        // Downscale slightly for crisp 30fps jsQR tracking on iPad
         const scale = Math.min(1, 640 / vw);
         const pw = Math.floor(vw * scale);
         const ph = Math.floor(vh * scale);
@@ -870,7 +986,8 @@
               { x: qr.location.bottomRightCorner.x * inv, y: qr.location.bottomRightCorner.y * inv },
               { x: qr.location.bottomLeftCorner.x * inv, y: qr.location.bottomLeftCorner.y * inv }
             ];
-            greenBoxUntil = Date.now() + 350;
+            lastBoxLabel = `${code} 班`;
+            greenBoxUntil = Date.now() + 380;
             onDetectedClass(code);
           }
         }
@@ -879,7 +996,7 @@
       }
 
       if (Date.now() < greenBoxUntil && lastBoxPoints) {
-        drawGreenPolygon(lastBoxPoints, vw, vh);
+        drawGreenPolygon(lastBoxPoints, vw, vh, lastBoxLabel);
       } else {
         octx.clearRect(0, 0, overlay.width, overlay.height);
       }
@@ -887,9 +1004,10 @@
     requestAnimationFrame(scanLoop);
   }
 
-  // Lazy-load Tesseract.js for OCR mode
+  // Lazy-load Tesseract.js for OCR mode (fast eng + PSM 11 sparse text)
   async function ensureOcrWorker() {
     if (state.ocrWorker) return;
+    document.getElementById('ocrChipText').textContent = '載入數字 OCR 引擎中...';
     showToast('正在載入數字 OCR 辨識引擎...');
     if (typeof Tesseract === 'undefined') {
       await new Promise((res, rej) => {
@@ -900,45 +1018,130 @@
       });
     }
     state.ocrWorker = await Tesseract.createWorker('eng');
-    await state.ocrWorker.setParameters({ tessedit_char_whitelist: '0123456789' });
+    await state.ocrWorker.setParameters({
+      tessedit_char_whitelist: '0123456789',
+      tessedit_pageseg_mode: '11'
+    });
+    document.getElementById('ocrChipText').textContent = 'OCR 掃描中（對準班號）';
     showToast('數字 OCR 引擎已就緒');
+  }
+
+  /**
+   * Contrast-stretched grayscale preprocessing to cut through transparent plastic sleeve haze
+   */
+  function enhanceContrastGrayscale(imgData) {
+    const d = imgData.data;
+    const len = d.length;
+    let minL = 255, maxL = 0;
+    for (let i = 0; i < len; i += 16) {
+      const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+      if (lum < minL) minL = lum;
+      if (lum > maxL) maxL = lum;
+    }
+    const range = Math.max(30, maxL - minL);
+    for (let i = 0; i < len; i += 4) {
+      const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+      // Stretch contrast and slightly deepen dark printed ink
+      let v = ((lum - minL) * 255) / range;
+      v = v < 125 ? Math.max(0, v * 0.72) : Math.min(255, 125 + (v - 125) * 1.25);
+      d[i] = d[i + 1] = d[i + 2] = v;
+    }
+    return imgData;
   }
 
   async function runOcrFrame(vw, vh) {
     state.ocrBusy = true;
     try {
-      // Crop center region matching ocr-guide
-      const rw = Math.floor(vw * 0.55);
-      const rh = Math.floor(vh * 0.28);
-      const rx = Math.floor((vw - rw) / 2);
-      const ry = Math.floor((vh - rh) / 2);
-      procCanvas.width = rw;
-      procCanvas.height = rh;
-      pctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+      const scale = Math.min(1, 480 / vw);
+      const pw = Math.floor(vw * scale);
+      const ph = Math.floor(vh * scale);
+
+      // 1. Keep full-color frame for anti-glare paper color sampling
+      colorCanvas.width = pw;
+      colorCanvas.height = ph;
+      cctx.drawImage(video, 0, 0, pw, ph);
+      const colorImg = cctx.getImageData(0, 0, pw, ph);
+
+      // 2. Build contrast-enhanced grayscale frame for Tesseract
+      procCanvas.width = pw;
+      procCanvas.height = ph;
+      const grayImg = new ImageData(new Uint8ClampedArray(colorImg.data), pw, ph);
+      enhanceContrastGrayscale(grayImg);
+      pctx.putImageData(grayImg, 0, 0);
 
       const { data } = await state.ocrWorker.recognize(procCanvas);
       const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
-      const matches = (data.text || '').match(/[789]\d{2}/g) || [];
-      const valid = matches.find(m => Core.isValidClassCode(m, counts));
+      const minHeight = Math.max(16, ph * 0.045);
 
-      if (valid) {
-        // Require 2 consecutive matching frames to eliminate jitter
-        if (state.ocrLastCandidate === valid) {
+      const words = Array.isArray(data.words) ? data.words : [];
+      const candidates = [];
+
+      for (const w of words) {
+        if (!w || !w.bbox) continue;
+        const digits = (w.text || '').replace(/\D/g, '');
+        if (digits.length !== 2 && digits.length !== 3) continue;
+
+        const bh = w.bbox.y1 - w.bbox.y0;
+        const bw = w.bbox.x1 - w.bbox.x0;
+        const conf = Number(w.confidence || 0);
+        if (bh < minHeight || bw < 10 || conf < 50) continue;
+
+        if (digits.length === 3) {
+          // Direct 3-digit class code (e.g. 706 from printed QR label)
+          if (Core.isValidClassCode(digits, counts)) {
+            candidates.push({
+              code: digits,
+              bbox: w.bbox,
+              bh,
+              conf,
+              paperInfo: { label: '3碼直讀', swatch: '#39ff14' }
+            });
+          }
+        } else if (digits.length === 2) {
+          // 2-digit class number (01~28) + paper color -> 7/8/9 grade
+          const num = parseInt(digits, 10);
+          if (num < 1 || num > 28) continue;
+          const paperInfo = samplePaperGrade(colorImg.data, pw, ph, w.bbox);
+          if (!paperInfo) continue;
+          const code = `${paperInfo.grade}${digits}`;
+          if (Core.isValidClassCode(code, counts)) {
+            candidates.push({ code, bbox: w.bbox, bh, conf, paperInfo });
+          }
+        }
+      }
+
+      if (candidates.length > 0) {
+        // Pick the largest printed number (class title is much bigger than 115 / 34人 / seat numbers)
+        candidates.sort((a, b) => (b.bh - a.bh) || (b.conf - a.conf));
+        const best = candidates[0];
+
+        document.getElementById('ocrSwatch').style.background = best.paperInfo.swatch;
+        document.getElementById('ocrChipText').textContent = `${best.paperInfo.label} → ${best.code} 班`;
+
+        // Two-tier locking: high confidence locks immediately; medium requires 2 consecutive frames
+        const shouldLock = best.conf >= 72 || state.ocrLastCandidate === best.code;
+        state.ocrLastCandidate = best.code;
+
+        if (shouldLock) {
+          const inv = 1 / scale;
+          const pad = 6;
+          const x0 = Math.max(0, best.bbox.x0 * inv - pad);
+          const y0 = Math.max(0, best.bbox.y0 * inv - pad);
+          const x1 = Math.min(vw, best.bbox.x1 * inv + pad);
+          const y1 = Math.min(vh, best.bbox.y1 * inv + pad);
           lastBoxPoints = [
-            { x: rx, y: ry }, { x: rx + rw, y: ry },
-            { x: rx + rw, y: ry + rh }, { x: rx, y: ry + rh }
+            { x: x0, y: y0 }, { x: x1, y: y0 },
+            { x: x1, y: y1 }, { x: x0, y: y1 }
           ];
-          greenBoxUntil = Date.now() + 900;
-          onDetectedClass(valid);
-          state.ocrLastCandidate = null;
-        } else {
-          state.ocrLastCandidate = valid;
+          lastBoxLabel = `${best.code} 班 (${best.paperInfo.label})`;
+          greenBoxUntil = Date.now() + 950;
+          onDetectedClass(best.code);
         }
       } else {
         state.ocrLastCandidate = null;
       }
     } catch (e) {}
-    setTimeout(() => { state.ocrBusy = false; }, 350);
+    setTimeout(() => { state.ocrBusy = false; }, 160);
   }
 
   // Proxy Modal (60s memory + teacher search)
@@ -1118,13 +1321,13 @@
     state.scanMode = 'qr';
     document.getElementById('modeQR').classList.add('active');
     document.getElementById('modeOCR').classList.remove('active');
-    document.getElementById('ocrGuide').classList.remove('show');
+    document.getElementById('ocrChip').classList.remove('show');
   };
   document.getElementById('modeOCR').onclick = async () => {
     state.scanMode = 'ocr';
     document.getElementById('modeOCR').classList.add('active');
     document.getElementById('modeQR').classList.remove('active');
-    document.getElementById('ocrGuide').classList.add('show');
+    document.getElementById('ocrChip').classList.add('show');
     await ensureOcrWorker();
   };
 
