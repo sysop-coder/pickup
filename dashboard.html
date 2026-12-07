@@ -267,27 +267,50 @@
     </div>
   </section>
 
-  <!-- TAB 2: Pre-Schedule -->
+  <!-- TAB 2: Pre-Schedule (Unified Daily Setting) -->
   <section id="tab-plan" class="tab-pane">
     <div class="card">
-      <div class="control-bar" style="margin-bottom:14px;">
+      <h3 style="margin-top:0;">當日全校統一預排規則</h3>
+      <p style="color:var(--muted);font-size:0.9rem;margin-top:0;">
+        選定段考日期後，統一設定該日全校位移規則與考試年級，當天將自動套用並同步至所有 iPad（若現場單節需臨時微調，仍可於「即時領卷燈號牆」直接切換）。
+      </p>
+      <div class="control-bar" style="margin-top:14px;">
         <div class="ctrl-group">
-          <span class="ctrl-label">選擇段考日期：</span>
+          <span class="ctrl-label">段考日期：</span>
           <input id="planDate" type="date" class="inp" style="width:auto;" />
-          <span style="color:var(--muted);font-size:0.9rem;">考前先填好各節規則，當天會依作息時間自動切換並同步至所有 iPad。</span>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">全校位移規則：</span>
+          <select id="planShift" class="inp" style="width:auto;padding:8px 12px;">
+            <option value="1">+1 班</option>
+            <option value="-1">-1 班</option>
+            <option value="2">+2 班</option>
+            <option value="-2">-2 班</option>
+            <option value="0">0（原班）</option>
+          </select>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">當日考試年級：</span>
+          <label class="checkbox-pill"><input type="checkbox" class="plan-g" value="7" checked /> 七年級</label>
+          <label class="checkbox-pill"><input type="checkbox" class="plan-g" value="8" checked /> 八年級</label>
+          <label class="checkbox-pill"><input type="checkbox" class="plan-g" value="9" checked /> 九年級</label>
         </div>
         <button id="btnSavePlan" class="btn btn-green">💾 儲存本日預排規則</button>
       </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">本學期已預排段考日期清單</h3>
       <table>
         <thead>
-          <tr><th>節次</th><th>考試時間</th><th>自動切換時間</th><th>全校位移規則</th><th>考試年級</th></tr>
+          <tr><th>段考日期</th><th>全校位移規則</th><th>當日考試年級</th><th>操作</th></tr>
         </thead>
-        <tbody id="planTableBody"></tbody>
+        <tbody id="savedPlansTableBody"></tbody>
       </table>
     </div>
   </section>
 
-  <!-- TAB 3: Substitutes -->
+  <!-- TAB 3: Substitutes (Teacher-based auto shift only) -->
   <section id="tab-subs" class="tab-pane">
     <div class="card">
       <div class="ctrl-group">
@@ -296,43 +319,26 @@
       </div>
     </div>
 
-    <div class="grid-2">
-      <div class="card">
-        <h3 style="margin-top:0;">模式 A：依「請假老師」自動換算班級（推薦）</h3>
-        <p style="color:var(--muted);font-size:0.88rem;margin-top:0;">系統會自動查出該老師原任課班級，並套用當節 +1 / -1 位移規則。</p>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <select id="subModeAPeriod" class="inp">
-            <option value="ALL">全天（第一～七節）</option>
-            <option value="1">第一節</option><option value="2">第二節</option><option value="3">第三節</option>
-            <option value="4">第四節</option><option value="5">第五節</option><option value="6">第六節</option>
-            <option value="7">第七節</option>
-          </select>
-          <input id="subOrigTeacher" class="inp" list="teacherDatalist" placeholder="選擇或輸入請假原任課老師" />
-          <input id="subNewTeacherA" class="inp" list="teacherDatalist" placeholder="選擇或輸入代課老師姓名" />
-          <button id="btnAddSubA" class="btn btn-orange">＋ 新增請假代課（自動換算）</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-top:0;">模式 B：依「監考班級」直接指定代監考</h3>
-        <p style="color:var(--muted);font-size:0.88rem;margin-top:0;">直接強制覆寫某一節、某一班考卷袋的監考老師（優先權最高）。</p>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <select id="subModeBPeriod" class="inp">
-            <option value="1">第一節</option><option value="2">第二節</option><option value="3">第三節</option>
-            <option value="4">第四節</option><option value="5">第五節</option><option value="6">第六節</option>
-            <option value="7">第七節</option>
-          </select>
-          <select id="subTargetClass" class="inp"></select>
-          <input id="subNewTeacherB" class="inp" list="teacherDatalist" placeholder="選擇或輸入指定監考老師姓名" />
-          <button id="btnAddSubB" class="btn btn-blue">＋ 新增指定監考班級</button>
-        </div>
+    <div class="card">
+      <h3 style="margin-top:0;">依「請假老師」設定代課（自動套用位移換算班級）</h3>
+      <p style="color:var(--muted);font-size:0.88rem;margin-top:0;">系統會自動查出該老師原任課班級，並套用當節全校 +1 / -1 位移規則換算監考班級。</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:center;">
+        <select id="subModeAPeriod" class="inp">
+          <option value="ALL">全天（第一～七節）</option>
+          <option value="1">第一節</option><option value="2">第二節</option><option value="3">第三節</option>
+          <option value="4">第四節</option><option value="5">第五節</option><option value="6">第六節</option>
+          <option value="7">第七節</option>
+        </select>
+        <input id="subOrigTeacher" class="inp" list="teacherDatalist" placeholder="選擇或輸入請假原任課老師" />
+        <input id="subNewTeacherA" class="inp" list="teacherDatalist" placeholder="選擇或輸入代課老師姓名" />
+        <button id="btnAddSubA" class="btn btn-orange">＋ 新增請假代課</button>
       </div>
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0;">本日已建檔代課／代監考清單</h3>
+      <h3 style="margin-top:0;">本日已建檔代課清單</h3>
       <table>
-        <thead><tr><th>模式</th><th>節次</th><th>對象（原老師／班級）</th><th>代監考老師</th><th>操作</th></tr></thead>
+        <thead><tr><th>節次</th><th>請假原任課老師</th><th>代課老師</th><th>操作</th></tr></thead>
         <tbody id="subsTableBody"></tbody>
       </table>
     </div>
@@ -556,17 +562,12 @@
       chk.checked = (eg[chk.value] !== false && eg[Number(chk.value)] !== false);
     });
 
-    // Populate teacher datalist & class select
+    // Populate teacher datalist
     const teachers = (state.termData.meta && state.termData.meta.teachers) || [];
     document.getElementById('teacherDatalist').innerHTML = teachers.map(t => `<option value="${t}">`).join('');
-    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
-    const allClasses = Core.getAllClassCodes(counts);
-    const subClsSel = document.getElementById('subTargetClass');
-    if (subClsSel.options.length !== allClasses.length) {
-      subClsSel.innerHTML = allClasses.map(c => `<option value="${c}">${c} 班</option>`).join('');
-    }
 
     renderWall(ctx);
+    renderPlanTable();
     renderSubsTable();
   }
 
@@ -818,61 +819,107 @@
     toast('已清空當日所有測試紀錄');
   };
 
-  // TAB 2: Pre-Schedule
+  // TAB 2: Pre-Schedule (Unified Daily Setting + Saved Dates List)
   const planDateEl = document.getElementById('planDate');
   planDateEl.value = Core.getTodayDateStr();
-  planDateEl.onchange = renderPlanTable;
+  planDateEl.onchange = () => loadPlanFormForDate(planDateEl.value);
+
+  function extractDayPlanValues(raw) {
+    if (!raw) return { shift: 1, examGrades: { 7: true, 8: true, 9: true } };
+    if (raw.shift !== undefined || raw.examGrades !== undefined) {
+      return {
+        shift: Number(raw.shift ?? 1),
+        examGrades: raw.examGrades || { 7: true, 8: true, 9: true }
+      };
+    }
+    // Fallback for legacy per-period saved plans
+    const first = raw['1'] || raw[1] || Object.values(raw)[0];
+    return {
+      shift: Number((first && first.shift) ?? 1),
+      examGrades: (first && first.examGrades) || { 7: true, 8: true, 9: true }
+    };
+  }
+
+  function loadPlanFormForDate(dStr) {
+    const raw = state.termData.dayPlans && state.termData.dayPlans[dStr];
+    const vals = extractDayPlanValues(raw);
+    document.getElementById('planShift').value = String(vals.shift);
+    document.querySelectorAll('.plan-g').forEach(chk => {
+      chk.checked = (vals.examGrades[chk.value] !== false && vals.examGrades[Number(chk.value)] !== false);
+    });
+  }
 
   function renderPlanTable() {
     const dStr = planDateEl.value || Core.getTodayDateStr();
-    const existing = (state.termData.dayPlans && state.termData.dayPlans[dStr]) || {};
-    const tbody = document.getElementById('planTableBody');
-    tbody.innerHTML = Core.BELL_SCHEDULE.map(slot => {
-      const pData = existing[String(slot.period)] || existing[slot.period] || { shift: 1, examGrades: { 7: true, 8: true, 9: true } };
-      const eg = pData.examGrades || { 7: true, 8: true, 9: true };
+    loadPlanFormForDate(dStr);
+
+    const plans = state.termData.dayPlans || {};
+    const dates = Object.keys(plans).sort().reverse();
+    const tbody = document.getElementById('savedPlansTableBody');
+    if (!dates.length) {
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);">本學期尚無預排段考日期</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = dates.map(dt => {
+      const vals = extractDayPlanValues(plans[dt]);
+      const activeG = [7, 8, 9]
+        .filter(g => vals.examGrades[g] !== false && vals.examGrades[String(g)] !== false)
+        .map(g => `${g}年級`);
+      const gText = activeG.length ? activeG.join('、') : '無考試';
       return `
-        <tr data-period="${slot.period}">
-          <td><strong>${slot.label}</strong></td>
-          <td>${slot.examTime}</td>
-          <td>${slot.startSwitch} 起</td>
+        <tr>
+          <td><strong>${dt}</strong>（${Core.getDayNameFromDate(dt)}）</td>
+          <td><strong style="color:var(--orange);">${Core.formatShift(vals.shift)}</strong></td>
+          <td>${gText}</td>
           <td>
-            <select class="inp plan-shift" style="width:auto;padding:6px 10px;">
-              <option value="1" ${Number(pData.shift)===1?'selected':''}>+1 班</option>
-              <option value="-1" ${Number(pData.shift)===-1?'selected':''}>-1 班</option>
-              <option value="2" ${Number(pData.shift)===2?'selected':''}>+2 班</option>
-              <option value="-2" ${Number(pData.shift)===-2?'selected':''}>-2 班</option>
-              <option value="0" ${Number(pData.shift)===0?'selected':''}>0（原班）</option>
-            </select>
-          </td>
-          <td>
-            <label class="checkbox-pill"><input type="checkbox" class="plan-g" value="7" ${eg[7]!==false&&eg['7']!==false?'checked':''}/> 七</label>
-            <label class="checkbox-pill"><input type="checkbox" class="plan-g" value="8" ${eg[8]!==false&&eg['8']!==false?'checked':''}/> 八</label>
-            <label class="checkbox-pill"><input type="checkbox" class="plan-g" value="9" ${eg[9]!==false&&eg['9']!==false?'checked':''}/> 九</label>
+            <button class="btn" style="padding:5px 10px;" data-edit-plan="${dt}">編輯</button>
+            <button class="btn btn-red" style="padding:5px 10px;" data-del-plan="${dt}">刪除</button>
           </td>
         </tr>
       `;
     }).join('');
+
+    tbody.querySelectorAll('[data-edit-plan]').forEach(btn => {
+      btn.onclick = () => {
+        planDateEl.value = btn.dataset.editPlan;
+        loadPlanFormForDate(btn.dataset.editPlan);
+        toast(`已載入 ${btn.dataset.editPlan} 規則`);
+      };
+    });
+    tbody.querySelectorAll('[data-del-plan]').forEach(btn => {
+      btn.onclick = () => {
+        const dt = btn.dataset.delPlan;
+        if (!confirm(`確定要刪除 ${dt} 的預排規則嗎？`)) return;
+        const termId = state.config.activeTerm || '115-1';
+        if (state.termData.dayPlans) delete state.termData.dayPlans[dt];
+        saveLocalCache();
+        if (db) db.ref(`terms/${termId}/dayPlans/${dt}`).remove();
+        renderPlanTable();
+        syncUIFromState();
+        toast(`已刪除 ${dt} 預排規則`);
+      };
+    });
   }
 
   document.getElementById('btnSavePlan').onclick = () => {
     const dStr = planDateEl.value || Core.getTodayDateStr();
-    const planObj = {};
-    document.querySelectorAll('#planTableBody tr').forEach(tr => {
-      const p = tr.dataset.period;
-      const shift = Number(tr.querySelector('.plan-shift').value);
-      const eg = { 7: true, 8: true, 9: true };
-      tr.querySelectorAll('.plan-g').forEach(chk => { eg[chk.value] = chk.checked; });
-      planObj[p] = { shift, examGrades: eg };
-    });
+    const shift = Number(document.getElementById('planShift').value);
+    const eg = { 7: true, 8: true, 9: true };
+    document.querySelectorAll('.plan-g').forEach(chk => { eg[chk.value] = chk.checked; });
+    const planObj = { shift, examGrades: eg };
+
     const termId = state.config.activeTerm || '115-1';
     if (!state.termData.dayPlans) state.termData.dayPlans = {};
     state.termData.dayPlans[dStr] = planObj;
     saveLocalCache();
     if (db) db.ref(`terms/${termId}/dayPlans/${dStr}`).set(planObj);
-    toast(`已儲存 ${dStr} 的各節預排規則`);
+    renderPlanTable();
+    syncUIFromState();
+    toast(`已儲存 ${dStr} 全校統一預排規則（${Core.formatShift(shift)}）`);
   };
 
-  // TAB 3: Substitutes
+  // TAB 3: Substitutes (Teacher-based auto shift only)
   const subDateEl = document.getElementById('subDate');
   subDateEl.value = Core.getTodayDateStr();
   subDateEl.onchange = renderSubsTable;
@@ -885,28 +932,20 @@
     if (daySubs.byTeacher) {
       Object.keys(daySubs.byTeacher).forEach(p => {
         Object.keys(daySubs.byTeacher[p] || {}).forEach(origT => {
-          rows.push({ type: 'byTeacher', period: p, key: origT, targetLabel: `請假老師：${origT}`, subT: daySubs.byTeacher[p][origT] });
-        });
-      });
-    }
-    if (daySubs.byClass) {
-      Object.keys(daySubs.byClass).forEach(p => {
-        Object.keys(daySubs.byClass[p] || {}).forEach(cls => {
-          rows.push({ type: 'byClass', period: p, key: cls, targetLabel: `監考班級：${cls} 班`, subT: daySubs.byClass[p][cls] });
+          rows.push({ period: p, origT, subT: daySubs.byTeacher[p][origT] });
         });
       });
     }
 
     const tbody = document.getElementById('subsTableBody');
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);">本日尚無代課／代監考紀錄</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);">本日尚無代課紀錄</td></tr>`;
       return;
     }
     tbody.innerHTML = rows.map(r => `
       <tr>
-        <td>${r.type === 'byTeacher' ? '模式A（自動換算）' : '模式B（指定班級）'}</td>
         <td>${r.period === 'ALL' ? '全天 (1～7節)' : '第' + r.period + '節'}</td>
-        <td>${r.targetLabel}</td>
+        <td>${r.origT}</td>
         <td><strong style="color:var(--orange);">${r.subT}</strong></td>
         <td><button class="btn btn-red" style="padding:5px 10px;" data-del-sub='${JSON.stringify(r)}'>刪除</button></td>
       </tr>
@@ -916,11 +955,11 @@
       btn.onclick = () => {
         const r = JSON.parse(btn.dataset.delSub);
         const termId = state.config.activeTerm || '115-1';
-        if (state.termData.substitutes?.[dStr]?.[r.type]?.[r.period]) {
-          delete state.termData.substitutes[dStr][r.type][r.period][r.key];
+        if (state.termData.substitutes?.[dStr]?.byTeacher?.[r.period]) {
+          delete state.termData.substitutes[dStr].byTeacher[r.period][r.origT];
         }
         saveLocalCache();
-        if (db) db.ref(`terms/${termId}/substitutes/${dStr}/${r.type}/${r.period}/${r.key}`).remove();
+        if (db) db.ref(`terms/${termId}/substitutes/${dStr}/byTeacher/${r.period}/${r.origT}`).remove();
         renderSubsTable();
         syncUIFromState();
         toast('已刪除代課紀錄');
@@ -946,25 +985,6 @@
     document.getElementById('subNewTeacherA').value = '';
     renderSubsTable(); syncUIFromState();
     toast(`已新增代課：${origT} → ${newT}`);
-  };
-
-  document.getElementById('btnAddSubB').onclick = () => {
-    const dStr = subDateEl.value || Core.getTodayDateStr();
-    const period = document.getElementById('subModeBPeriod').value;
-    const cls = document.getElementById('subTargetClass').value;
-    const newT = document.getElementById('subNewTeacherB').value.trim();
-    if (!cls || !newT) { toast('請選擇班級並填寫監考老師姓名'); return; }
-    const termId = state.config.activeTerm || '115-1';
-    if (!state.termData.substitutes) state.termData.substitutes = {};
-    if (!state.termData.substitutes[dStr]) state.termData.substitutes[dStr] = {};
-    if (!state.termData.substitutes[dStr].byClass) state.termData.substitutes[dStr].byClass = {};
-    if (!state.termData.substitutes[dStr].byClass[period]) state.termData.substitutes[dStr].byClass[period] = {};
-    state.termData.substitutes[dStr].byClass[period][cls] = newT;
-    saveLocalCache();
-    if (db) db.ref(`terms/${termId}/substitutes/${dStr}/byClass/${period}/${cls}`).set(newT);
-    document.getElementById('subNewTeacherB').value = '';
-    renderSubsTable(); syncUIFromState();
-    toast(`已指定 ${cls} 班第${period}節監考為 ${newT}`);
   };
 
   // TAB 4: Term, CSV Import & PIN
