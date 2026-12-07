@@ -413,7 +413,7 @@
 
   const state = {
     online: false,
-    config: { activeTerm: '115-1', pin: '1234', liveOverride: null },
+    config: { activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, liveOverride: null },
     termData: { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [] }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
     voiceEnabled: true,
     facingMode: 'environment',
@@ -507,7 +507,7 @@
   function getActiveContext() {
     const dateStr = Core.getTodayDateStr();
     const day = Core.getDayNameFromDate(dateStr);
-    const period = Core.getAutoPeriod();
+    const period = Core.getAutoPeriod(new Date(), state.config.advanceMinutes);
 
     const rule = Core.getEffectivePeriodRule({
       dateStr,
@@ -555,7 +555,7 @@
       const val = snap.val();
       if (val) {
         const prevTerm = state.config.activeTerm;
-        state.config = Object.assign({ activeTerm: '115-1', pin: '1234' }, val);
+        state.config = Object.assign({ activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES }, val);
         saveCache();
         if (state.config.activeTerm !== prevTerm || !currentTermRef) {
           bindTerm(state.config.activeTerm);
