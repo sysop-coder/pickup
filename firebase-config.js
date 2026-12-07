@@ -1,11 +1,6 @@
 /**
  * 臺中市立豐東國民中學 — 定期考領卷防呆系統
  * 共用設定檔與核心運算模組 (firebase-config.js)
- *
- * 【部署步驟】
- * 1. 前往 Firebase Console (https://console.firebase.google.com/) 建立專案並啟用 Realtime Database。
- * 2. 將專案設定中的 firebaseConfig 貼到下方取代預設值。
- * 3. 將整個資料夾上傳至 GitHub Pages 即可於 iPad Safari 與電腦瀏覽器使用。
  */
 
 window.FIREBASE_CONFIG = {
@@ -64,9 +59,9 @@ window.ExamCore = (function () {
   function getDayNameFromDate(dateStr) {
     const parts = dateStr.split('-').map(Number);
     const d = new Date(parts[0], parts[1] - 1, parts[2]);
-    const idx = d.getDay(); // 0=Sun, 1=Mon...
+    const idx = d.getDay();
     if (idx >= 1 && idx <= 5) return DAYS[idx - 1];
-    return '週一'; // 週末預設週一以便演練
+    return '週一';
   }
 
   function getCurrentTimeStr(d = new Date()) {
@@ -113,7 +108,7 @@ window.ExamCore = (function () {
   }
 
   /**
-   * 根據目標考卷袋班級、位移規則與代課表，計算實際監考老師
+   * 根據目標考卷袋班級、位移規則與請假代課表，計算實際監考老師
    */
   function resolveInvigilator({
     targetClass,
@@ -145,24 +140,7 @@ window.ExamCore = (function () {
     const origTeacher = base ? base.t : '（課表無資料）';
     const subject = base ? base.s : '';
 
-    // 1. 優先檢查「依監考班級直接指派」代監考 (Mode B)
-    const subByClass = substitutes && substitutes.byClass &&
-      (substitutes.byClass[String(period)] || substitutes.byClass[period]);
-    if (subByClass && subByClass[code]) {
-      return {
-        targetClass: code,
-        grade,
-        origClass,
-        origTeacher,
-        subject,
-        invigilator: subByClass[code],
-        isSub: true,
-        subType: 'class',
-        subNote: `指定代監考（原應為 ${origTeacher} / ${origClass} ${subject}）`
-      };
-    }
-
-    // 2. 檢查「依請假老師自動換算」代課 (Mode A)
+    // 檢查「依請假老師自動換算」代課
     const subByTeacherPeriod = substitutes && substitutes.byTeacher &&
       (substitutes.byTeacher[String(period)] || substitutes.byTeacher[period]);
     const subByTeacherAll = substitutes && substitutes.byTeacher && substitutes.byTeacher['ALL'];
@@ -179,12 +157,11 @@ window.ExamCore = (function () {
         subject,
         invigilator: replacedBy,
         isSub: true,
-        subType: 'teacher',
         subNote: `原 ${origClass} ${subject}（${origTeacher} 請假）`
       };
     }
 
-    // 3. 正常任課位移
+    // 正常任課位移
     return {
       targetClass: code,
       grade,
@@ -193,14 +170,13 @@ window.ExamCore = (function () {
       subject,
       invigilator: origTeacher,
       isSub: false,
-      subType: null,
       subNote: base ? `原 ${origClass} ${subject} 任課` : '此節尚無匯入課表'
     };
   }
 
   /**
    * 取得當前生效的節次規則（位移量 + 考試年級）
-   * 優先順序：即時手動覆蓋(liveOverride) > 考前預排(dayPlans) > 預設(+1, 全年級)
+   * 優先順序：即時手動微調(liveOverride) > 當日全校統一預排(dayPlans[dateStr]) > 預設(+1, 全年級)
    */
   function getEffectivePeriodRule({ dateStr, period, liveOverride, dayPlans }) {
     const defaultRule = { shift: 1, examGrades: { 7: true, 8: true, 9: true }, source: 'default' };
@@ -212,13 +188,24 @@ window.ExamCore = (function () {
       };
     }
     const dayPlan = dayPlans && dayPlans[dateStr];
-    const pPlan = dayPlan && (dayPlan[String(period)] || dayPlan[period]);
-    if (pPlan) {
-      return {
-        shift: Number(pPlan.shift ?? 1),
-        examGrades: pPlan.examGrades || { 7: true, 8: true, 9: true },
-        source: 'plan'
-      };
+    if (dayPlan) {
+      // 新格式：當日全校統一 { shift, examGrades }
+      if (dayPlan.shift !== undefined || dayPlan.examGrades !== undefined) {
+        return {
+          shift: Number(dayPlan.shift ?? 1),
+          examGrades: dayPlan.examGrades || { 7: true, 8: true, 9: true },
+          source: 'plan'
+        };
+      }
+      // 向後相容舊格式：依節次儲存
+      const pPlan = dayPlan[String(period)] || dayPlan[period];
+      if (pPlan) {
+        return {
+          shift: Number(pPlan.shift ?? 1),
+          examGrades: pPlan.examGrades || { 7: true, 8: true, 9: true },
+          source: 'plan'
+        };
+      }
     }
     return defaultRule;
   }
