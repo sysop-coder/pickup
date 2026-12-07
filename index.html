@@ -299,7 +299,7 @@
       <span id="periodPill" class="pill accent">週一 第一節</span>
       <span id="shiftPill" class="pill shift">規則 +1 班</span>
       <span id="gradesPill" class="pill">考:7/8/9年</span>
-      <button id="btnLockToggle" class="pill btn-lock" title="教務處管理入口">🔒 鎖定中</button>
+      <a id="btnAdminLink" href="dashboard.html" class="pill btn-lock" style="text-decoration:none;" title="前往教務處管理後台">🔐 管理後台</a>
     </div>
   </header>
 
@@ -405,26 +405,6 @@
   </div>
 </div>
 
-<!-- Modal 4: Admin PIN Entry -->
-<div id="modalAdmin" class="modal-backdrop">
-  <div class="modal">
-    <div class="modal-head">
-      <span>🔐 教務處管理入口</span>
-      <button class="modal-close" data-close="modalAdmin">&times;</button>
-    </div>
-    <div class="modal-body">
-      <div id="pinGate" style="display:flex;flex-direction:column;gap:12px;">
-        <input id="pinInput" class="search-input" type="password" inputmode="numeric" maxlength="6" placeholder="請輸入管理 PIN 碼（預設 1234）" />
-        <button id="btnVerifyPin" class="big-btn btn-blue">驗證解鎖</button>
-      </div>
-      <div id="adminControls" style="display:none;flex-direction:column;gap:12px;text-align:center;">
-        <p class="proxy-hint">本機已鎖定自動同步系統段考鐘聲與教務處後台規則，無需手動切換節次。</p>
-        <a href="dashboard.html" class="big-btn btn-blue" style="text-decoration:none;">📊 前往教務處監控看板</a>
-      </div>
-    </div>
-  </div>
-</div>
-
 <script>
 (function () {
   const Core = window.ExamCore;
@@ -442,7 +422,6 @@
     lastScannedCode: null,
     lastScannedAt: 0,
     lastSelfPicker: null, // { name, at }
-    pinUnlocked: false,
     autoCloseTimer: null,
     showingSuccess: false
   };
@@ -1124,24 +1103,6 @@
     }
   };
 
-  // Admin Lock Modal
-  document.getElementById('btnLockToggle').onclick = () => {
-    document.getElementById('pinInput').value = '';
-    document.getElementById('pinGate').style.display = state.pinUnlocked ? 'none' : 'flex';
-    document.getElementById('adminControls').style.display = state.pinUnlocked ? 'flex' : 'none';
-    document.getElementById('modalAdmin').classList.add('open');
-  };
-  document.getElementById('btnVerifyPin').onclick = () => {
-    const val = document.getElementById('pinInput').value.trim();
-    if (val === String(state.config.pin || '1234')) {
-      state.pinUnlocked = true;
-      document.getElementById('btnLockToggle').textContent = '🔓 已解鎖';
-      document.getElementById('pinGate').style.display = 'none';
-      document.getElementById('adminControls').style.display = 'flex';
-    } else {
-      showToast('PIN 碼錯誤');
-    }
-  };
 
 
   document.querySelectorAll('[data-close]').forEach(btn => {
