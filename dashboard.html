@@ -251,6 +251,13 @@
           <label class="checkbox-pill"><input type="checkbox" class="grade-chk" value="8" checked /> 八年級</label>
           <label class="checkbox-pill"><input type="checkbox" class="grade-chk" value="9" checked /> 九年級</label>
         </div>
+
+        <div id="liveAdvanceGroup" class="ctrl-group">
+          <span class="ctrl-label">考前提前領卷：</span>
+          <input id="advanceMinutesInput" type="number" min="5" max="50" step="1" value="35" class="inp" style="width:74px;padding:6px 8px;text-align:center;font-weight:700;" />
+          <span class="ctrl-label">分鐘</span>
+          <button id="btnSaveAdvance" class="btn btn-blue" style="padding:7px 12px;">套用</button>
+        </div>
       </div>
     </div>
 
@@ -422,7 +429,7 @@
 
   const state = {
     online: false,
-    config: { activeTerm: '115-1', pin: '1234', liveOverride: null },
+    config: { activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, liveOverride: null },
     termsList: ['115-1'],
     termData: { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [], extensions: {} }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
     timeMode: 'auto', // 'auto' | 'history'
@@ -581,7 +588,7 @@
   function getActiveContext() {
     const isHistory = state.timeMode === 'history';
     let dateStr = Core.getTodayDateStr();
-    let period = Core.getAutoPeriod();
+    let period = Core.getAutoPeriod(new Date(), state.config.advanceMinutes);
 
     if (isHistory) {
       const dates = getHistoryDates();
@@ -624,12 +631,19 @@
     document.getElementById('historySelectors').style.display = isHistory ? 'flex' : 'none';
     document.getElementById('liveShiftGroup').style.display = isHistory ? 'none' : 'flex';
     document.getElementById('liveGradesGroup').style.display = isHistory ? 'none' : 'flex';
+    document.getElementById('liveAdvanceGroup').style.display = isHistory ? 'none' : 'flex';
     document.getElementById('btnClearPeriod').style.display = isHistory ? 'none' : 'inline-flex';
+
+    const advInput = document.getElementById('advanceMinutesInput');
+    const advVal = Core.normalizeAdvanceMinutes(state.config.advanceMinutes);
+    if (document.activeElement !== advInput) {
+      advInput.value = String(advVal);
+    }
     document.getElementById('btnClearDay').style.display = isHistory ? 'none' : 'inline-flex';
 
     const pInfo = Core.BELL_SCHEDULE.find(b => b.period === ctx.period);
     const pLabel = pInfo ? `${pInfo.label} (${pInfo.examTime})` : `第${ctx.period}節`;
-    document.getElementById('liveSlotBadge').textContent = `${ctx.dateStr} ${ctx.day} · ${pLabel}`;
+    document.getElementById('liveSlotBadge').textContent = `${ctx.dateStr} ${ctx.day} · ${pLabel}（提前${advVal}分）`;
 
     const banner = document.getElementById('historyBanner');
     banner.classList.toggle('show', isHistory);
@@ -864,6 +878,23 @@
       document.querySelectorAll('.grade-chk').forEach(c => { gMap[c.value] = c.checked; });
       pushLiveRule(undefined, gMap);
     };
+  });
+
+  const applyAdvanceMinutes = () => {
+    const raw = document.getElementById('advanceMinutesInput').value;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 5 || n > 50) {
+      toast('請輸入 5～50 之間的分鐘數');
+      return;
+    }
+    const adv = Core.normalizeAdvanceMinutes(n);
+    document.getElementById('advanceMinutesInput').value = String(adv);
+    writeConfig({ advanceMinutes: adv });
+    toast(`已設定考前提前 ${adv} 分鐘開放領卷（全校 iPad 同步生效）`);
+  };
+  document.getElementById('btnSaveAdvance').onclick = applyAdvanceMinutes;
+  document.getElementById('advanceMinutesInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') applyAdvanceMinutes();
   });
 
   document.getElementById('btnFilterAll').onclick = () => {
