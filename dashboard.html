@@ -130,7 +130,17 @@
     .cls-tile.st-noexam { border-color: var(--border); opacity: 0.35; }
     .cls-num { font-size: 1.25rem; font-weight: 900; color: #fff; }
     .cls-teacher { font-size: 0.95rem; font-weight: 700; margin-top: 2px; color: #e6edf3; }
+    .cls-ext { font-size: 0.76rem; font-weight: 600; color: #9ecbff; margin-top: 2px; min-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cls-meta { font-size: 0.76rem; color: #c9d1d9; margin-top: 4px; min-height: 16px; }
+    .cls-tile.readonly { cursor: default; }
+    .cls-tile.readonly:hover { transform: none; }
+    .history-banner {
+      display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      padding: 10px 16px; border-radius: 12px; margin-bottom: 14px;
+      background: rgba(47, 129, 247, 0.14); border: 1px solid var(--blue); color: #9ecbff;
+      font-weight: 700; font-size: 0.95rem;
+    }
+    .history-banner.show { display: flex; }
     .sub-pill {
       display: inline-block; background: var(--orange); color: #0d1117;
       font-size: 0.7rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; margin-top: 3px;
@@ -203,29 +213,27 @@
 <main class="container">
   <!-- TAB 1: Monitor -->
   <section id="tab-monitor" class="tab-pane active">
+    <div id="historyBanner" class="history-banner">
+      <span id="historyBannerText">📜 歷史紀錄唯讀檢視中 — 僅供查閱與匯出 CSV，無法修改線上規則或清空紀錄</span>
+      <button id="btnBackToLive" class="btn btn-blue" style="padding:6px 12px;font-size:0.88rem;">返回即時監控</button>
+    </div>
+
     <div class="card">
       <div class="control-bar">
         <div class="ctrl-group">
           <span class="ctrl-label">時段模式：</span>
-          <select id="simToggle" class="inp" style="width:auto;padding:7px 10px;">
-            <option value="auto">自動依段考鐘聲</option>
-            <option value="sim">手動模擬／補課日</option>
+          <select id="timeMode" class="inp" style="width:auto;padding:7px 12px;font-weight:700;">
+            <option value="auto">自動依段考鐘聲（即時監控）</option>
+            <option value="history">📜 查閱歷史紀錄</option>
           </select>
-          <input id="simDate" type="date" class="inp" style="width:auto;padding:7px 10px;" />
-          <select id="simDay" class="inp" style="width:auto;padding:7px 10px;">
-            <option value="週一">週一</option><option value="週二">週二</option>
-            <option value="週三">週三</option><option value="週四">週四</option>
-            <option value="週五">週五</option>
-          </select>
-          <select id="simPeriod" class="inp" style="width:auto;padding:7px 10px;">
-            <option value="1">第一節 (08:20)</option><option value="2">第二節 (09:15)</option>
-            <option value="3">第三節 (10:10)</option><option value="4">第四節 (11:05)</option>
-            <option value="5">第五節 (13:15)</option><option value="6">第六節 (14:10)</option>
-            <option value="7">第七節 (15:10)</option>
-          </select>
+          <span id="liveSlotBadge" class="checkbox-pill" style="cursor:default;color:#79c0ff;border-color:var(--blue);">載入中</span>
+          <div id="historySelectors" class="ctrl-group" style="display:none;">
+            <select id="historyDate" class="inp" style="width:auto;padding:7px 10px;"></select>
+            <select id="historyPeriod" class="inp" style="width:auto;padding:7px 10px;"></select>
+          </div>
         </div>
 
-        <div class="ctrl-group">
+        <div id="liveShiftGroup" class="ctrl-group">
           <span class="ctrl-label">本節全校位移：</span>
           <button class="btn shift-btn" data-shift="1">+1 班</button>
           <button class="btn shift-btn" data-shift="-1">-1 班</button>
@@ -234,7 +242,7 @@
           <button class="btn shift-btn" data-shift="0">0 原班</button>
         </div>
 
-        <div class="ctrl-group">
+        <div id="liveGradesGroup" class="ctrl-group">
           <span class="ctrl-label">本節考試年級：</span>
           <label class="checkbox-pill"><input type="checkbox" class="grade-chk" value="7" checked /> 七年級</label>
           <label class="checkbox-pill"><input type="checkbox" class="grade-chk" value="8" checked /> 八年級</label>
@@ -366,9 +374,19 @@
       </div>
 
       <div class="card">
-        <h3 style="margin-top:0;">2. 後台安全 PIN 碼設定</h3>
+        <h3 style="margin-top:0;">2. 匯入教師分機表（分機.csv）</h3>
         <div style="display:flex;flex-direction:column;gap:12px;">
-          <p style="color:var(--muted);font-size:0.9rem;margin:0;">此 PIN 碼同時用於教務處後台登入與 iPad 掃描站解鎖。</p>
+          <p style="color:var(--muted);font-size:0.9rem;margin:0;">匯入後，即時領卷燈號牆卡片與「一鍵複製催領名單」將自動顯示每位老師的 <strong>處室/分機</strong>（例如：圖書館/5503）。目前本學期已載入：<strong id="extCountBadge" style="color:#79c0ff;">0 筆</strong></p>
+          <input id="extCsvFileInput" type="file" accept=".csv,text/csv" class="inp" />
+          <div id="extCsvPreviewBox" style="color:var(--muted);font-size:0.92rem;"></div>
+          <button id="btnUploadExtCsv" class="btn btn-green" disabled>☁️ 確認匯入分機表</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">3. 後台安全 PIN 碼設定</h3>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <p style="color:var(--muted);font-size:0.9rem;margin:0;">此 PIN 碼同時用於教務處後台登入與 iPad 掃描站入口驗證。</p>
           <input id="newPinInput" class="inp" type="text" inputmode="numeric" maxlength="6" placeholder="輸入新 PIN 碼（4～6位數字）" />
           <button id="btnSavePin" class="btn btn-blue">更新 PIN 碼</button>
         </div>
@@ -402,11 +420,15 @@
 
   const state = {
     online: false,
-    config: { activeTerm: '115-1', pin: '1234', simMode: { enabled: false, date: Core.getTodayDateStr(), day: Core.getDayNameFromDate(Core.getTodayDateStr()), period: Core.getAutoPeriod() }, liveOverride: null },
+    config: { activeTerm: '115-1', pin: '1234', liveOverride: null },
     termsList: ['115-1'],
-    termData: { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [] }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
+    termData: { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [], extensions: {} }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
+    timeMode: 'auto', // 'auto' | 'history'
+    historyDate: '',
+    historyPeriod: 1,
     filterPendingOnly: false,
-    parsedCsv: null
+    parsedCsv: null,
+    parsedExtCsv: null
   };
 
   try {
@@ -515,22 +537,68 @@
     syncUIFromState();
   }
 
-  function getActiveContext() {
-    const sim = state.config.simMode;
-    let dateStr = Core.getTodayDateStr();
-    let day = Core.getDayNameFromDate(dateStr);
-    let period = Core.getAutoPeriod();
-    if (sim && sim.enabled) {
-      dateStr = sim.date || dateStr;
-      day = sim.day || Core.getDayNameFromDate(dateStr);
-      period = Number(sim.period || period);
+  function getHistoryDates() {
+    const c = state.termData.checkouts || {};
+    return Object.keys(c).filter(d => {
+      const dayObj = c[d];
+      if (!dayObj || typeof dayObj !== 'object') return false;
+      return Object.values(dayObj).some(pObj => pObj && Object.keys(pObj).length > 0);
+    }).sort().reverse();
+  }
+
+  function renderHistorySelectors() {
+    const dates = getHistoryDates();
+    const dateSel = document.getElementById('historyDate');
+    const periodSel = document.getElementById('historyPeriod');
+
+    if (!dates.length) {
+      state.historyDate = '';
+      dateSel.innerHTML = '<option value="">尚無歷史領卷紀錄</option>';
+      periodSel.innerHTML = Core.BELL_SCHEDULE.map(b => `<option value="${b.period}">${b.label} (0 筆)</option>`).join('');
+      return;
     }
+
+    if (!state.historyDate || !dates.includes(state.historyDate)) {
+      state.historyDate = dates[0];
+    }
+
+    dateSel.innerHTML = dates.map(d => {
+      const dayObj = (state.termData.checkouts && state.termData.checkouts[d]) || {};
+      const total = Object.values(dayObj).reduce((acc, pObj) => acc + (pObj ? Object.keys(pObj).length : 0), 0);
+      return `<option value="${d}" ${d === state.historyDate ? 'selected' : ''}>${d} (${Core.getDayNameFromDate(d)} · ${total}筆)</option>`;
+    }).join('');
+
+    const curDayObj = (state.termData.checkouts && state.termData.checkouts[state.historyDate]) || {};
+    periodSel.innerHTML = Core.BELL_SCHEDULE.map(b => {
+      const pObj = curDayObj[String(b.period)] || curDayObj[b.period] || {};
+      const cnt = Object.keys(pObj).length;
+      return `<option value="${b.period}" ${Number(b.period) === Number(state.historyPeriod) ? 'selected' : ''}>${b.label} (${cnt} 筆)</option>`;
+    }).join('');
+  }
+
+  function getActiveContext() {
+    const isHistory = state.timeMode === 'history';
+    let dateStr = Core.getTodayDateStr();
+    let period = Core.getAutoPeriod();
+
+    if (isHistory) {
+      const dates = getHistoryDates();
+      if (state.historyDate && dates.includes(state.historyDate)) {
+        dateStr = state.historyDate;
+      } else if (dates.length) {
+        dateStr = dates[0];
+        state.historyDate = dateStr;
+      }
+      period = Number(state.historyPeriod || 1);
+    }
+
+    const day = Core.getDayNameFromDate(dateStr);
     const rule = Core.getEffectivePeriodRule({
       dateStr, period,
-      liveOverride: state.config.liveOverride,
+      liveOverride: isHistory ? null : state.config.liveOverride,
       dayPlans: state.termData.dayPlans
     });
-    return { dateStr, day, period, rule };
+    return { dateStr, day, period, rule, isHistory };
   }
 
   function renderTermSelect() {
@@ -539,20 +607,36 @@
     if (!state.termsList.includes(cur)) state.termsList.unshift(cur);
     sel.innerHTML = state.termsList.map(t => `<option value="${t}" ${t === cur ? 'selected' : ''}>學期：${t}</option>`).join('');
     document.getElementById('importTermLabel').textContent = cur;
+    const extObj = (state.termData.meta && state.termData.meta.extensions) || {};
+    document.getElementById('extCountBadge').textContent = `${Object.keys(extObj).length} 筆`;
   }
 
   function syncUIFromState() {
     renderTermSelect();
+    renderHistorySelectors();
     const ctx = getActiveContext();
-    const sim = state.config.simMode || { enabled: false };
+    const isHistory = ctx.isHistory;
 
-    document.getElementById('simToggle').value = sim.enabled ? 'sim' : 'auto';
-    document.getElementById('simDate').value = ctx.dateStr;
-    document.getElementById('simDay').value = ctx.day;
-    document.getElementById('simPeriod').value = String(ctx.period);
-    ['simDate', 'simDay', 'simPeriod'].forEach(id => {
-      document.getElementById(id).disabled = !sim.enabled;
-    });
+    document.getElementById('timeMode').value = state.timeMode;
+    document.getElementById('liveSlotBadge').style.display = isHistory ? 'none' : 'inline-flex';
+    document.getElementById('historySelectors').style.display = isHistory ? 'flex' : 'none';
+    document.getElementById('liveShiftGroup').style.display = isHistory ? 'none' : 'flex';
+    document.getElementById('liveGradesGroup').style.display = isHistory ? 'none' : 'flex';
+    document.getElementById('btnClearPeriod').style.display = isHistory ? 'none' : 'inline-flex';
+    document.getElementById('btnClearDay').style.display = isHistory ? 'none' : 'inline-flex';
+
+    const pInfo = Core.BELL_SCHEDULE.find(b => b.period === ctx.period);
+    const pLabel = pInfo ? `${pInfo.label} (${pInfo.examTime})` : `第${ctx.period}節`;
+    document.getElementById('liveSlotBadge').textContent = `${ctx.dateStr} ${ctx.day} · ${pLabel}`;
+
+    const banner = document.getElementById('historyBanner');
+    banner.classList.toggle('show', isHistory);
+    if (isHistory) {
+      const hasDates = getHistoryDates().length > 0;
+      document.getElementById('historyBannerText').textContent = hasDates
+        ? `📜 歷史紀錄唯讀檢視中：${ctx.dateStr}（${ctx.day}）${pInfo ? pInfo.label : '第'+ctx.period+'節'}｜套用規則 ${Core.formatShift(ctx.rule.shift)} — 僅供查閱與匯出 CSV`
+        : '📜 歷史紀錄唯讀檢視中：本學期尚無任何歷史領卷紀錄';
+    }
 
     document.querySelectorAll('.shift-btn').forEach(btn => {
       btn.classList.toggle('btn-active', Number(btn.dataset.shift) === Number(ctx.rule.shift));
@@ -575,6 +659,7 @@
   let pendingListCache = [];
   function renderWall(ctx) {
     const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const extensions = (state.termData.meta && state.termData.meta.extensions) || {};
     const daySubs = (state.termData.substitutes && state.termData.substitutes[ctx.dateStr]) || null;
     const periodCheckouts = (state.termData.checkouts && state.termData.checkouts[ctx.dateStr] &&
       (state.termData.checkouts[ctx.dateStr][String(ctx.period)] || state.termData.checkouts[ctx.dateStr][ctx.period])) || {};
@@ -585,6 +670,15 @@
 
     const wall = document.getElementById('statusWall');
     wall.innerHTML = '';
+
+    if (ctx.isHistory && !getHistoryDates().length) {
+      wall.innerHTML = `<div style="text-align:center;padding:30px;color:var(--muted);font-size:1.1rem;">本學期尚無歷史領卷紀錄</div>`;
+      document.getElementById('kpiTotal').textContent = 0;
+      document.getElementById('kpiSelf').textContent = 0;
+      document.getElementById('kpiProxy').textContent = 0;
+      document.getElementById('kpiPending').textContent = 0;
+      return;
+    }
 
     [7, 8, 9].forEach(g => {
       const n = Number(counts[g] || counts[String(g)] || 0);
@@ -606,12 +700,16 @@
           classCounts: counts, substitutes: daySubs
         });
         const chk = periodCheckouts[code] || null;
+        // 歷史模式若已有存檔紀錄，優先還原當時的監考教師姓名
+        const displayTeacher = (ctx.isHistory && chk && chk.invigilator) ? chk.invigilator : info.invigilator;
+        const isSubFlag = (ctx.isHistory && chk && chk.isSub !== undefined) ? !!chk.isSub : info.isSub;
+        const extLabel = Core.getExtensionLabel(displayTeacher, extensions);
 
         if (hasExam) {
           totalExam++;
           if (!chk) {
             pendingCnt++;
-            pendingListCache.push(`${code} ${info.invigilator}`);
+            pendingListCache.push(extLabel ? `${code} ${displayTeacher}(${extLabel})` : `${code} ${displayTeacher}`);
           } else if (chk.status === 'proxy') proxyCnt++;
           else selfCnt++;
         }
@@ -620,7 +718,7 @@
         visibleInGrade++;
 
         const tile = document.createElement('div');
-        tile.className = 'cls-tile';
+        tile.className = 'cls-tile' + (ctx.isHistory ? ' readonly' : '');
         if (!hasExam) tile.classList.add('st-noexam');
         else if (chk) tile.classList.add(chk.status === 'proxy' ? 'st-proxy' : 'st-self');
 
@@ -630,15 +728,18 @@
             ? `🤝 代領：${chk.pickedBy} (${chk.timeStr})`
             : `✅ 已領 (${chk.timeStr})`;
         }
-        const subPill = info.isSub ? `<div class="sub-pill">代監考</div>` : '';
+        const subPill = isSubFlag ? `<div class="sub-pill">代監考</div>` : '';
 
         tile.innerHTML = `
           <div class="cls-num">${code}</div>
-          <div class="cls-teacher">${info.invigilator}</div>
+          <div class="cls-teacher">${displayTeacher}</div>
+          <div class="cls-ext" title="${extLabel}">${extLabel || ''}</div>
           ${subPill}
           <div class="cls-meta">${metaHtml}</div>
         `;
-        tile.onclick = () => openClassModal(code, info, chk, ctx);
+        if (!ctx.isHistory) {
+          tile.onclick = () => openClassModal(code, info, chk, ctx, extLabel);
+        }
         grid.appendChild(tile);
       }
 
@@ -660,10 +761,11 @@
 
   // Class Quick Action Modal
   let activeModalCtx = null;
-  function openClassModal(code, info, chk, ctx) {
+  function openClassModal(code, info, chk, ctx, extLabel) {
     activeModalCtx = { code, info, ctx };
     document.getElementById('actTitle').textContent = `${code} 班考卷領取管理`;
-    document.getElementById('actDesc').textContent = `應監考老師：${info.invigilator}（${info.subNote}）`;
+    const extPart = extLabel ? `｜分機：${extLabel}` : '';
+    document.getElementById('actDesc').textContent = `應監考老師：${info.invigilator}${extPart}（${info.subNote}）`;
     document.getElementById('actProxyInput').value = '';
     document.getElementById('modalClassAct').classList.add('open');
   }
@@ -711,17 +813,36 @@
   };
   document.getElementById('btnActClose').onclick = () => document.getElementById('modalClassAct').classList.remove('open');
 
-  // Control Bar Events
-  const updateSimMode = () => {
-    const enabled = document.getElementById('simToggle').value === 'sim';
-    const date = document.getElementById('simDate').value || Core.getTodayDateStr();
-    const day = document.getElementById('simDay').value;
-    const period = Number(document.getElementById('simPeriod').value);
-    writeConfig({ simMode: { enabled, date, day, period } });
+  // Control Bar Events (Live vs History Read-Only)
+  document.getElementById('timeMode').onchange = (e) => {
+    state.timeMode = e.target.value;
+    if (state.timeMode === 'history') {
+      const dates = getHistoryDates();
+      if (dates.length && (!state.historyDate || !dates.includes(state.historyDate))) {
+        state.historyDate = dates[0];
+      }
+      // 預設跳到該日第一個有紀錄的節次
+      const dayObj = (state.termData.checkouts && state.termData.checkouts[state.historyDate]) || {};
+      const firstPeriod = Core.BELL_SCHEDULE.find(b => {
+        const pObj = dayObj[String(b.period)] || dayObj[b.period];
+        return pObj && Object.keys(pObj).length > 0;
+      });
+      if (firstPeriod) state.historyPeriod = firstPeriod.period;
+    }
+    syncUIFromState();
   };
-  ['simToggle', 'simDate', 'simDay', 'simPeriod'].forEach(id => {
-    document.getElementById(id).onchange = updateSimMode;
-  });
+  document.getElementById('btnBackToLive').onclick = () => {
+    state.timeMode = 'auto';
+    syncUIFromState();
+  };
+  document.getElementById('historyDate').onchange = (e) => {
+    state.historyDate = e.target.value;
+    syncUIFromState();
+  };
+  document.getElementById('historyPeriod').onchange = (e) => {
+    state.historyPeriod = Number(e.target.value);
+    syncUIFromState();
+  };
 
   function pushLiveRule(shiftPatch, gradesPatch) {
     const ctx = getActiveContext();
@@ -1036,11 +1157,13 @@
   document.getElementById('btnUploadCsv').onclick = () => {
     if (!state.parsedCsv) return;
     const termId = state.config.activeTerm || '115-1';
+    const existingExt = (state.termData.meta && state.termData.meta.extensions) || {};
     const meta = {
       name: termId,
       updatedAt: Date.now(),
       classCounts: state.parsedCsv.classCounts,
-      teachers: state.parsedCsv.teachers
+      teachers: state.parsedCsv.teachers,
+      extensions: existingExt
     };
     state.termData.meta = meta;
     state.termData.schedule = state.parsedCsv.schedule;
@@ -1053,6 +1176,47 @@
     toast(`☁️ 已成功匯入 ${termId} 學期課表！`);
   };
 
+  // Extension CSV Import (UTF-8 / Big5 auto-detect)
+  document.getElementById('extCsvFileInput').onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        let text = new TextDecoder('utf-8').decode(reader.result);
+        if (!text.includes('分機') || !text.includes('姓名')) {
+          text = new TextDecoder('big5').decode(reader.result);
+        }
+        const parsed = Core.parseExtensionsCsv(text);
+        state.parsedExtCsv = parsed;
+        document.getElementById('extCsvPreviewBox').innerHTML = `
+          <div style="color:#39d353;font-weight:700;">
+            ✅ 解析成功！共 ${parsed.count} 筆教師辦公室／分機資料
+          </div>
+        `;
+        document.getElementById('btnUploadExtCsv').disabled = false;
+      } catch (err) {
+        state.parsedExtCsv = null;
+        document.getElementById('extCsvPreviewBox').innerHTML = `<div style="color:var(--red);">❌ 解析失敗：${err.message}</div>`;
+        document.getElementById('btnUploadExtCsv').disabled = true;
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  document.getElementById('btnUploadExtCsv').onclick = () => {
+    if (!state.parsedExtCsv) return;
+    const termId = state.config.activeTerm || '115-1';
+    if (!state.termData.meta) state.termData.meta = { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [] };
+    state.termData.meta.extensions = state.parsedExtCsv.extensions;
+    saveLocalCache();
+    if (db) {
+      db.ref(`terms/${termId}/meta/extensions`).set(state.parsedExtCsv.extensions);
+    }
+    syncUIFromState();
+    toast(`☁️ 已成功匯入 ${state.parsedExtCsv.count} 筆教師分機表！`);
+  };
+
   document.getElementById('btnSavePin').onclick = () => {
     const p = document.getElementById('newPinInput').value.trim();
     if (!/^\d{4,6}$/.test(p)) { toast('請輸入 4～6 位數字 PIN 碼'); return; }
@@ -1062,7 +1226,7 @@
   };
 
   setInterval(() => {
-    if (!state.config.simMode || !state.config.simMode.enabled) syncUIFromState();
+    if (state.timeMode === 'auto') syncUIFromState();
   }, 15000);
 
   initSync();
