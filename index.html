@@ -1005,29 +1005,61 @@
   }
 
   // Lazy-load Tesseract.js for OCR mode (fast eng + PSM 11 sparse text)
+  let ocrFrameCount = 0;
+
   async function ensureOcrWorker() {
     if (state.ocrWorker) return;
     document.getElementById('ocrChipText').textContent = '載入數字 OCR 引擎中...';
     showToast('正在載入數字 OCR 辨識引擎...');
-    if (typeof Tesseract === 'undefined') {
-      await new Promise((res, rej) => {
-        const s = document.createElement('script');
-        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-        s.onload = res; s.onerror = rej;
-        document.head.appendChild(s);
+    try {
+      if (typeof Tesseract === 'undefined') {
+        await new Promise((res, rej) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+          s.onload = res; s.onerror = rej;
+          document.head.appendChild(s);
+        });
+      }
+      state.ocrWorker = await Tesseract.createWorker('eng');
+      await state.ocrWorker.setParameters({
+        tessedit_char_whitelist: '0123456789',
+        tessedit_pageseg_mode: '11'
       });
+      document.getElementById('ocrChipText').textContent = 'OCR 已就緒，掃描中...';
+      showToast('數字 OCR 引擎已就緒');
+    } catch (err) {
+      document.getElementById('ocrChipText').textContent = 'OCR 載入失敗：' + (err.message || err);
+      showToast('OCR 引擎載入失敗，請檢查網路');
     }
-    state.ocrWorker = await Tesseract.createWorker('eng');
-    await state.ocrWorker.setParameters({
-      tessedit_char_whitelist: '0123456789',
-      tessedit_pageseg_mode: '11'
-    });
-    document.getElementById('ocrChipText').textContent = 'OCR 掃描中（對準班號）';
-    showToast('數字 OCR 引擎已就緒');
   }
 
   /**
-   * Contrast-stretched grayscale preprocessing to cut through transparent plastic sleeve haze
+   * Extract words defensively across Tesseract.js v5/v6 output structures
+   */
+  function extractOcrWords(data) {
+    if (!data) return [];
+    if (Array.isArray(data.words) && data.words.length) return data.words;
+    const out = [];
+    if (Array.isArray(data.lines)) {
+      for (const line of data.lines) {
+        if (line && Array.isArray(line.words)) out.push(...line.words);
+      }
+      if (out.length) return out;
+    }
+    if (Array.isArray(data.blocks)) {
+      for (const blk of data.blocks) {
+        for (const p of (blk.paragraphs || [])) {
+          for (const l of (p.lines || [])) {
+            if (Array.isArray(l.words)) out.push(...l.words);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Mild grayscale contrast enhancement preserving thin 標楷體 strokes
    */
   function enhanceContrastGrayscale(imgData) {
     const d = imgData.data;
@@ -1038,28 +1070,44 @@
       if (lum < minL) minL = lum;
       if (lum > maxL) maxL = lum;
     }
-    const range = Math.max(30, maxL - minL);
+    const range = Math.max(40, maxL - minL);
     for (let i = 0; i < len; i += 4) {
       const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
-      // Stretch contrast and slightly deepen dark printed ink
       let v = ((lum - minL) * 255) / range;
-      v = v < 125 ? Math.max(0, v * 0.72) : Math.min(255, 125 + (v - 125) * 1.25);
+      v = v < 130 ? Math.max(0, v * 0.78) : Math.min(255, 130 + (v - 130) * 1.18);
       d[i] = d[i + 1] = d[i + 2] = v;
     }
     return imgData;
   }
 
+  /**
+   * Compute the visible sub-rectangle of video inside the camera viewport (object-fit: cover)
+   */
+  function getVisibleVideoCrop(vw, vh) {
+    const cw = overlay.clientWidth || vw;
+    const ch = overlay.clientHeight || vh;
+    const scale = Math.max(cw / vw, ch / vh);
+    const visW = Math.min(vw, cw / scale);
+    const visH = Math.min(vh, ch / scale);
+    const sx = Math.max(0, (vw - visW) / 2);
+    const sy = Math.max(0, (vh - visH) / 2);
+    return { sx: Math.floor(sx), sy: Math.floor(sy), sw: Math.floor(visW), sh: Math.floor(visH) };
+  }
+
   async function runOcrFrame(vw, vh) {
     state.ocrBusy = true;
+    ocrFrameCount++;
     try {
-      const scale = Math.min(1, 480 / vw);
-      const pw = Math.floor(vw * scale);
-      const ph = Math.floor(vh * scale);
+      // Crop to the actually visible camera viewport so class numbers have higher effective resolution
+      const crop = getVisibleVideoCrop(vw, vh);
+      const scale = Math.min(1, 540 / Math.max(crop.sw, crop.sh));
+      const pw = Math.max(64, Math.floor(crop.sw * scale));
+      const ph = Math.max(64, Math.floor(crop.sh * scale));
 
       // 1. Keep full-color frame for anti-glare paper color sampling
       colorCanvas.width = pw;
       colorCanvas.height = ph;
-      cctx.drawImage(video, 0, 0, pw, ph);
+      cctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, pw, ph);
       const colorImg = cctx.getImageData(0, 0, pw, ph);
 
       // 2. Build contrast-enhanced grayscale frame for Tesseract
@@ -1069,79 +1117,129 @@
       enhanceContrastGrayscale(grayImg);
       pctx.putImageData(grayImg, 0, 0);
 
-      const { data } = await state.ocrWorker.recognize(procCanvas);
+      const res = await state.ocrWorker.recognize(procCanvas, {}, { text: true, blocks: true });
+      const data = res && res.data ? res.data : {};
+      const words = extractOcrWords(data);
       const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
-      const minHeight = Math.max(16, ph * 0.045);
+      const minHeight = Math.max(12, ph * 0.022);
 
-      const words = Array.isArray(data.words) ? data.words : [];
-      const candidates = [];
-
+      // Collect clean digit tokens (1, 2, or 3 digits)
+      const tokens = [];
       for (const w of words) {
         if (!w || !w.bbox) continue;
         const digits = (w.text || '').replace(/\D/g, '');
-        if (digits.length !== 2 && digits.length !== 3) continue;
-
+        if (!digits || digits.length > 3) continue;
         const bh = w.bbox.y1 - w.bbox.y0;
         const bw = w.bbox.x1 - w.bbox.x0;
         const conf = Number(w.confidence || 0);
-        if (bh < minHeight || bw < 10 || conf < 50) continue;
+        if (bh < minHeight || bw < 4 || conf < 20) continue;
+        tokens.push({ digits, bbox: w.bbox, bh, bw, conf });
+      }
 
-        if (digits.length === 3) {
-          // Direct 3-digit class code (e.g. 706 from printed QR label)
-          if (Core.isValidClassCode(digits, counts)) {
-            candidates.push({
-              code: digits,
-              bbox: w.bbox,
-              bh,
-              conf,
-              paperInfo: { label: '3碼直讀', swatch: '#39ff14' }
-            });
+      const candidates = [];
+
+      // A. Direct 2-digit or 3-digit tokens
+      for (const t of tokens) {
+        if (t.digits.length === 3 && Core.isValidClassCode(t.digits, counts)) {
+          candidates.push({
+            code: t.digits, bbox: t.bbox, bh: t.bh, conf: t.conf,
+            paperInfo: { label: '3碼直讀', swatch: '#39ff14' }
+          });
+        } else if (t.digits.length === 2) {
+          const num = parseInt(t.digits, 10);
+          if (num >= 1 && num <= 28) {
+            const paperInfo = samplePaperGrade(colorImg.data, pw, ph, t.bbox);
+            if (paperInfo) {
+              const code = `${paperInfo.grade}${t.digits}`;
+              if (Core.isValidClassCode(code, counts)) {
+                candidates.push({ code, bbox: t.bbox, bh: t.bh, conf: t.conf, paperInfo });
+              }
+            }
           }
-        } else if (digits.length === 2) {
-          // 2-digit class number (01~28) + paper color -> 7/8/9 grade
-          const num = parseInt(digits, 10);
+        }
+      }
+
+      // B. Merge adjacent 1-digit tokens on the same horizontal row (handles 標楷體 wide spacing e.g. "2 1", "0 1")
+      const singles = tokens.filter(t => t.digits.length === 1).sort((a, b) => a.bbox.x0 - b.bbox.x0);
+      for (let i = 0; i < singles.length; i++) {
+        for (let j = i + 1; j < singles.length; j++) {
+          const a = singles[i];
+          const b = singles[j];
+          const avgH = (a.bh + b.bh) / 2;
+          const hRatio = Math.max(a.bh, b.bh) / Math.max(1, Math.min(a.bh, b.bh));
+          if (hRatio > 1.45) continue;
+
+          const cyA = (a.bbox.y0 + a.bbox.y1) / 2;
+          const cyB = (b.bbox.y0 + b.bbox.y1) / 2;
+          if (Math.abs(cyA - cyB) > avgH * 0.55) continue;
+
+          const gap = b.bbox.x0 - a.bbox.x1;
+          if (gap < -avgH * 0.25 || gap > avgH * 1.85) continue;
+
+          const pair = a.digits + b.digits;
+          const num = parseInt(pair, 10);
           if (num < 1 || num > 28) continue;
-          const paperInfo = samplePaperGrade(colorImg.data, pw, ph, w.bbox);
+
+          const mergedBox = {
+            x0: Math.min(a.bbox.x0, b.bbox.x0),
+            y0: Math.min(a.bbox.y0, b.bbox.y0),
+            x1: Math.max(a.bbox.x1, b.bbox.x1),
+            y1: Math.max(a.bbox.y1, b.bbox.y1)
+          };
+          const paperInfo = samplePaperGrade(colorImg.data, pw, ph, mergedBox);
           if (!paperInfo) continue;
-          const code = `${paperInfo.grade}${digits}`;
+
+          const code = `${paperInfo.grade}${pair}`;
           if (Core.isValidClassCode(code, counts)) {
-            candidates.push({ code, bbox: w.bbox, bh, conf, paperInfo });
+            candidates.push({
+              code,
+              bbox: mergedBox,
+              bh: avgH,
+              conf: (a.conf + b.conf) / 2,
+              paperInfo
+            });
           }
         }
       }
 
       if (candidates.length > 0) {
-        // Pick the largest printed number (class title is much bigger than 115 / 34人 / seat numbers)
+        // Pick the largest printed number (class title is significantly larger than 115 / 31人 / seat numbers)
         candidates.sort((a, b) => (b.bh - a.bh) || (b.conf - a.conf));
         const best = candidates[0];
 
         document.getElementById('ocrSwatch').style.background = best.paperInfo.swatch;
         document.getElementById('ocrChipText').textContent = `${best.paperInfo.label} → ${best.code} 班`;
 
-        // Two-tier locking: high confidence locks immediately; medium requires 2 consecutive frames
-        const shouldLock = best.conf >= 72 || state.ocrLastCandidate === best.code;
+        // High confidence (>=55) locks immediately; lower confidence requires 2 consecutive matching frames
+        const shouldLock = best.conf >= 55 || state.ocrLastCandidate === best.code;
         state.ocrLastCandidate = best.code;
 
         if (shouldLock) {
           const inv = 1 / scale;
-          const pad = 6;
-          const x0 = Math.max(0, best.bbox.x0 * inv - pad);
-          const y0 = Math.max(0, best.bbox.y0 * inv - pad);
-          const x1 = Math.min(vw, best.bbox.x1 * inv + pad);
-          const y1 = Math.min(vh, best.bbox.y1 * inv + pad);
+          const pad = 8;
+          const x0 = Math.max(0, crop.sx + best.bbox.x0 * inv - pad);
+          const y0 = Math.max(0, crop.sy + best.bbox.y0 * inv - pad);
+          const x1 = Math.min(vw, crop.sx + best.bbox.x1 * inv + pad);
+          const y1 = Math.min(vh, crop.sy + best.bbox.y1 * inv + pad);
           lastBoxPoints = [
             { x: x0, y: y0 }, { x: x1, y: y0 },
             { x: x1, y: y1 }, { x: x0, y: y1 }
           ];
           lastBoxLabel = `${best.code} 班 (${best.paperInfo.label})`;
-          greenBoxUntil = Date.now() + 950;
+          greenBoxUntil = Date.now() + 1100;
           onDetectedClass(best.code);
         }
       } else {
         state.ocrLastCandidate = null;
+        const rawDigits = tokens.map(t => t.digits).slice(0, 5).join(' ');
+        document.getElementById('ocrChipText').textContent = rawDigits
+          ? `掃描中 #${ocrFrameCount} (${rawDigits})`
+          : `OCR 掃描中 #${ocrFrameCount}（請將班號移近）`;
       }
-    } catch (e) {}
-    setTimeout(() => { state.ocrBusy = false; }, 160);
+    } catch (e) {
+      document.getElementById('ocrChipText').textContent = 'OCR 例外：' + (e.message || e);
+    }
+    setTimeout(() => { state.ocrBusy = false; }, 140);
   }
 
   // Proxy Modal (60s memory + teacher search)
