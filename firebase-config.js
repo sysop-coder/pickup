@@ -9,13 +9,13 @@
  */
 
 window.FIREBASE_CONFIG = {
-    apiKey: "AIzaSyCEANezlDba2MpyVy59bL_gtFyMNuXzKUU",
-    authDomain: "pickup-7e884.firebaseapp.com",
-    databaseURL: "https://pickup-7e884-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "pickup-7e884",
-    storageBucket: "pickup-7e884.firebasestorage.app",
-    messagingSenderId: "994121111601",
-    appId: "1:994121111601:web:98df36730e9cb8f2249d10"
+  apiKey: "AIzaSyCEANezlDba2MpyVy59bL_gtFyMNuXzKUU",
+  authDomain: "pickup-7e884.firebaseapp.com",
+  databaseURL: "https://pickup-7e884-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "pickup-7e884",
+  storageBucket: "pickup-7e884.firebasestorage.app",
+  messagingSenderId: "994121111601",
+  appId: "1:994121111601:web:98df36730e9cb8f2249d10"
 };
 
 window.ExamCore = (function () {
