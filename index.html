@@ -271,6 +271,62 @@
       max-width: 90vw; text-align: center;
     }
 
+    /* Live Danmaku Layer (Floating Emojis + Horizontal Marquee) */
+    .danmaku-layer {
+      position: fixed; inset: 0; pointer-events: none; z-index: 110; overflow: hidden;
+    }
+    .danmaku-float {
+      position: absolute; bottom: 24px;
+      user-select: none; will-change: transform, opacity;
+      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.45));
+      animation: dmFloatUp var(--dur, 2s) cubic-bezier(0.22, 0.61, 0.36, 1) var(--delay, 0s) forwards;
+      opacity: 0;
+    }
+    @keyframes dmFloatUp {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0) scale(0.45);
+      }
+      14% {
+        opacity: 1;
+        transform: translate3d(var(--sway1, 14px), -10vh, 0) scale(1.18);
+      }
+      45% {
+        opacity: 0.98;
+        transform: translate3d(var(--sway2, -18px), -34vh, 0) scale(1);
+      }
+      78% {
+        opacity: 0.85;
+        transform: translate3d(var(--sway3, 12px), -56vh, 0) scale(0.95);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(var(--sway4, -8px), var(--rise, -72vh), 0) scale(0.8);
+      }
+    }
+    .danmaku-marquee {
+      position: absolute; left: 100vw;
+      padding: 9px 20px; border-radius: 999px;
+      background: rgba(13, 17, 23, 0.82);
+      border: 2px solid var(--green-bright);
+      color: #fff; font-size: 1.08rem; font-weight: 800; letter-spacing: 0.5px;
+      white-space: nowrap; will-change: transform;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 6px 22px rgba(0,0,0,0.5);
+      animation: dmMarquee 3.8s linear forwards;
+    }
+    .danmaku-marquee.proxy {
+      border-color: #79c0ff;
+      background: rgba(16, 32, 54, 0.86);
+    }
+    @keyframes dmMarquee {
+      0% {
+        transform: translate3d(0, 0, 0);
+      }
+      100% {
+        transform: translate3d(calc(-100vw - 100% - 60px), 0, 0);
+      }
+    }
   </style>
 </head>
 <body>
@@ -327,6 +383,7 @@
 </div>
 
 <div id="toast" class="toast"></div>
+<div id="danmakuLayer" class="danmaku-layer" aria-hidden="true"></div>
 
 <!-- Visual Result Popup Modal (掃描後結果看板 + 本人確認簽收 + 幫同事代領) -->
 <div id="modalResult" class="modal-backdrop">
@@ -413,7 +470,7 @@
 
   const state = {
     online: false,
-    config: { activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, liveOverride: null },
+    config: { activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, danmakuEnabled: true, liveOverride: null },
     termData: { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [] }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
     voiceEnabled: true,
     facingMode: 'environment',
@@ -423,13 +480,14 @@
     lastScannedAt: 0,
     lastSelfPicker: null, // { name, at }
     autoCloseTimer: null,
-    showingSuccess: false
+    showingSuccess: false,
+    marqueeLaneIdx: 0
   };
 
   try {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
     if (cached) {
-      if (cached.config) state.config = cached.config;
+      if (cached.config) state.config = Object.assign(state.config, cached.config);
       if (cached.termData) state.termData = cached.termData;
     }
   } catch (e) {}
@@ -446,6 +504,64 @@
     el.style.display = 'block';
     clearTimeout(el._t);
     el._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+  }
+
+  // Live Danmaku Effect (Floating Emojis + Horizontal Marquee)
+  function triggerDanmaku(type, { classCode, invigilator, proxyName }) {
+    if (state.config.danmakuEnabled === false) return;
+    const layer = document.getElementById('danmakuLayer');
+    if (!layer) return;
+
+    const isProxy = type === 'proxy';
+    // 本人領取：👍、😊、💕、💯（拆成各自飄）；幫同事代領：🤝、👏、❤️
+    const pool = isProxy ? ['🤝', '👏', '❤️'] : ['👍', '😊', '💕', '💯'];
+    const count = 12;
+
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('span');
+      el.className = 'danmaku-float';
+      el.textContent = pool[i % pool.length];
+
+      const rightPx = 14 + Math.random() * 88;
+      const sizeRem = 1.9 + Math.random() * 1.1;
+      const durSec = (1.75 + Math.random() * 0.65).toFixed(2);
+      const delaySec = (i * 0.045 + Math.random() * 0.08).toFixed(2);
+      const riseVh = -(58 + Math.random() * 20).toFixed(0);
+      const s1 = (Math.random() * 44 - 22).toFixed(0);
+      const s2 = (Math.random() * 52 - 26).toFixed(0);
+      const s3 = (Math.random() * 48 - 24).toFixed(0);
+      const s4 = (Math.random() * 40 - 20).toFixed(0);
+
+      el.style.right = `${rightPx}px`;
+      el.style.fontSize = `${sizeRem.toFixed(2)}rem`;
+      el.style.setProperty('--dur', `${durSec}s`);
+      el.style.setProperty('--delay', `${delaySec}s`);
+      el.style.setProperty('--rise', `${riseVh}vh`);
+      el.style.setProperty('--sway1', `${s1}px`);
+      el.style.setProperty('--sway2', `${s2}px`);
+      el.style.setProperty('--sway3', `${s3}px`);
+      el.style.setProperty('--sway4', `${s4}px`);
+
+      const cleanup = () => { if (el.parentNode) el.remove(); };
+      el.addEventListener('animationend', cleanup, { once: true });
+      setTimeout(cleanup, (parseFloat(durSec) + parseFloat(delaySec) + 0.5) * 1000);
+      layer.appendChild(el);
+    }
+
+    // Horizontal Marquee Capsule
+    const bar = document.createElement('div');
+    bar.className = 'danmaku-marquee' + (isProxy ? ' proxy' : '');
+    const laneTop = 62 + (state.marqueeLaneIdx % 3) * 48;
+    state.marqueeLaneIdx++;
+    bar.style.top = `${laneTop}px`;
+    bar.textContent = isProxy
+      ? `🤝 感謝 ${proxyName}老師 幫 ${classCode} 班 ${invigilator}老師代領！`
+      : `👍 ${classCode} 班 ${invigilator}老師 領卷成功！`;
+
+    const cleanupBar = () => { if (bar.parentNode) bar.remove(); };
+    bar.addEventListener('animationend', cleanupBar, { once: true });
+    setTimeout(cleanupBar, 4400);
+    layer.appendChild(bar);
   }
 
   // Check if any popup modal or start overlay is active (pauses background QR scanning)
@@ -555,7 +671,7 @@
       const val = snap.val();
       if (val) {
         const prevTerm = state.config.activeTerm;
-        state.config = Object.assign({ activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES }, val);
+        state.config = Object.assign({ activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, danmakuEnabled: true }, val);
         saveCache();
         if (state.config.activeTerm !== prevTerm || !currentTermRef) {
           bindTerm(state.config.activeTerm);
@@ -746,6 +862,7 @@
         writeCheckout(classCode, rec);
         state.lastSelfPicker = { name: info.invigilator, at: Date.now() };
         playBeep(1500, 0.12);
+        triggerDanmaku('self', { classCode, invigilator: info.invigilator });
         showPopupSuccessAndAutoClose({
           type: 'self',
           classCode,
@@ -974,6 +1091,7 @@
     writeCheckout(classCode, rec);
     document.getElementById('modalProxy').classList.remove('open');
     playBeep(1400, 0.12);
+    triggerDanmaku('proxy', { classCode, invigilator: info.invigilator, proxyName });
     showPopupSuccessAndAutoClose({
       type: 'proxy',
       classCode,
@@ -1102,8 +1220,6 @@
       showToast('此裝置不支援網頁補光燈');
     }
   };
-
-
 
   document.querySelectorAll('[data-close]').forEach(btn => {
     btn.onclick = () => document.getElementById(btn.dataset.close).classList.remove('open');
