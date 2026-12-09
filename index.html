@@ -276,55 +276,55 @@
       position: fixed; inset: 0; pointer-events: none; z-index: 110; overflow: hidden;
     }
     .danmaku-float {
-      position: absolute; bottom: 24px;
+      position: absolute; bottom: -16px;
       user-select: none; will-change: transform, opacity;
       filter: drop-shadow(0 4px 10px rgba(0,0,0,0.45));
-      animation: dmFloatUp var(--dur, 2s) cubic-bezier(0.22, 0.61, 0.36, 1) var(--delay, 0s) forwards;
+      animation: dmFloatUp var(--dur, 2.4s) linear var(--delay, 0s) forwards;
       opacity: 0;
     }
     @keyframes dmFloatUp {
       0% {
         opacity: 0;
-        transform: translate3d(0, 12px, 0) scale(0.45);
+        transform: translate3d(0, 0, 0) scale(var(--s0, 0.72)) rotate(var(--r0, 0deg));
       }
-      14% {
-        opacity: 1;
-        transform: translate3d(var(--sway1, 14px), -10vh, 0) scale(1.18);
+      12% {
+        opacity: var(--alpha, 0.95);
+        transform: translate3d(var(--sway1, 20px), calc(var(--rise, -86vh) * 0.12), 0) scale(var(--s1, 1.04)) rotate(var(--r1, 8deg));
       }
-      45% {
-        opacity: 0.98;
-        transform: translate3d(var(--sway2, -18px), -34vh, 0) scale(1);
+      38% {
+        opacity: var(--alpha, 0.95);
+        transform: translate3d(var(--sway2, -24px), calc(var(--rise, -86vh) * 0.38), 0) scale(var(--s2, 1)) rotate(var(--r2, -8deg));
       }
-      78% {
-        opacity: 0.85;
-        transform: translate3d(var(--sway3, 12px), -56vh, 0) scale(0.95);
+      68% {
+        opacity: calc(var(--alpha, 0.95) * 0.9);
+        transform: translate3d(var(--sway3, 22px), calc(var(--rise, -86vh) * 0.68), 0) scale(var(--s2, 1)) rotate(var(--r1, 7deg));
       }
       100% {
         opacity: 0;
-        transform: translate3d(var(--sway4, -8px), var(--rise, -72vh), 0) scale(0.8);
+        transform: translate3d(var(--sway4, -16px), var(--rise, -86vh), 0) scale(var(--s3, 0.88)) rotate(var(--r2, -6deg));
       }
     }
     .danmaku-marquee {
       position: absolute; left: 100vw;
-      padding: 9px 20px; border-radius: 999px;
-      background: rgba(13, 17, 23, 0.82);
-      border: 2px solid var(--green-bright);
-      color: #fff; font-size: 1.08rem; font-weight: 800; letter-spacing: 0.5px;
+      padding: 14px 30px; border-radius: 999px;
+      background: rgba(13, 17, 23, 0.88);
+      border: 3px solid var(--green-bright);
+      color: #fff; font-size: clamp(1.55rem, 3.4vw, 2.25rem); font-weight: 900; letter-spacing: 1px;
       white-space: nowrap; will-change: transform;
-      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-      box-shadow: 0 6px 22px rgba(0,0,0,0.5);
-      animation: dmMarquee 3.8s linear forwards;
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 8px 28px rgba(0,0,0,0.6);
+      animation: dmMarquee 5.2s linear forwards;
     }
     .danmaku-marquee.proxy {
       border-color: #79c0ff;
-      background: rgba(16, 32, 54, 0.86);
+      background: rgba(16, 32, 54, 0.92);
     }
     @keyframes dmMarquee {
       0% {
         transform: translate3d(0, 0, 0);
       }
       100% {
-        transform: translate3d(calc(-100vw - 100% - 60px), 0, 0);
+        transform: translate3d(calc(-100vw - 100% - 80px), 0, 0);
       }
     }
   </style>
@@ -513,27 +513,55 @@
     if (!layer) return;
 
     const isProxy = type === 'proxy';
-    // 本人領取：👍、😊、💕、💯（拆成各自飄）；幫同事代領：🤝、👏、❤️
+    // 本人領取：👍、😊、💕、💯（各自獨立）；幫同事代領：🤝、👏、❤️
     const pool = isProxy ? ['🤝', '👏', '❤️'] : ['👍', '😊', '💕', '💯'];
-    const count = 12;
+    const count = 11;
+    let lastEmoji = '';
 
     for (let i = 0; i < count; i++) {
       const el = document.createElement('span');
       el.className = 'danmaku-float';
-      el.textContent = pool[i % pool.length];
 
-      const rightPx = 14 + Math.random() * 88;
-      const sizeRem = 1.9 + Math.random() * 1.1;
-      const durSec = (1.75 + Math.random() * 0.65).toFixed(2);
-      const delaySec = (i * 0.045 + Math.random() * 0.08).toFixed(2);
-      const riseVh = -(58 + Math.random() * 20).toFixed(0);
-      const s1 = (Math.random() * 44 - 22).toFixed(0);
-      const s2 = (Math.random() * 52 - 26).toFixed(0);
-      const s3 = (Math.random() * 48 - 24).toFixed(0);
-      const s4 = (Math.random() * 40 - 20).toFixed(0);
+      // 隨機挑選不同圖示，避免連續兩顆重複
+      let emoji = pool[Math.floor(Math.random() * pool.length)];
+      if (emoji === lastEmoji && pool.length > 1) {
+        emoji = pool[(pool.indexOf(emoji) + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length];
+      }
+      lastEmoji = emoji;
+      el.textContent = emoji;
 
-      el.style.right = `${rightPx}px`;
+      // 三層景深（0=遠景小而慢、1=中景、2=近景大而快），營造層次感
+      const depth = i % 3;
+      const sizeRem = depth === 0
+        ? 1.5 + Math.random() * 0.4
+        : depth === 1
+          ? 2.1 + Math.random() * 0.45
+          : 2.75 + Math.random() * 0.55;
+      const alpha = depth === 0 ? 0.68 : depth === 1 ? 0.88 : 1.0;
+      const durSec = depth === 0
+        ? (2.75 + Math.random() * 0.55).toFixed(2)
+        : depth === 1
+          ? (2.25 + Math.random() * 0.45).toFixed(2)
+          : (1.85 + Math.random() * 0.35).toFixed(2);
+
+      // 第一顆立即升起，其餘隨機錯開約 0.14s～1.7s 逐一飄出，不擠成一團
+      const delaySec = i === 0 ? '0.00' : (i * 0.14 + Math.random() * 0.14).toFixed(2);
+      const rightPct = (3 + Math.random() * 20).toFixed(1);
+      const riseVh = -(78 + Math.random() * 16).toFixed(0);
+
+      // 隨機左右搖擺方向與角度，配合 linear 動畫全程流暢上飄不停頓
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const amp = 18 + Math.random() * 24;
+      const s1 = (dir * amp).toFixed(0);
+      const s2 = (-dir * (amp * 1.15)).toFixed(0);
+      const s3 = (dir * (amp * 0.95)).toFixed(0);
+      const s4 = (-dir * (amp * 0.7)).toFixed(0);
+      const rot = (6 + Math.random() * 10).toFixed(0);
+
+      el.style.right = `${rightPct}%`;
       el.style.fontSize = `${sizeRem.toFixed(2)}rem`;
+      el.style.zIndex = String(depth + 1);
+      el.style.setProperty('--alpha', String(alpha));
       el.style.setProperty('--dur', `${durSec}s`);
       el.style.setProperty('--delay', `${delaySec}s`);
       el.style.setProperty('--rise', `${riseVh}vh`);
@@ -541,17 +569,20 @@
       el.style.setProperty('--sway2', `${s2}px`);
       el.style.setProperty('--sway3', `${s3}px`);
       el.style.setProperty('--sway4', `${s4}px`);
+      el.style.setProperty('--r0', `${-dir * 4}deg`);
+      el.style.setProperty('--r1', `${dir * rot}deg`);
+      el.style.setProperty('--r2', `${-dir * rot}deg`);
 
       const cleanup = () => { if (el.parentNode) el.remove(); };
       el.addEventListener('animationend', cleanup, { once: true });
-      setTimeout(cleanup, (parseFloat(durSec) + parseFloat(delaySec) + 0.5) * 1000);
+      setTimeout(cleanup, (parseFloat(durSec) + parseFloat(delaySec) + 0.6) * 1000);
       layer.appendChild(el);
     }
 
-    // Horizontal Marquee Capsule
+    // Horizontal Marquee Capsule (加大字體與放慢速度方便閱讀)
     const bar = document.createElement('div');
     bar.className = 'danmaku-marquee' + (isProxy ? ' proxy' : '');
-    const laneTop = 62 + (state.marqueeLaneIdx % 3) * 48;
+    const laneTop = 72 + (state.marqueeLaneIdx % 3) * 78;
     state.marqueeLaneIdx++;
     bar.style.top = `${laneTop}px`;
     bar.textContent = isProxy
@@ -560,7 +591,7 @@
 
     const cleanupBar = () => { if (bar.parentNode) bar.remove(); };
     bar.addEventListener('animationend', cleanupBar, { once: true });
-    setTimeout(cleanupBar, 4400);
+    setTimeout(cleanupBar, 5800);
     layer.appendChild(bar);
   }
 
