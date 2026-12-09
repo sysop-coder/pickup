@@ -395,9 +395,25 @@
       <div class="card">
         <h3 style="margin-top:0;">3. 後台安全 PIN 碼設定</h3>
         <div style="display:flex;flex-direction:column;gap:12px;">
-          <p style="color:var(--muted);font-size:0.9rem;margin:0;">此 PIN 碼同時用於教務處後台登入與 iPad 掃描站入口驗證。</p>
+          <p style="color:var(--muted);font-size:0.9rem;margin:0;">此 PIN 碼用於教務處管理後台登入驗證。</p>
           <input id="newPinInput" class="inp" type="text" inputmode="numeric" maxlength="6" placeholder="輸入新 PIN 碼（4～6位數字）" />
           <button id="btnSavePin" class="btn btn-blue">更新 PIN 碼</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">4. iPad 掃描站直播彈幕特效</h3>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <p style="color:var(--muted);font-size:0.9rem;margin:0;">
+            開啟後，iPad 端完成「本人領取」會飄出 👍/😊/💕/💯 與成功彈幕，「幫同事代領」會飄出 🤝/👏/❤️ 與感謝彈幕（僅顯示於 iPad 掃描站）。
+          </p>
+          <div class="ctrl-group" style="justify-content:space-between;background:var(--panel-2);padding:12px 14px;border-radius:12px;border:1px solid var(--border);">
+            <div>
+              <div style="font-weight:800;">目前狀態：<span id="danmakuStatusText" style="color:#39d353;">已開啟</span></div>
+              <div style="font-size:0.82rem;color:var(--muted);margin-top:2px;">切換後立即同步至全校 iPad 掃描站</div>
+            </div>
+            <button id="btnToggleDanmaku" class="btn btn-green">✅ 彈幕已開啟</button>
+          </div>
         </div>
       </div>
     </div>
@@ -429,7 +445,7 @@
 
   const state = {
     online: false,
-    config: { activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, liveOverride: null },
+    config: { activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, danmakuEnabled: true, liveOverride: null },
     termsList: ['115-1'],
     termData: { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [], extensions: {} }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
     timeMode: 'auto', // 'auto' | 'history'
@@ -512,7 +528,7 @@
       const val = snap.val();
       if (val) {
         const prevTerm = state.config.activeTerm;
-        state.config = Object.assign(state.config, val);
+        state.config = Object.assign({ activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, danmakuEnabled: true }, val);
         saveLocalCache();
         if (state.config.activeTerm !== prevTerm || !currentTermRef) {
           bindTerm(state.config.activeTerm);
@@ -640,6 +656,15 @@
       advInput.value = String(advVal);
     }
     document.getElementById('btnClearDay').style.display = isHistory ? 'none' : 'inline-flex';
+
+    // Sync Danmaku Toggle UI
+    const danmakuOn = state.config.danmakuEnabled !== false;
+    const dmStatus = document.getElementById('danmakuStatusText');
+    const dmBtn = document.getElementById('btnToggleDanmaku');
+    dmStatus.textContent = danmakuOn ? '已開啟' : '已關閉';
+    dmStatus.style.color = danmakuOn ? '#39d353' : '#ff7b72';
+    dmBtn.textContent = danmakuOn ? '✅ 彈幕已開啟' : '⛔ 彈幕已關閉';
+    dmBtn.className = 'btn ' + (danmakuOn ? 'btn-green' : 'btn-red');
 
     const pInfo = Core.BELL_SCHEDULE.find(b => b.period === ctx.period);
     const pLabel = pInfo ? `${pInfo.label} (${pInfo.examTime})` : `第${ctx.period}節`;
@@ -1126,7 +1151,7 @@
     toast(`已新增代課：${origT} → ${newT}`);
   };
 
-  // TAB 4: Term, CSV Import & PIN
+  // TAB 4: Term, CSV Import, PIN & Danmaku Toggle
   document.getElementById('headerTermSelect').onchange = (e) => {
     const termId = e.target.value;
     writeConfig({ activeTerm: termId });
@@ -1241,6 +1266,12 @@
     writeConfig({ pin: p });
     document.getElementById('newPinInput').value = '';
     toast('已更新管理 PIN 碼');
+  };
+
+  document.getElementById('btnToggleDanmaku').onclick = () => {
+    const next = !(state.config.danmakuEnabled !== false);
+    writeConfig({ danmakuEnabled: next });
+    toast(next ? '已開啟 iPad 掃描站直播彈幕特效' : '已關閉 iPad 掃描站直播彈幕特效');
   };
 
   setInterval(() => {
