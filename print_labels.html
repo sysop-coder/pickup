@@ -101,7 +101,7 @@
   .sheet-slot {
     width: 148.5mm;
     height: 210mm;
-    padding: 9mm 8mm 8mm;
+    padding: 6mm 6.5mm 6mm;
     display: flex;
     flex-direction: column;
     position: relative;
@@ -116,9 +116,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    margin-bottom: 3.5mm;
+    margin-bottom: 2mm;
     color: #000000;
-    gap: 1.2mm;
+    gap: 0.8mm;
   }
   .sheet-title-row {
     display: flex;
@@ -126,22 +126,22 @@
     align-items: baseline;
     justify-content: center;
     text-align: center;
-    line-height: 1.25;
+    line-height: 1.2;
   }
   .sheet-title {
-    font-size: 14.5pt;
+    font-size: 15pt;
     font-weight: 900;
-    letter-spacing: 0.3pt;
+    letter-spacing: 0.4pt;
   }
   .sheet-sub {
-    font-size: 11pt;
-    font-weight: 700;
+    font-size: 12pt;
+    font-weight: 800;
     margin-left: 3pt;
   }
   .sheet-meta-tag {
     width: 100%;
     text-align: right;
-    font-size: 8.5pt;
+    font-size: 8.2pt;
     font-weight: 700;
     font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
     color: #000000;
@@ -151,118 +151,131 @@
     width: 100%;
     flex: 1;
     border-collapse: collapse;
-    border: 1.6pt solid #000000;
+    border: 1.5pt solid #000000;
     table-layout: fixed;
     color: #000000;
   }
   table.record-table td {
     border: 1pt solid #000000;
-    padding: 2.5mm 3mm;
+    padding: 2mm 3mm;
     vertical-align: middle;
     color: #000000;
   }
 
-  /* 列 1 & 列 2：班級 + 監考老師 + QR Code */
+  /* 列 1 & 列 2：班級 + 監考老師 + 大尺寸 QR Code（下方不顯示數字） */
   .cell-class {
-    font-size: 21.5pt;
+    font-size: 25pt;
     font-weight: 900;
-    letter-spacing: 1pt;
+    letter-spacing: 1.5pt;
     text-align: center;
-    padding: 2.5mm 2mm !important;
-    height: 20mm;
+    padding: 2mm 2mm !important;
+    height: 25mm;
   }
   .cell-invigilator {
-    font-size: 14pt;
+    font-size: 16pt;
     font-weight: 800;
-    padding: 2.5mm 3.5mm !important;
-    height: 17mm;
+    padding: 2mm 3.5mm !important;
+    height: 19mm;
   }
   .cell-qr {
     text-align: center;
     vertical-align: middle !important;
-    padding: 1.5mm !important;
+    padding: 1.8mm !important;
   }
   .qr-box {
     display: inline-flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
     background: #ffffff;
-    padding: 1.5mm;
+    padding: 1mm;
   }
   .qr-box img, .qr-box canvas {
     display: block;
-    width: 26mm !important;
-    height: 26mm !important;
-  }
-  .qr-code-text {
-    font-size: 8.5pt;
-    font-weight: 700;
-    margin-top: 1mm;
-    font-family: "Arial", sans-serif;
-    letter-spacing: 1pt;
-    color: #000000;
+    width: 38mm !important;
+    height: 38mm !important;
   }
 
-  /* 列 3：請務必簽名 | 監考老師簽名&違規事件 | 考試類別&考試科目 */
+  /* 列 3：直書「請務必簽名」| 監考老師簽名 & 大面積違規事件 | 考試類別 & 考試科目 */
   .cell-must-sign {
-    font-size: 13pt;
+    padding: 3mm 1mm !important;
+    height: 85mm;
+    vertical-align: middle !important;
+  }
+  .must-sign-vertical {
+    height: 78mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12.5pt;
     font-weight: 900;
-    text-align: center;
-    line-height: 1.65;
+    line-height: 1;
   }
   .cell-sign-area {
     vertical-align: top !important;
-    font-size: 11.5pt;
+    font-size: 12pt;
     font-weight: 800;
-    line-height: 1.6;
-    height: 60mm;
+    line-height: 1.5;
+    padding: 2.5mm 3.5mm !important;
+    height: 85mm;
   }
   .sign-block {
-    min-height: 28mm;
+    min-height: 24mm;
   }
   .violation-block {
-    border-top: 0.6pt dashed #000000;
-    padding-top: 2mm;
-    margin-top: 1.5mm;
+    min-height: 54mm;
+    padding-top: 1mm;
   }
   .cell-cat-subj {
     vertical-align: top !important;
-    font-size: 11pt;
+    font-size: 11.5pt;
     font-weight: 800;
-    line-height: 1.5;
+    line-height: 1.45;
+    padding: 2.5mm 3mm !important;
+    height: 85mm;
+  }
+  .cat-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.5mm;
+    margin-bottom: 5mm;
+  }
+  .cat-label {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .cat-list {
     display: flex;
     flex-direction: column;
-    gap: 1.2mm;
-    margin-left: 2mm;
-    margin-top: 1mm;
-    margin-bottom: 3.5mm;
-    font-size: 10.8pt;
+    gap: 1.8mm;
+    font-size: 11.2pt;
   }
-  .subj-line {
-    border-top: 0.6pt dashed #000000;
-    padding-top: 2.5mm;
-    font-size: 11.5pt;
+  .subj-block {
     display: flex;
     flex-direction: column;
-    gap: 1.5mm;
+    gap: 3mm;
+    margin-top: 2mm;
   }
   .subj-val {
-    font-size: 16pt;
+    font-size: 27pt;
     font-weight: 900;
-    letter-spacing: 1pt;
+    letter-spacing: 3pt;
     text-align: center;
-    padding-top: 1mm;
+    line-height: 1.2;
+    padding-top: 2mm;
+  }
+  .subj-val.long-text {
+    font-size: 18.5pt;
+    letter-spacing: 1pt;
   }
 
   /* 列 4：應到實到實收 | 缺席座號 */
   .cell-counts {
-    font-size: 12.5pt;
+    font-size: 12pt;
     font-weight: 800;
-    line-height: 2.25;
-    height: 45mm;
+    line-height: 1.9;
+    padding: 2mm 3.5mm !important;
+    height: 33mm;
   }
   .count-line {
     display: flex;
@@ -281,15 +294,17 @@
     vertical-align: top !important;
     font-size: 12pt;
     font-weight: 800;
+    padding: 2.5mm 3mm !important;
+    height: 33mm;
   }
 
   /* 列 5：注意事項 */
   .cell-notes {
-    font-size: 10.5pt;
+    font-size: 10.2pt;
     font-weight: 800;
-    line-height: 1.65;
-    padding: 3mm 3.5mm !important;
-    height: 26mm;
+    line-height: 1.5;
+    padding: 2mm 3.5mm !important;
+    height: 20mm;
   }
 
   /* 列印專用規則：A4 橫向 */
@@ -328,7 +343,7 @@
 <div class="toolbar">
   <div class="toolbar-row">
     <div class="toolbar-title">
-      <span>🖨️ 試場記錄表批次列印系統（A4 橫向左右各 1 張・純黑字・內嵌 QR Code）</span>
+      <span>🖨️ 試場記錄表批次列印系統（A4 橫向左右各 1 張・純黑字・大 QR Code）</span>
     </div>
     <span id="summaryPill" class="status-pill">載入資料中...</span>
     <button id="btnPrint" class="btn btn-green">🖨️ 開始列印 / 另存 PDF</button>
@@ -513,19 +528,21 @@
 
   function buildSheetHtml(item, qrId) {
     const {
-      headerTitle, headerSubtitle, metaTag, classTitle, classCode,
+      headerTitle, headerSubtitle, metaTag, classTitle,
       invigilator, categories, selectedCategory, subject, studentCount
     } = item;
 
     const catHtml = categories.map(c => {
       const checked = (c.name === selectedCategory);
       const box = checked ? '☑' : '□';
-      return `<div>${box} ${escapeHtml(c.name)}</div>`;
+      return `<div>${box}${escapeHtml(c.name)}</div>`;
     }).join('');
 
     const countDisplay = (studentCount !== undefined && studentCount !== null && studentCount !== '')
       ? String(studentCount)
       : '';
+
+    const subjClass = String(subject || '').length > 3 ? 'subj-val long-text' : 'subj-val';
 
     return `
       <div class="sheet-head">
@@ -537,16 +554,15 @@
       </div>
       <table class="record-table">
         <colgroup>
-          <col style="width: 18%;" />
-          <col style="width: 42%;" />
-          <col style="width: 40%;" />
+          <col style="width: 9%;" />
+          <col style="width: 50%;" />
+          <col style="width: 41%;" />
         </colgroup>
         <tr>
           <td colspan="2" class="cell-class">${escapeHtml(classTitle)}</td>
           <td rowspan="2" class="cell-qr">
             <div class="qr-box">
               <div id="${qrId}"></div>
-              <div class="qr-code-text">${escapeHtml(classCode)}</div>
             </div>
           </td>
         </tr>
@@ -554,17 +570,23 @@
           <td colspan="2" class="cell-invigilator">監考老師：${escapeHtml(invigilator)}</td>
         </tr>
         <tr>
-          <td class="cell-must-sign">請務必<br/>簽名</td>
+          <td class="cell-must-sign">
+            <div class="must-sign-vertical">
+              <span>請</span><span>務</span><span>必</span><span>簽</span><span>名</span>
+            </div>
+          </td>
           <td class="cell-sign-area">
             <div class="sign-block">監考老師簽名：</div>
             <div class="violation-block">違規事件：</div>
           </td>
           <td class="cell-cat-subj">
-            <div>考試類別：</div>
-            <div class="cat-list">${catHtml}</div>
-            <div class="subj-line">
-              <span>考試科目：</span>
-              <span class="subj-val">${escapeHtml(subject)}</span>
+            <div class="cat-row">
+              <span class="cat-label">考試類別：</span>
+              <div class="cat-list">${catHtml}</div>
+            </div>
+            <div class="subj-block">
+              <div>考試科目：</div>
+              <div class="${subjClass}">${escapeHtml(subject)}</div>
             </div>
           </td>
         </tr>
@@ -728,14 +750,14 @@
     wrap.innerHTML = pagesHtml;
     summaryPill.textContent = `共 ${totalSheets} 張記錄表（${pageCount} 張 A4 橫向）`;
 
-    // 繪製純黑高容錯 QR Code
+    // 繪製大尺寸純黑高容錯 QR Code（不印下方數字）
     qrTasks.forEach(t => {
       const el = document.getElementById(t.id);
       if (!el) return;
       new QRCode(el, {
         text: t.text,
-        width: 160,
-        height: 160,
+        width: 240,
+        height: 240,
         colorDark: '#000000',
         colorLight: '#ffffff',
         correctLevel: QRCode.CorrectLevel.H
