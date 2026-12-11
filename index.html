@@ -195,20 +195,22 @@
   }
   .dm-marquee {
     position: absolute; left: 100%; white-space: nowrap;
-    background: rgba(15, 23, 42, 0.85); color: #fff;
-    border: 1.5px solid rgba(96, 165, 250, 0.75); border-radius: 999px;
-    padding: 8px 18px; font-size: 1.15rem; font-weight: 900;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    background: rgba(15, 23, 42, 0.92); color: #fff;
+    border: 3.5px solid rgba(96, 165, 250, 0.92); border-radius: 999px;
+    padding: 16px 38px; font-size: clamp(2.6rem, 5.2vw, 3.45rem); font-weight: 900;
+    letter-spacing: 1px;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.55), 0 0 18px rgba(59, 130, 246, 0.35);
     will-change: transform;
-    animation: dmSlide 4.4s linear forwards;
+    animation: dmSlide 5.2s linear forwards;
   }
   .dm-marquee.proxy {
-    border-color: rgba(244, 114, 182, 0.85);
-    background: rgba(30, 27, 75, 0.88);
+    border-color: rgba(244, 114, 182, 0.95);
+    background: rgba(30, 27, 75, 0.94);
+    box-shadow: 0 12px 36px rgba(0,0,0,0.55), 0 0 18px rgba(244, 114, 182, 0.38);
   }
   @keyframes dmSlide {
     0% { transform: translateX(0); opacity: 1; }
-    92% { opacity: 1; }
+    94% { opacity: 1; }
     100% { transform: translateX(calc(-100vw - 120%)); opacity: 0; }
   }
   .dm-float {
@@ -465,9 +467,9 @@
     const mq = document.createElement('div');
     mq.className = 'dm-marquee' + (type === 'proxy' ? ' proxy' : '');
     mq.textContent = text;
-    mq.style.top = `${12 + Math.floor(Math.random() * 14)}vh`;
+    mq.style.top = `${16 + Math.floor(Math.random() * 16)}vh`;
     layer.appendChild(mq);
-    setTimeout(() => mq.remove(), 4600);
+    setTimeout(() => mq.remove(), 5500);
 
     // 2. Floating Icons from bottom-right (😊 and 💕 separated!)
     const icons = type === 'proxy'
@@ -657,13 +659,10 @@
 
     const refPath = `terms/${state.config.activeTerm}/checkins/${ctx.dateStr}/${ctx.period}/${code}`;
 
-    function showSuccessAndClose(title, sub) {
+    function closePickupAfterConfirm() {
       state.cooldownMap[code] = Date.now() + 3000;
-      mpBody.innerHTML = `<div class="success-box"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(sub)}</p></div>`;
-      setTimeout(() => {
-        document.getElementById('modalPickup').classList.remove('open');
-        state.modalOpen = false;
-      }, 1500);
+      document.getElementById('modalPickup').classList.remove('open');
+      state.modalOpen = false;
     }
 
     if (existing) {
@@ -688,7 +687,7 @@
         }
         state.lastSelfPickup = { name: res.invigilator, ts: Date.now() };
         triggerDanmaku('self', `👍 ${code} 班 ${res.invigilator}老師 領卷成功！`);
-        showSuccessAndClose('✅ 領卷成功', `${code} 班・${res.invigilator} 老師`);
+        closePickupAfterConfirm();
       };
 
       document.getElementById('btnShowProxy').onclick = () => {
@@ -722,7 +721,7 @@
           });
         }
         triggerDanmaku('proxy', `🤝 感謝 ${picker}老師 幫 ${code} 班 ${res.invigilator}老師代領！`);
-        showSuccessAndClose('🤝 代領登記成功', `${picker} 老師 代領 ${code} 班`);
+        closePickupAfterConfirm();
       };
 
       inpProxy.oninput = () => { btnOkProxy.disabled = !inpProxy.value.trim(); };
