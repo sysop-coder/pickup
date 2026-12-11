@@ -1,1264 +1,855 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>定期考領卷掃描站｜豐東國中</title>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script src="firebase-config.js"></script>
-  <style>
-    :root {
-      --bg: #0d1117;
-      --panel: #161b22;
-      --panel-2: #1f2630;
-      --border: #30363d;
-      --text: #f0f6fc;
-      --muted: #8b949e;
-      --green: #2ea043;
-      --green-bright: #39d353;
-      --blue: #2f81f7;
-      --orange: #f0883e;
-      --red: #f85149;
-      --amber: #d29922;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0; padding: 0; height: 100%; width: 100%;
-      background: #000; color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
-      overflow: hidden;
-    }
-    .app {
-      display: flex; flex-direction: column; height: 100dvh; width: 100%;
-    }
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>定期考領卷掃描站 — 臺中市立豐東國民中學</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+  :root {
+    --bg: #000000;
+    --panel: #111c33;
+    --border: #263759;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --blue: #2563eb;
+    --green: #16a34a;
+    --red: #dc2626;
+    --orange: #d97706;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #000; color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  }
 
-    /* Compact Top Bar (~5% height) */
-    .topbar {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 6px 12px; min-height: 44px;
-      background: var(--panel); border-bottom: 1px solid var(--border);
-      gap: 8px; flex-shrink: 0; z-index: 20; flex-wrap: nowrap; overflow-x: auto;
-    }
-    .brand {
-      display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 0.95rem;
-      white-space: nowrap; flex-shrink: 0;
-    }
-    .status-dot {
-      width: 9px; height: 9px; border-radius: 50%; background: var(--amber);
-      box-shadow: 0 0 8px var(--amber); flex-shrink: 0;
-    }
-    .status-dot.online { background: var(--green-bright); box-shadow: 0 0 8px var(--green-bright); }
-    .rule-bar {
-      display: flex; align-items: center; gap: 6px; flex-shrink: 0;
-    }
-    .pill {
-      padding: 4px 10px; border-radius: 999px; background: var(--panel-2);
-      border: 1px solid var(--border); font-size: 0.82rem; font-weight: 600;
-      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
-    }
-    .pill.accent { border-color: var(--blue); color: #79c0ff; }
-    .pill.shift { border-color: var(--orange); color: #ffa657; }
-    .pill.btn-lock { cursor: pointer; color: var(--text); }
-    .pill.btn-lock:active { transform: scale(0.96); }
+  /* 頂部精簡狀態列（約 5%） */
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 46px; z-index: 30;
+    background: rgba(11, 17, 32, 0.86); backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+    display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  }
+  .conn-dot {
+    width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; flex-shrink: 0;
+  }
+  .conn-dot.online { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+  .top-title {
+    font-weight: 800; font-size: 0.94rem; white-space: nowrap; flex-shrink: 0;
+  }
+  .top-status {
+    font-size: 0.82rem; color: #93c5fd; font-weight: 700;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    margin-right: auto;
+  }
+  .pill {
+    background: rgba(30, 41, 59, 0.9); color: #f8fafc;
+    border: 1px solid rgba(148,163,184,0.35); border-radius: 999px;
+    padding: 5px 10px; font-size: 0.8rem; font-weight: 700;
+    cursor: pointer; white-space: nowrap; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 4px; font-family: inherit;
+  }
 
-    @media (max-width: 680px) {
-      .topbar { padding: 5px 8px; gap: 6px; }
-      .brand-title { display: none; }
-      .pill { padding: 3px 8px; font-size: 0.76rem; }
-    }
+  /* 95% 全螢幕鏡頭區 */
+  .camera-stage {
+    position: fixed; top: 46px; left: 0; right: 0; bottom: 0;
+    background: #000; overflow: hidden;
+  }
+  #video {
+    width: 100%; height: 100%; object-fit: cover;
+  }
+  #overlay {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  }
 
-    /* 95% Full-Screen Camera Viewport */
-    .camera-zone {
-      position: relative; flex: 1; width: 100%; background: #000; overflow: hidden;
-      display: flex; align-items: center; justify-content: center; min-height: 0;
-    }
-    #video {
-      width: 100%; height: 100%; object-fit: cover;
-    }
-    #overlay {
-      position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-    }
+  /* 懸浮控制鈕 */
+  .fab-right {
+    position: fixed; top: 58px; right: 12px; z-index: 25;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .fab-btn {
+    background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(6px);
+    color: #fff; border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 12px; padding: 9px 12px; font-size: 0.86rem; font-weight: 700;
+    cursor: pointer; font-family: inherit;
+  }
+  .fab-btn.active { background: rgba(37, 99, 235, 0.88); border-color: #60a5fa; }
 
-    /* Floating Top Controls inside Camera */
-    .cam-float-top {
-      position: absolute; top: 14px; left: 14px; right: 14px;
-      display: flex; justify-content: space-between; align-items: center; z-index: 10;
-      pointer-events: none;
-    }
-    .cam-float-top > * { pointer-events: auto; }
-    .cam-float-left { display: flex; gap: 10px; }
-    .icon-btn {
-      width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.24);
-      background: rgba(13,17,23,0.65); color: #fff; font-size: 1.25rem;
-      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    }
-    .icon-btn.active { background: var(--green); border-color: var(--green-bright); }
-    .icon-btn:active { transform: scale(0.93); }
+  .fab-bottom {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 25;
+    display: flex; gap: 10px; width: calc(100% - 28px); max-width: 480px;
+  }
+  .fab-big {
+    flex: 1; background: rgba(15, 23, 42, 0.84); backdrop-filter: blur(8px);
+    color: #fff; border: 1px solid rgba(255,255,255,0.28);
+    border-radius: 14px; padding: 13px 12px; font-size: 0.98rem; font-weight: 800;
+    cursor: pointer; font-family: inherit; text-align: center;
+  }
 
-    /* Floating Bottom Dock inside Camera */
-    .cam-float-bottom {
-      position: absolute; bottom: max(18px, env(safe-area-inset-bottom, 18px));
-      left: 50%; transform: translateX(-50%);
-      width: min(560px, calc(100% - 28px));
-      display: flex; flex-direction: column; align-items: center; gap: 10px;
-      z-index: 10; pointer-events: none;
-    }
-    .scan-hint {
-      padding: 6px 16px; border-radius: 999px;
-      background: rgba(13, 17, 23, 0.62); border: 1px solid rgba(255,255,255,0.16);
-      color: #e6edf3; font-size: 0.88rem; font-weight: 600;
-      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-      text-align: center;
-    }
-    .tool-dock {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%;
-      pointer-events: auto;
-    }
-    .dock-btn {
-      border: 1px solid rgba(255,255,255,0.22);
-      background: rgba(22, 27, 34, 0.78); color: #fff;
-      border-radius: 16px; padding: 14px 12px; font-size: 1rem; font-weight: 800;
-      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      box-shadow: 0 4px 18px rgba(0,0,0,0.45);
-    }
-    .dock-btn:active { transform: scale(0.97); background: rgba(47, 129, 247, 0.75); }
+  /* 啟動遮罩（解鎖 iOS 鏡頭＋語音） */
+  #startOverlay {
+    position: fixed; inset: 0; z-index: 60;
+    background: radial-gradient(circle at center, #172542, #060b16);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; text-align: center; gap: 18px;
+  }
+  #startOverlay h1 { font-size: 1.55rem; font-weight: 900; }
+  #startOverlay p { color: var(--muted); max-width: 380px; line-height: 1.6; font-size: 0.95rem; }
+  .start-btn {
+    background: linear-gradient(135deg, #2563eb, #16a34a);
+    color: #fff; border: none; border-radius: 18px;
+    padding: 18px 36px; font-size: 1.25rem; font-weight: 900;
+    cursor: pointer; box-shadow: 0 12px 32px rgba(37, 99, 235, 0.45);
+    font-family: inherit;
+  }
 
-    /* Start Overlay */
-    .start-overlay {
-      position: fixed; inset: 0; background: rgba(13, 17, 23, 0.95); z-index: 100;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 24px; text-align: center; gap: 18px;
-    }
-    .start-btn {
-      background: linear-gradient(135deg, #2ea043, #238636); color: #fff; border: none;
-      border-radius: 20px; padding: 20px 32px; font-size: 1.35rem; font-weight: 800;
-      cursor: pointer; box-shadow: 0 8px 28px rgba(46, 160, 67, 0.4);
-    }
+  /* 彈跳視窗共用 */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 70;
+    background: rgba(0,0,0,0.72); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid #334e80; border-radius: 20px;
+    width: 100%; max-width: 460px; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.65);
+  }
+  .modal-head {
+    background: #172542; padding: 14px 18px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 1.06rem; font-weight: 800; border-bottom: 1px solid var(--border);
+  }
+  .modal-close { background: none; border: none; color: var(--muted); font-size: 1.6rem; cursor: pointer; line-height: 1; }
+  .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 
-    /* Modals */
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 70;
-      display: none; align-items: center; justify-content: center; padding: 16px;
-      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal-backdrop.layer-top { z-index: 85; }
-    .modal {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 22px;
-      width: 100%; max-width: 520px; max-height: 90dvh; display: flex; flex-direction: column;
-      overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,0.65);
-    }
-    .modal-head {
-      padding: 14px 18px; border-bottom: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; font-size: 1.12rem; font-weight: 800;
-    }
-    .modal-close {
-      background: transparent; border: none; color: var(--muted); font-size: 1.7rem;
-      line-height: 1; cursor: pointer; padding: 0 4px;
-    }
-    .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .big-btn {
+    width: 100%; border: none; border-radius: 14px; padding: 15px 14px;
+    font-size: 1.12rem; font-weight: 900; color: #fff; cursor: pointer;
+    font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .big-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-green { background: var(--green); }
+  .btn-blue { background: var(--blue); }
+  .btn-red { background: var(--red); }
+  .btn-gray { background: #334155; }
 
-    /* Visual Result Popup Card */
-    .result-modal {
-      max-width: 540px; border-width: 3px; border-color: var(--green-bright);
-      transition: border-color 0.2s, background 0.2s;
-    }
-    .result-modal.state-ready { border-color: var(--green-bright); }
-    .result-modal.state-sub { border-color: var(--orange); background: #1e1812; }
-    .result-modal.state-checked { border-color: var(--red); background: #211416; }
-    .result-modal.state-proxy { border-color: var(--blue); background: #131c29; }
-    .result-modal.state-noexam { border-color: var(--amber); background: #211c12; }
-    .result-modal.state-success-self { border-color: var(--green-bright); background: #102617; }
-    .result-modal.state-success-proxy { border-color: #79c0ff; background: #102036; }
+  /* 簽收視窗視覺化卡片 */
+  .res-class-row {
+    display: flex; align-items: baseline; justify-content: center; gap: 10px; flex-wrap: wrap;
+  }
+  .res-class { font-size: 2.35rem; font-weight: 900; color: #fde047; }
+  .res-subj {
+    background: #1e3a8a; color: #bfdbfe; border: 1px solid #3b82f6;
+    border-radius: 999px; padding: 4px 12px; font-size: 1rem; font-weight: 800;
+  }
+  .res-teacher { font-size: 2.05rem; font-weight: 900; text-align: center; color: #fff; }
+  .res-subnote { text-align: center; color: #cbd5e1; font-size: 0.94rem; }
+  .warn-banner {
+    background: #7f1d1d; border: 1px solid #ef4444; color: #fecaca;
+    border-radius: 12px; padding: 10px 14px; font-weight: 800; text-align: center; font-size: 0.95rem;
+  }
+  .warn-orange {
+    background: #78350f; border: 1px solid #f59e0b; color: #fde68a;
+  }
+  .success-box {
+    background: #14532d; border: 2px solid #22c55e; border-radius: 16px;
+    padding: 26px 16px; text-align: center;
+  }
+  .success-box h2 { font-size: 1.7rem; color: #bbf7d0; margin-bottom: 6px; }
+  .success-box p { font-size: 1.05rem; color: #dcfce7; }
 
-    .result-popup-body {
-      padding: 22px 20px 18px; text-align: center;
-      display: flex; flex-direction: column; align-items: center; gap: 10px;
-    }
-    .res-badge-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-    .badge {
-      padding: 5px 14px; border-radius: 999px; font-size: 0.92rem; font-weight: 800;
-    }
-    .badge-orange { background: var(--orange); color: #0d1117; }
-    .badge-amber { background: var(--amber); color: #0d1117; }
-    .badge-red { background: var(--red); color: #fff; }
-    .badge-blue { background: var(--blue); color: #fff; }
-    .badge-green { background: var(--green); color: #fff; }
+  /* 虛擬鍵盤 */
+  .kp-display {
+    background: #0b1120; border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px; text-align: center; font-size: 2rem; font-weight: 900;
+    letter-spacing: 6px; min-height: 60px; color: #fde047;
+  }
+  .kp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .kp-key {
+    background: #1e293b; color: #fff; border: 1px solid #334155;
+    border-radius: 12px; padding: 14px; font-size: 1.35rem; font-weight: 800;
+    cursor: pointer; font-family: inherit;
+  }
+  .kp-key:active { background: #2563eb; }
 
-    .res-class { font-size: 2.5rem; font-weight: 900; letter-spacing: 2px; color: #79c0ff; line-height: 1.1; }
-    .res-teacher { font-size: 3.4rem; font-weight: 900; color: #fff; line-height: 1.15; }
-    .res-sub { font-size: 1.08rem; color: #c9d1d9; }
-    .res-alert {
-      margin-top: 4px; padding: 12px 14px; border-radius: 14px; font-size: 1.05rem; font-weight: 700;
-      width: 100%;
-    }
-    .res-alert.red { background: rgba(248, 81, 73, 0.2); color: #ff7b72; border: 1px solid var(--red); }
-    .res-alert.blue { background: rgba(47, 129, 247, 0.2); color: #79c0ff; border: 1px solid var(--blue); }
+  .search-input {
+    width: 100%; background: #0b1120; color: #fff; border: 1px solid #475569;
+    border-radius: 12px; padding: 12px 14px; font-size: 1.08rem; font-family: inherit;
+  }
+  .lookup-result {
+    max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+  }
+  .lookup-card {
+    background: #0b1120; border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; line-height: 1.55;
+  }
 
-    .popup-actions {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 8px;
-    }
-    .popup-actions.single { grid-template-columns: 1fr; }
-    .big-btn {
-      border: none; border-radius: 15px; padding: 17px 12px; font-size: 1.2rem; font-weight: 800;
-      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
-      color: #fff; transition: transform 0.1s;
-    }
-    .big-btn:active { transform: scale(0.97); }
-    .btn-green { background: var(--green); }
-    .btn-blue { background: var(--blue); }
-    .btn-red { background: var(--red); }
-    .btn-ghost {
-      background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: #c9d1d9;
-      padding: 13px 12px; font-size: 1rem; width: 100%; border-radius: 14px; font-weight: 700;
-      cursor: pointer; margin-top: 2px;
-    }
-    .btn-ghost:active { background: rgba(255,255,255,0.16); }
+  /* 直播雙效合一彈幕層（pointer-events: none 不干擾觸控） */
+  #danmakuLayer {
+    position: fixed; inset: 0; z-index: 120; pointer-events: none; overflow: hidden;
+  }
+  .dm-marquee {
+    position: absolute; left: 100%; white-space: nowrap;
+    background: rgba(15, 23, 42, 0.85); color: #fff;
+    border: 1.5px solid rgba(96, 165, 250, 0.75); border-radius: 999px;
+    padding: 8px 18px; font-size: 1.15rem; font-weight: 900;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    will-change: transform;
+    animation: dmSlide 4.4s linear forwards;
+  }
+  .dm-marquee.proxy {
+    border-color: rgba(244, 114, 182, 0.85);
+    background: rgba(30, 27, 75, 0.88);
+  }
+  @keyframes dmSlide {
+    0% { transform: translateX(0); opacity: 1; }
+    92% { opacity: 1; }
+    100% { transform: translateX(calc(-100vw - 120%)); opacity: 0; }
+  }
+  .dm-float {
+    position: absolute; bottom: 24px;
+    will-change: transform, opacity;
+    animation: dmRise var(--dur, 2.8s) ease-out forwards;
+  }
+  @keyframes dmRise {
+    0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+    15% { opacity: 1; }
+    50% { transform: translate(var(--sway, 18px), -36vh) scale(1.15); opacity: 0.95; }
+    100% { transform: translate(calc(var(--sway, 18px) * -0.7), -78vh) scale(0.95); opacity: 0; }
+  }
 
-    .success-icon { font-size: 3.6rem; line-height: 1; }
-    .success-title { font-size: 1.85rem; font-weight: 900; color: #fff; }
-    .success-detail { font-size: 1.25rem; font-weight: 700; color: #79c0ff; }
-    .success-hint { font-size: 0.92rem; color: var(--muted); margin-top: 4px; }
-
-    /* Virtual Keypad */
-    .keypad-display {
-      background: var(--bg); border: 2px solid var(--blue); border-radius: 14px;
-      padding: 14px; text-align: center; font-size: 2.4rem; font-weight: 900; letter-spacing: 6px;
-      min-height: 70px; color: #79c0ff;
-    }
-    .grade-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .key-btn {
-      background: var(--panel-2); border: 1px solid var(--border); color: #fff;
-      border-radius: 14px; padding: 18px 0; font-size: 1.6rem; font-weight: 800; cursor: pointer;
-    }
-    .key-btn:active { background: var(--blue); }
-    .key-btn.grade { background: #1c2d42; border-color: var(--blue); color: #79c0ff; font-size: 1.2rem; padding: 14px 0; }
-    .key-btn.confirm { background: var(--green); border-color: var(--green-bright); }
-    .key-btn.clear { background: #3b1d1d; border-color: var(--red); color: #ff7b72; }
-
-    /* Search & Teacher List */
-    .search-input {
-      width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border);
-      background: var(--bg); color: #fff; font-size: 1.12rem;
-    }
-    .teacher-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 280px; overflow-y: auto;
-    }
-    .teacher-chip {
-      background: var(--panel-2); border: 1px solid var(--border); color: #fff;
-      border-radius: 10px; padding: 12px 6px; font-size: 1.05rem; font-weight: 700; cursor: pointer;
-      text-align: center;
-    }
-    .teacher-chip:active { background: var(--blue); }
-    .big-btn:disabled {
-      opacity: 0.42; cursor: not-allowed; transform: none;
-    }
-    .proxy-hint {
-      font-size: 0.9rem; color: var(--muted); margin: 0; line-height: 1.45;
-    }
-    .toast {
-      position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
-      background: rgba(22,27,34,0.96); border: 1px solid var(--green-bright); color: #fff;
-      padding: 11px 20px; border-radius: 999px; font-weight: 700; font-size: 0.92rem;
-      z-index: 120; display: none; box-shadow: 0 6px 24px rgba(0,0,0,0.6);
-      max-width: 90vw; text-align: center;
-    }
-
-    /* Live Danmaku Layer (Floating Emojis + Horizontal Marquee) */
-    .danmaku-layer {
-      position: fixed; inset: 0; pointer-events: none; z-index: 110; overflow: hidden;
-    }
-    .danmaku-float {
-      position: absolute; bottom: -16px;
-      user-select: none; will-change: transform, opacity;
-      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.45));
-      animation: dmFloatUp var(--dur, 2.4s) linear var(--delay, 0s) forwards;
-      opacity: 0;
-    }
-    @keyframes dmFloatUp {
-      0% {
-        opacity: 0;
-        transform: translate3d(0, 0, 0) scale(var(--s0, 0.72)) rotate(var(--r0, 0deg));
-      }
-      12% {
-        opacity: var(--alpha, 0.95);
-        transform: translate3d(var(--sway1, 20px), calc(var(--rise, -86vh) * 0.12), 0) scale(var(--s1, 1.04)) rotate(var(--r1, 8deg));
-      }
-      38% {
-        opacity: var(--alpha, 0.95);
-        transform: translate3d(var(--sway2, -24px), calc(var(--rise, -86vh) * 0.38), 0) scale(var(--s2, 1)) rotate(var(--r2, -8deg));
-      }
-      68% {
-        opacity: calc(var(--alpha, 0.95) * 0.9);
-        transform: translate3d(var(--sway3, 22px), calc(var(--rise, -86vh) * 0.68), 0) scale(var(--s2, 1)) rotate(var(--r1, 7deg));
-      }
-      100% {
-        opacity: 0;
-        transform: translate3d(var(--sway4, -16px), var(--rise, -86vh), 0) scale(var(--s3, 0.88)) rotate(var(--r2, -6deg));
-      }
-    }
-    .danmaku-marquee {
-      position: absolute; left: 100vw;
-      padding: 14px 30px; border-radius: 999px;
-      background: rgba(13, 17, 23, 0.88);
-      border: 3px solid var(--green-bright);
-      color: #fff; font-size: clamp(1.55rem, 3.4vw, 2.25rem); font-weight: 900; letter-spacing: 1px;
-      white-space: nowrap; will-change: transform;
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      box-shadow: 0 8px 28px rgba(0,0,0,0.6);
-      animation: dmMarquee 5.2s linear forwards;
-    }
-    .danmaku-marquee.proxy {
-      border-color: #79c0ff;
-      background: rgba(16, 32, 54, 0.92);
-    }
-    @keyframes dmMarquee {
-      0% {
-        transform: translate3d(0, 0, 0);
-      }
-      100% {
-        transform: translate3d(calc(-100vw - 100% - 80px), 0, 0);
-      }
-    }
-  </style>
+  /* 底部 Toast */
+  #toast {
+    position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.94); color: #fff; border: 1px solid #3b82f6;
+    border-radius: 999px; padding: 9px 18px; font-weight: 700; font-size: 0.9rem;
+    z-index: 150; display: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+  }
+</style>
 </head>
 <body>
-<div class="app">
-  <!-- Start Overlay for iPad Safari Camera & Speech Unlock -->
-  <div id="startOverlay" class="start-overlay">
-    <div style="font-size:3.2rem;">📋</div>
-    <h1 style="margin:0;font-size:1.75rem;">豐東國中 定期考領卷掃描站</h1>
-    <p style="margin:0;color:#8b949e;max-width:420px;line-height:1.6;">
-      使用 iPad 後鏡頭往下掃描考卷袋 QR Code，立即綠框鎖定、語音播報並彈出視覺化簽收視窗，同步教務處即時看板。
-    </p>
-    <button id="btnStartStation" class="start-btn">📷 開始領卷掃描（解鎖鏡頭與語音）</button>
-    <div id="firebaseWarn" style="color:#d29922;font-size:0.9rem;display:none;">
-      ⚠️ 尚未設定 Firebase，目前將以本機離線快取模式運行
-    </div>
-  </div>
 
-  <!-- Compact Top Status Bar (~5%) -->
-  <header class="topbar">
-    <div class="brand">
-      <span id="statusDot" class="status-dot" title="連線狀態"></span>
-      <span class="brand-title">領卷掃描站</span>
-      <span id="termBadge" class="pill" style="font-size:0.78rem;padding:3px 8px;">載入中</span>
-    </div>
-    <div class="rule-bar">
-      <span id="periodPill" class="pill accent">週一 第一節</span>
-      <span id="shiftPill" class="pill shift">規則 +1 班</span>
-      <span id="gradesPill" class="pill">考:7/8/9年</span>
-      <a id="btnAdminLink" href="dashboard.html" class="pill btn-lock" style="text-decoration:none;" title="前往教務處管理後台">🔐 管理後台</a>
-    </div>
-  </header>
-
-  <!-- 95% Full-Screen Camera Viewport -->
-  <section class="camera-zone">
-    <video id="video" playsinline autoplay muted></video>
-    <canvas id="overlay"></canvas>
-
-    <div class="cam-float-top">
-      <div class="cam-float-left">
-        <button id="btnTorch" class="icon-btn" title="補光燈">⚡</button>
-        <button id="btnFlipCam" class="icon-btn" title="切換前後鏡頭">🔄</button>
-      </div>
-      <button id="btnVoice" class="icon-btn active" title="語音播報開關">🔊</button>
-    </div>
-
-    <div class="cam-float-bottom">
-      <div class="scan-hint">🎯 請將考卷袋 QR Code 置於鏡頭下方（自動綠框鎖定）</div>
-      <div class="tool-dock">
-        <button id="btnOpenKeypad" class="dock-btn">⌨️ 虛擬鍵盤輸班號</button>
-        <button id="btnOpenTeacher" class="dock-btn">🔍 查我監考哪班／去向</button>
-      </div>
-    </div>
-  </section>
+<div class="topbar">
+  <span id="connDot" class="conn-dot" title="雲端同步狀態"></span>
+  <span class="top-title">領卷掃描站</span>
+  <span id="topStatus" class="top-status">連線中...</span>
+  <a id="btnAdminLink" href="dashboard.html" class="pill" title="前往教務處管理後台">🔐 管理後台</a>
 </div>
 
-<div id="toast" class="toast"></div>
-<div id="danmakuLayer" class="danmaku-layer" aria-hidden="true"></div>
+<div class="camera-stage">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="overlay"></canvas>
+</div>
 
-<!-- Visual Result Popup Modal (掃描後結果看板 + 本人確認簽收 + 幫同事代領) -->
-<div id="modalResult" class="modal-backdrop">
-  <div id="resultModalBox" class="modal result-modal">
+<div class="fab-right">
+  <button id="btnTorch" class="fab-btn">🔦 補光燈</button>
+  <button id="btnFlip" class="fab-btn">🔄 切鏡頭</button>
+  <button id="btnSpeech" class="fab-btn active">🔊 語音開</button>
+</div>
+
+<div class="fab-bottom">
+  <button id="btnOpenKeypad" class="fab-big">⌨️ 輸班號</button>
+  <button id="btnOpenLookup" class="fab-big">🔍 查我監考哪班</button>
+</div>
+
+<!-- 啟動遮罩 -->
+<div id="startOverlay">
+  <h1>📷 豐東國中 定期考領卷掃描站</h1>
+  <p>直接掃描「試場記錄表」右上角的班級 QR Code，系統自動比對監考老師並語音播報，防止拿錯考卷。</p>
+  <button id="btnStartScan" class="start-btn">▶ 開始領卷掃描</button>
+</div>
+
+<!-- Modal 1: 視覺化簽收確認視窗 -->
+<div id="modalPickup" class="modal-backdrop">
+  <div class="modal">
     <div class="modal-head">
-      <span id="resultModalTitle">📋 考卷袋掃描結果</span>
-      <button class="modal-close" id="btnCloseResultX">&times;</button>
+      <span id="mpHeadTitle">考卷袋確認</span>
+      <button class="modal-close" data-close="modalPickup">&times;</button>
     </div>
-    <div id="resultPopupBody" class="result-popup-body"></div>
+    <div class="modal-body" id="mpBody"></div>
   </div>
 </div>
 
-<!-- Modal 1: Virtual Numeric Keypad -->
+<!-- Modal 2: 虛擬數字鍵盤 -->
 <div id="modalKeypad" class="modal-backdrop">
   <div class="modal">
     <div class="modal-head">
-      <span>⌨️ 手動輸入考卷袋班號</span>
+      <span>⌨️ 手動輸入 3 碼班號</span>
       <button class="modal-close" data-close="modalKeypad">&times;</button>
     </div>
     <div class="modal-body">
-      <div id="keypadDisplay" class="keypad-display">---</div>
-      <div class="grade-quick">
-        <button class="key-btn grade" data-grade="7">七年級 (7)</button>
-        <button class="key-btn grade" data-grade="8">八年級 (8)</button>
-        <button class="key-btn grade" data-grade="9">九年級 (9)</button>
-      </div>
-      <div class="keypad-grid">
-        <button class="key-btn" data-key="1">1</button>
-        <button class="key-btn" data-key="2">2</button>
-        <button class="key-btn" data-key="3">3</button>
-        <button class="key-btn" data-key="4">4</button>
-        <button class="key-btn" data-key="5">5</button>
-        <button class="key-btn" data-key="6">6</button>
-        <button class="key-btn" data-key="7">7</button>
-        <button class="key-btn" data-key="8">8</button>
-        <button class="key-btn" data-key="9">9</button>
-        <button class="key-btn clear" id="keyClear">清除</button>
-        <button class="key-btn" data-key="0">0</button>
-        <button class="key-btn confirm" id="keyConfirm">查詢</button>
+      <div id="kpDisplay" class="kp-display">---</div>
+      <div class="kp-grid">
+        <button class="kp-key" data-k="7">7</button>
+        <button class="kp-key" data-k="8">8</button>
+        <button class="kp-key" data-k="9">9</button>
+        <button class="kp-key" data-k="4">4</button>
+        <button class="kp-key" data-k="5">5</button>
+        <button class="kp-key" data-k="6">6</button>
+        <button class="kp-key" data-k="1">1</button>
+        <button class="kp-key" data-k="2">2</button>
+        <button class="kp-key" data-k="3">3</button>
+        <button class="kp-key" data-k="CLR" style="background:#7f1d1d;">清除</button>
+        <button class="kp-key" data-k="0">0</button>
+        <button class="kp-key" data-k="OK" style="background:#16a34a;">確認</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Modal 2: Proxy Pickup (幫同事代領，必填姓名＋確認／取消) -->
-<div id="modalProxy" class="modal-backdrop layer-top">
+<!-- Modal 3: 查老師監考哪班 / 考卷去向 -->
+<div id="modalLookup" class="modal-backdrop">
   <div class="modal">
     <div class="modal-head">
-      <span id="proxyModalTitle">🤝 幫同事代領登記</span>
-      <button class="modal-close" data-close="modalProxy">&times;</button>
+      <span>🔍 查我監考哪班 / 考卷去向</span>
+      <button class="modal-close" data-close="modalLookup">&times;</button>
     </div>
     <div class="modal-body">
-      <p id="proxyHint" class="proxy-hint">請輸入代領老師姓名（必填），以便同事查詢考卷去向：</p>
-      <input id="proxyNameInput" class="search-input" type="text" list="proxyTeacherList" autocomplete="off" placeholder="請輸入代領老師姓名（必填）..." />
-      <datalist id="proxyTeacherList"></datalist>
-      <div class="popup-actions" style="margin-top:4px;">
-        <button id="btnProxyCancel" class="big-btn" style="background:var(--panel-2);border:1px solid var(--border);color:#c9d1d9;">❌ 取消</button>
-        <button id="btnProxyConfirm" class="big-btn btn-blue" disabled>✅ 確認代領</button>
-      </div>
+      <input id="lookupInput" class="search-input" list="teacherDatalist" placeholder="輸入老師姓名..." />
+      <div id="lookupResult" class="lookup-result"></div>
     </div>
   </div>
 </div>
 
-<!-- Modal 3: Reverse Lookup (查我監考哪班 / 考卷去向) -->
-<div id="modalTeacher" class="modal-backdrop">
-  <div class="modal">
-    <div class="modal-head">
-      <span>🔍 查我監考哪班／考卷去向</span>
-      <button class="modal-close" data-close="modalTeacher">&times;</button>
-    </div>
-    <div class="modal-body">
-      <input id="lookupSearch" class="search-input" type="text" placeholder="輸入老師姓名搜尋（例如：劉永福）..." />
-      <div id="lookupResultBox" style="display:none;"></div>
-      <div id="lookupTeacherGrid" class="teacher-grid"></div>
-    </div>
-  </div>
-</div>
+<datalist id="teacherDatalist"></datalist>
+<div id="danmakuLayer"></div>
+<div id="toast"></div>
 
 <script>
 (function () {
   const Core = window.ExamCore;
   const db = Core.initFirebase();
-  const CACHE_KEY = 'fdjh_exam_cache_v1';
 
-  const state = {
-    online: false,
-    config: { activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, danmakuEnabled: true, liveOverride: null },
-    termData: { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [] }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
-    voiceEnabled: true,
-    facingMode: 'environment',
-    torchOn: false,
-    currentClass: null,
-    lastScannedCode: null,
-    lastScannedAt: 0,
-    lastSelfPicker: null, // { name, at }
-    autoCloseTimer: null,
-    showingSuccess: false,
-    marqueeLaneIdx: 0
-  };
-
-  try {
-    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-    if (cached) {
-      if (cached.config) state.config = Object.assign(state.config, cached.config);
-      if (cached.termData) state.termData = cached.termData;
-    }
-  } catch (e) {}
-
-  function saveCache() {
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify({ config: state.config, termData: state.termData }));
-    } catch (e) {}
-  }
-
-  function showToast(msg) {
-    const el = document.getElementById('toast');
-    el.textContent = msg;
-    el.style.display = 'block';
-    clearTimeout(el._t);
-    el._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
-  }
-
-  // Live Danmaku Effect (Floating Emojis + Horizontal Marquee)
-  function triggerDanmaku(type, { classCode, invigilator, proxyName }) {
-    if (state.config.danmakuEnabled === false) return;
-    const layer = document.getElementById('danmakuLayer');
-    if (!layer) return;
-
-    const isProxy = type === 'proxy';
-    // 本人領取：👍、😊、💕、💯（各自獨立）；幫同事代領：🤝、👏、❤️
-    const pool = isProxy ? ['🤝', '👏', '❤️'] : ['👍', '😊', '💕', '💯'];
-    const count = 11;
-    let lastEmoji = '';
-
-    for (let i = 0; i < count; i++) {
-      const el = document.createElement('span');
-      el.className = 'danmaku-float';
-
-      // 隨機挑選不同圖示，避免連續兩顆重複
-      let emoji = pool[Math.floor(Math.random() * pool.length)];
-      if (emoji === lastEmoji && pool.length > 1) {
-        emoji = pool[(pool.indexOf(emoji) + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length];
-      }
-      lastEmoji = emoji;
-      el.textContent = emoji;
-
-      // 三層景深（0=遠景小而慢、1=中景、2=近景大而快），營造層次感
-      const depth = i % 3;
-      const sizeRem = depth === 0
-        ? 1.5 + Math.random() * 0.4
-        : depth === 1
-          ? 2.1 + Math.random() * 0.45
-          : 2.75 + Math.random() * 0.55;
-      const alpha = depth === 0 ? 0.68 : depth === 1 ? 0.88 : 1.0;
-      const durSec = depth === 0
-        ? (2.75 + Math.random() * 0.55).toFixed(2)
-        : depth === 1
-          ? (2.25 + Math.random() * 0.45).toFixed(2)
-          : (1.85 + Math.random() * 0.35).toFixed(2);
-
-      // 第一顆立即升起，其餘隨機錯開約 0.14s～1.7s 逐一飄出，不擠成一團
-      const delaySec = i === 0 ? '0.00' : (i * 0.14 + Math.random() * 0.14).toFixed(2);
-      const rightPct = (3 + Math.random() * 20).toFixed(1);
-      const riseVh = -(78 + Math.random() * 16).toFixed(0);
-
-      // 隨機左右搖擺方向與角度，配合 linear 動畫全程流暢上飄不停頓
-      const dir = Math.random() < 0.5 ? 1 : -1;
-      const amp = 18 + Math.random() * 24;
-      const s1 = (dir * amp).toFixed(0);
-      const s2 = (-dir * (amp * 1.15)).toFixed(0);
-      const s3 = (dir * (amp * 0.95)).toFixed(0);
-      const s4 = (-dir * (amp * 0.7)).toFixed(0);
-      const rot = (6 + Math.random() * 10).toFixed(0);
-
-      el.style.right = `${rightPct}%`;
-      el.style.fontSize = `${sizeRem.toFixed(2)}rem`;
-      el.style.zIndex = String(depth + 1);
-      el.style.setProperty('--alpha', String(alpha));
-      el.style.setProperty('--dur', `${durSec}s`);
-      el.style.setProperty('--delay', `${delaySec}s`);
-      el.style.setProperty('--rise', `${riseVh}vh`);
-      el.style.setProperty('--sway1', `${s1}px`);
-      el.style.setProperty('--sway2', `${s2}px`);
-      el.style.setProperty('--sway3', `${s3}px`);
-      el.style.setProperty('--sway4', `${s4}px`);
-      el.style.setProperty('--r0', `${-dir * 4}deg`);
-      el.style.setProperty('--r1', `${dir * rot}deg`);
-      el.style.setProperty('--r2', `${-dir * rot}deg`);
-
-      const cleanup = () => { if (el.parentNode) el.remove(); };
-      el.addEventListener('animationend', cleanup, { once: true });
-      setTimeout(cleanup, (parseFloat(durSec) + parseFloat(delaySec) + 0.6) * 1000);
-      layer.appendChild(el);
-    }
-
-    // Horizontal Marquee Capsule (加大字體與放慢速度方便閱讀)
-    const bar = document.createElement('div');
-    bar.className = 'danmaku-marquee' + (isProxy ? ' proxy' : '');
-    const laneTop = 72 + (state.marqueeLaneIdx % 3) * 78;
-    state.marqueeLaneIdx++;
-    bar.style.top = `${laneTop}px`;
-    bar.textContent = isProxy
-      ? `🤝 感謝 ${proxyName}老師 幫 ${classCode} 班 ${invigilator}老師代領！`
-      : `👍 ${classCode} 班 ${invigilator}老師 領卷成功！`;
-
-    const cleanupBar = () => { if (bar.parentNode) bar.remove(); };
-    bar.addEventListener('animationend', cleanupBar, { once: true });
-    setTimeout(cleanupBar, 5800);
-    layer.appendChild(bar);
-  }
-
-  // Check if any popup modal or start overlay is active (pauses background QR scanning)
-  function isScanPaused() {
-    const startOverlay = document.getElementById('startOverlay');
-    if (startOverlay && startOverlay.style.display !== 'none') return true;
-    return !!document.querySelector('.modal-backdrop.open');
-  }
-
-  // Audio Beep & Speech
-  let audioCtx = null;
-  function unlockAudioAndVoice() {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC && !audioCtx) audioCtx = new AC();
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    } catch (e) {}
-    try {
-      if ('speechSynthesis' in window) {
-        const u = new SpeechSynthesisUtterance('');
-        u.lang = 'zh-TW';
-        window.speechSynthesis.speak(u);
-      }
-    } catch (e) {}
-  }
-
-  function playBeep(freq = 1200, dur = 0.09) {
-    if (!audioCtx) return;
-    try {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      gain.gain.value = 0.18;
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + dur);
-    } catch (e) {}
-  }
-
-  function speak(text) {
-    if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'zh-TW';
-      u.rate = 1.05;
-      window.speechSynthesis.speak(u);
-    } catch (e) {}
-  }
-
-  function speakClassCode(code) {
-    const map = { '0':'零','1':'一','2':'二','3':'三','4':'四','5':'五','6':'六','7':'七','8':'八','9':'九' };
-    return String(code).split('').map(c => map[c] || c).join('');
-  }
-
-  // Active Context (strictly synced to system bell schedule & dashboard rules)
-  function getActiveContext() {
-    const dateStr = Core.getTodayDateStr();
-    const day = Core.getDayNameFromDate(dateStr);
-    const period = Core.getAutoPeriod(new Date(), state.config.advanceMinutes);
-
-    const rule = Core.getEffectivePeriodRule({
-      dateStr,
-      period,
-      liveOverride: state.config.liveOverride,
-      dayPlans: state.termData.dayPlans
-    });
-
-    return { dateStr, day, period, rule };
-  }
-
-  function updateHeaderUI() {
-    const ctx = getActiveContext();
-    const dot = document.getElementById('statusDot');
-    dot.classList.toggle('online', state.online);
-    document.getElementById('termBadge').textContent = state.config.activeTerm || '未設定學期';
-
-    const pInfo = Core.BELL_SCHEDULE.find(b => b.period === ctx.period);
-    document.getElementById('periodPill').textContent = `${ctx.day} ${pInfo ? pInfo.label : '第'+ctx.period+'節'}`;
-    document.getElementById('shiftPill').textContent = `規則 ${Core.formatShift(ctx.rule.shift)}`;
-
-    const eg = ctx.rule.examGrades || { 7: true, 8: true, 9: true };
-    const activeG = [7, 8, 9].filter(g => eg[g] !== false && eg[String(g)] !== false);
-    document.getElementById('gradesPill').textContent = activeG.length ? `考:${activeG.join('/')}年` : '無考試';
-
-    // Refresh popup if open and not currently showing auto-close success screen
-    if (state.currentClass && document.getElementById('modalResult').classList.contains('open') && !state.showingSuccess) {
-      openResultPopup(state.currentClass, false);
-    }
-  }
-
-  // Firebase Realtime Subscriptions
-  let currentTermRef = null;
-  function bindFirebase() {
-    if (!db) {
-      document.getElementById('firebaseWarn').style.display = 'block';
-      updateHeaderUI();
-      return;
-    }
-    db.ref('.info/connected').on('value', snap => {
-      state.online = !!snap.val();
-      updateHeaderUI();
-    });
-    db.ref('config').on('value', snap => {
-      const val = snap.val();
-      if (val) {
-        const prevTerm = state.config.activeTerm;
-        state.config = Object.assign({ activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, danmakuEnabled: true }, val);
-        saveCache();
-        if (state.config.activeTerm !== prevTerm || !currentTermRef) {
-          bindTerm(state.config.activeTerm);
-        }
-      } else if (!currentTermRef) {
-        bindTerm(state.config.activeTerm);
-      }
-      updateHeaderUI();
-    });
-  }
-
-  function bindTerm(termId) {
-    if (!db || !termId) return;
-    if (currentTermRef) currentTermRef.off();
-    currentTermRef = db.ref(`terms/${termId}`);
-    currentTermRef.on('value', snap => {
-      const val = snap.val();
-      if (val) {
-        state.termData = Object.assign(
-          { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [] }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
-          val
-        );
-        saveCache();
-        updateHeaderUI();
-      }
-    });
-  }
-
-  // Checkout helpers
-  function getCheckoutRecord(dateStr, period, classCode) {
-    const c = state.termData.checkouts;
-    return c && c[dateStr] && (c[dateStr][String(period)] || c[dateStr][period]) &&
-           (c[dateStr][String(period)] || c[dateStr][period])[classCode] || null;
-  }
-
-  function writeCheckout(classCode, record) {
-    const ctx = getActiveContext();
-    const termId = state.config.activeTerm || '115-1';
-    if (!state.termData.checkouts) state.termData.checkouts = {};
-    if (!state.termData.checkouts[ctx.dateStr]) state.termData.checkouts[ctx.dateStr] = {};
-    if (!state.termData.checkouts[ctx.dateStr][ctx.period]) state.termData.checkouts[ctx.dateStr][ctx.period] = {};
-
-    if (record) {
-      state.termData.checkouts[ctx.dateStr][ctx.period][classCode] = record;
-    } else {
-      delete state.termData.checkouts[ctx.dateStr][ctx.period][classCode];
-    }
-    saveCache();
-
-    if (db) {
-      const path = `terms/${termId}/checkouts/${ctx.dateStr}/${ctx.period}/${classCode}`;
-      if (record) db.ref(path).set(record);
-      else db.ref(path).remove();
-    }
-  }
-
-  function closeResultPopup(applyCooldown = true) {
-    clearTimeout(state.autoCloseTimer);
-    state.showingSuccess = false;
-    document.getElementById('modalResult').classList.remove('open');
-    if (applyCooldown && state.currentClass) {
-      state.lastScannedCode = state.currentClass;
-      state.lastScannedAt = Date.now();
-    }
-  }
-
-  function showPopupSuccessAndAutoClose({ type, classCode, title, detail }) {
-    clearTimeout(state.autoCloseTimer);
-    state.showingSuccess = true;
-    const box = document.getElementById('resultModalBox');
-    const body = document.getElementById('resultPopupBody');
-    box.className = 'modal result-modal ' + (type === 'proxy' ? 'state-success-proxy' : 'state-success-self');
-    document.getElementById('resultModalTitle').textContent = type === 'proxy' ? '🤝 代領登記成功' : '✅ 領卷簽收成功';
-
-    body.innerHTML = `
-      <div class="success-icon">${type === 'proxy' ? '🤝' : '✅'}</div>
-      <div class="success-title">${title}</div>
-      <div class="success-detail">${detail}</div>
-      <div class="success-hint">1.5 秒後自動返回鏡頭掃描...</div>
-    `;
-
-    state.autoCloseTimer = setTimeout(() => {
-      closeResultPopup(true);
-    }, 1500);
-  }
-
-  // Open Visual Result Popup
-  function openResultPopup(classCode, triggerVoice = true) {
-    clearTimeout(state.autoCloseTimer);
-    state.showingSuccess = false;
-    state.currentClass = classCode;
-
-    const ctx = getActiveContext();
-    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
-    const daySubs = (state.termData.substitutes && state.termData.substitutes[ctx.dateStr]) || null;
-
-    const info = Core.resolveInvigilator({
-      targetClass: classCode,
-      day: ctx.day,
-      period: ctx.period,
-      shift: ctx.rule.shift,
-      schedule: state.termData.schedule,
-      classCounts: counts,
-      substitutes: daySubs
-    });
-
-    const box = document.getElementById('resultModalBox');
-    const body = document.getElementById('resultPopupBody');
-    box.className = 'modal result-modal';
-    document.getElementById('resultModalTitle').textContent = `📋 ${classCode} 班考卷袋`;
-
-    if (info.error) {
-      box.classList.add('state-checked');
-      body.innerHTML = `
-        <div class="res-alert red">${info.error}</div>
-        <button id="btnPopupDismiss" class="btn-ghost">關閉／繼續掃描</button>
-      `;
-      document.getElementById('btnPopupDismiss').onclick = () => closeResultPopup(false);
-      document.getElementById('modalResult').classList.add('open');
-      return;
-    }
-
-    const eg = ctx.rule.examGrades || { 7: true, 8: true, 9: true };
-    const gradeHasExam = eg[info.grade] !== false && eg[String(info.grade)] !== false;
-    const checkout = getCheckoutRecord(ctx.dateStr, ctx.period, classCode);
-
-    const badges = [];
-    if (!gradeHasExam) badges.push(`<span class="badge badge-amber">⚠️ 本節 ${info.grade} 年級無考試</span>`);
-    if (info.isSub) badges.push(`<span class="badge badge-orange">🔄 正式代課／代監考</span>`);
-    if (checkout) {
-      if (checkout.status === 'proxy') badges.push(`<span class="badge badge-blue">🤝 同事已代領</span>`);
-      else badges.push(`<span class="badge badge-red">⚠️ 已領取</span>`);
-    }
-
-    if (!gradeHasExam) box.classList.add('state-noexam');
-    else if (checkout) box.classList.add(checkout.status === 'proxy' ? 'state-proxy' : 'state-checked');
-    else if (info.isSub) box.classList.add('state-sub');
-    else box.classList.add('state-ready');
-
-    let alertHtml = '';
-    if (checkout) {
-      if (checkout.status === 'proxy') {
-        alertHtml = `<div class="res-alert blue">🤝 ${classCode} 班已於 ${checkout.timeStr} 由「${checkout.pickedBy} 老師」幫您代領</div>`;
-      } else {
-        alertHtml = `<div class="res-alert red">⚠️ ${classCode} 班已於 ${checkout.timeStr} 領出（${checkout.pickedBy} 本人領取）</div>`;
-      }
-    }
-
-    let actionHtml = '';
-    if (!checkout) {
-      actionHtml = `
-        <div class="popup-actions">
-          <button id="btnConfirmSelf" class="big-btn btn-green">✅ 本人確認領取</button>
-          <button id="btnOpenProxy" class="big-btn btn-blue">🤝 幫同事代領</button>
-        </div>
-      `;
-    } else {
-      actionHtml = `
-        <div class="popup-actions single">
-          <button id="btnCancelCheckout" class="big-btn btn-red">❌ 拿錯了／取消領出</button>
-        </div>
-      `;
-    }
-
-    body.innerHTML = `
-      <div class="res-badge-row">${badges.join('')}</div>
-      <div class="res-class">${classCode} 班考卷</div>
-      <div class="res-teacher">${info.invigilator} <span style="font-size:1.5rem;font-weight:600;color:var(--muted);">老師</span></div>
-      <div class="res-sub">${info.subNote}</div>
-      ${alertHtml}
-      ${actionHtml}
-      <button id="btnPopupDismiss" class="btn-ghost">關閉／繼續掃描</button>
-    `;
-
-    document.getElementById('btnPopupDismiss').onclick = () => closeResultPopup(true);
-
-    if (!checkout) {
-      document.getElementById('btnConfirmSelf').onclick = () => {
-        const rec = {
-          status: 'self',
-          invigilator: info.invigilator,
-          pickedBy: info.invigilator,
-          isSub: info.isSub,
-          origClass: info.origClass,
-          timestamp: Date.now(),
-          timeStr: Core.getCurrentTimeStr()
-        };
-        writeCheckout(classCode, rec);
-        state.lastSelfPicker = { name: info.invigilator, at: Date.now() };
-        playBeep(1500, 0.12);
-        triggerDanmaku('self', { classCode, invigilator: info.invigilator });
-        showPopupSuccessAndAutoClose({
-          type: 'self',
-          classCode,
-          title: `${classCode} 班 已確認領取`,
-          detail: `監考老師：${info.invigilator} 老師`
-        });
-      };
-      document.getElementById('btnOpenProxy').onclick = () => openProxyModal(classCode, info);
-    } else {
-      document.getElementById('btnCancelCheckout').onclick = () => {
-        writeCheckout(classCode, null);
-        playBeep(600, 0.12);
-        showToast(`已取消 ${classCode} 班領卷紀錄`);
-        openResultPopup(classCode, false);
-      };
-    }
-
-    document.getElementById('modalResult').classList.add('open');
-
-    if (triggerVoice) {
-      playBeep(checkout ? 520 : 1200, 0.09);
-      const clsSpoken = speakClassCode(classCode) + '班';
-      if (!gradeHasExam) {
-        speak(`注意，${clsSpoken}本節無考試`);
-      } else if (checkout) {
-        speak(`注意，${clsSpoken}已經領過了`);
-      } else if (info.isSub) {
-        speak(`${clsSpoken}，代課，${info.invigilator}老師`);
-      } else {
-        speak(`${clsSpoken}，${info.invigilator}老師`);
-      }
-    }
-  }
-
-  // Handle Scanned Class Code (with 3-second cooldown after closing)
-  function onDetectedClass(code) {
-    if (isScanPaused()) return;
-    const now = Date.now();
-    if (code === state.lastScannedCode && now - state.lastScannedAt < 3000) return;
-    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
-    if (!Core.isValidClassCode(code, counts)) return;
-
-    state.lastScannedCode = code;
-    state.lastScannedAt = now;
-    openResultPopup(code, true);
-  }
-
-  // Camera + Pure QR 30fps Loop
   const video = document.getElementById('video');
   const overlay = document.getElementById('overlay');
   const octx = overlay.getContext('2d');
   const procCanvas = document.createElement('canvas');
   const pctx = procCanvas.getContext('2d', { willReadFrequently: true });
 
-  let mediaStream = null;
-  let greenBoxUntil = 0;
-  let lastBoxPoints = null;
-  let lastBoxLabel = '';
+  const state = {
+    config: {
+      activeTerm: '115-1',
+      pin: '1234',
+      advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES,
+      danmakuEnabled: true,
+      liveOverride: null
+    },
+    termData: {
+      meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [], studentCounts: {}, examMeta: null },
+      schedule: {},
+      dayPlans: {},
+      substitutes: {},
+      checkins: {}
+    },
+    activeTermRef: null,
+    stream: null,
+    facingMode: 'environment',
+    torchOn: false,
+    speechOn: true,
+    scanning: false,
+    modalOpen: false,
+    cooldownMap: {},
+    lastSelfPickup: null, // { name, ts } for 60s auto-prefill
+    kpValue: ''
+  };
 
-  async function startCamera() {
-    if (mediaStream) {
-      mediaStream.getTracks().forEach(t => t.stop());
-    }
-    try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: state.facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false
-      });
-      video.srcObject = mediaStream;
-      await video.play();
-      requestWakeLock();
-      requestAnimationFrame(scanLoop);
-    } catch (err) {
-      showToast('無法開啟鏡頭，請確認 Safari 權限或改用虛擬鍵盤');
-    }
+  let lastBoxPoints = null;
+  let greenBoxUntil = 0;
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  async function requestWakeLock() {
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+  }
+
+  function speakText(text) {
+    if (!state.speechOn || typeof speechSynthesis === 'undefined') return;
     try {
-      if ('wakeLock' in navigator) await navigator.wakeLock.request('screen');
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-TW';
+      u.rate = 1.08;
+      speechSynthesis.speak(u);
     } catch (e) {}
   }
 
-  function drawGreenPolygon(points, videoW, videoH, tagText = '') {
-    const cw = overlay.width = overlay.clientWidth;
-    const ch = overlay.height = overlay.clientHeight;
-    octx.clearRect(0, 0, cw, ch);
-    if (!points || points.length < 4) return;
-
-    const scale = Math.max(cw / videoW, ch / videoH);
-    const offsetX = (cw - videoW * scale) / 2;
-    const offsetY = (ch - videoH * scale) / 2;
-
-    let minX = Infinity, minY = Infinity;
-    octx.beginPath();
-    points.forEach((pt, idx) => {
-      const x = pt.x * scale + offsetX;
-      const y = pt.y * scale + offsetY;
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (idx === 0) octx.moveTo(x, y);
-      else octx.lineTo(x, y);
+  function getActiveContext() {
+    const dateStr = Core.getTodayDateStr();
+    const day = Core.getDayNameFromDate(dateStr);
+    const examMeta = Core.getMergedExamMeta(state.termData.meta && state.termData.meta.examMeta);
+    const schedInfo = Core.getScheduleForDate(dateStr, state.termData.dayPlans, examMeta);
+    const adv = Core.normalizeAdvanceMinutes(state.config.advanceMinutes);
+    const period = Core.getAutoPeriod(new Date(), adv, schedInfo.schedule);
+    const rule = Core.getEffectivePeriodRule({
+      dateStr,
+      period,
+      liveOverride: state.config.liveOverride,
+      dayPlans: state.termData.dayPlans,
+      examMeta
     });
-    octx.closePath();
-    octx.lineWidth = 5;
-    octx.strokeStyle = '#39ff14';
-    octx.fillStyle = 'rgba(57, 255, 20, 0.22)';
-    octx.fill();
-    octx.stroke();
+    const slot = schedInfo.schedule.find(s => s.period === period) || schedInfo.schedule[0];
+    return { dateStr, day, period, rule, slot, schedInfo, adv };
+  }
 
-    if (tagText) {
-      octx.font = 'bold 16px -apple-system, BlinkMacSystemFont, sans-serif';
-      const tw = octx.measureText(tagText).width + 16;
-      const ty = Math.max(28, minY - 8);
-      octx.fillStyle = '#39ff14';
-      octx.fillRect(minX, ty - 22, tw, 24);
-      octx.fillStyle = '#0d1117';
-      octx.fillText(tagText, minX + 8, ty - 5);
+  function updateTopStatus() {
+    const ctx = getActiveContext();
+    const pLabel = ctx.slot ? ctx.slot.label : `第${ctx.period}節`;
+    document.getElementById('topStatus').textContent =
+      `${ctx.day} ${pLabel} · ${Core.formatShift(ctx.rule.shift)}`;
+  }
+
+  // Firebase Binding
+  function bindTerm(termId) {
+    if (state.activeTermRef) state.activeTermRef.off();
+    if (!db) return;
+    state.activeTermRef = db.ref(`terms/${termId}`);
+    state.activeTermRef.on('value', snap => {
+      const val = snap.val() || {};
+      state.termData = {
+        meta: Object.assign({ classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [], studentCounts: {} }, val.meta || {}),
+        schedule: val.schedule || {},
+        dayPlans: val.dayPlans || {},
+        substitutes: val.substitutes || {},
+        checkins: val.checkins || {}
+      };
+      const teachers = state.termData.meta.teachers || [];
+      document.getElementById('teacherDatalist').innerHTML = teachers.map(t => `<option value="${escapeHtml(t)}"></option>`).join('');
+      updateTopStatus();
+    });
+  }
+
+  if (db) {
+    db.ref('.info/connected').on('value', snap => {
+      document.getElementById('connDot').classList.toggle('online', !!snap.val());
+    });
+    db.ref('config').on('value', snap => {
+      const val = snap.val() || {};
+      const prevTerm = state.config.activeTerm;
+      state.config = Object.assign({
+        activeTerm: '115-1',
+        pin: '1234',
+        advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES,
+        danmakuEnabled: true,
+        liveOverride: null
+      }, val);
+      if (state.config.danmakuEnabled === undefined) state.config.danmakuEnabled = true;
+      if (!state.activeTermRef || prevTerm !== state.config.activeTerm) {
+        bindTerm(state.config.activeTerm);
+      }
+      updateTopStatus();
+    });
+  } else {
+    updateTopStatus();
+  }
+
+  setInterval(updateTopStatus, 20000);
+
+  // Livestream Danmaku Effect (Dual: Floating Icons + Horizontal Marquee)
+  function triggerDanmaku(type, text) {
+    if (state.config.danmakuEnabled === false) return;
+    const layer = document.getElementById('danmakuLayer');
+
+    // 1. Horizontal Marquee
+    const mq = document.createElement('div');
+    mq.className = 'dm-marquee' + (type === 'proxy' ? ' proxy' : '');
+    mq.textContent = text;
+    mq.style.top = `${12 + Math.floor(Math.random() * 14)}vh`;
+    layer.appendChild(mq);
+    setTimeout(() => mq.remove(), 4600);
+
+    // 2. Floating Icons from bottom-right (😊 and 💕 separated!)
+    const icons = type === 'proxy'
+      ? ['🤝', '👏', '❤️']
+      : ['👍', '😊', '💕', '💯'];
+    const count = 12;
+    for (let i = 0; i < count; i++) {
+      setTimeout(() => {
+        const el = document.createElement('div');
+        el.className = 'dm-float';
+        el.textContent = icons[Math.floor(Math.random() * icons.length)];
+        el.style.right = `${14 + Math.random() * 68}px`;
+        el.style.fontSize = `${24 + Math.floor(Math.random() * 16)}px`;
+        el.style.setProperty('--sway', `${(Math.random() * 54 - 27).toFixed(0)}px`);
+        const dur = (2.3 + Math.random() * 1.1).toFixed(2);
+        el.style.setProperty('--dur', `${dur}s`);
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), Number(dur) * 1000 + 200);
+      }, i * 95);
     }
+  }
+
+  // Camera & QR Loop
+  async function startCamera() {
+    if (state.stream) {
+      state.stream.getTracks().forEach(t => t.stop());
+      state.stream = null;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: state.facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      state.stream = stream;
+      video.srcObject = stream;
+      await video.play();
+      state.scanning = true;
+      requestAnimationFrame(scanLoop);
+      // Wake Lock
+      if ('wakeLock' in navigator) {
+        navigator.wakeLock.request('screen').catch(() => {});
+      }
+    } catch (err) {
+      showToast('無法開啟鏡頭：' + (err.message || err));
+    }
+  }
+
+  function mapVideoPoint(pt, vw, vh, cw, ch) {
+    const scale = Math.max(cw / vw, ch / vh);
+    const xOff = (cw - vw * scale) / 2;
+    const yOff = (ch - vh * scale) / 2;
+    return { x: pt.x * scale + xOff, y: pt.y * scale + yOff };
   }
 
   function scanLoop() {
-    if (video.readyState === video.HAVE_ENOUGH_DATA) {
-      const vw = video.videoWidth;
-      const vh = video.videoHeight;
-
-      // Pause QR scanning while any popup modal is open
-      if (!isScanPaused()) {
-        const scale = Math.min(1, 640 / vw);
-        const pw = Math.floor(vw * scale);
-        const ph = Math.floor(vh * scale);
-        procCanvas.width = pw;
-        procCanvas.height = ph;
-        pctx.drawImage(video, 0, 0, pw, ph);
-        const imgData = pctx.getImageData(0, 0, pw, ph);
-        const qr = jsQR(imgData.data, pw, ph, { inversionAttempts: 'dontInvert' });
-
-        if (qr && qr.data) {
-          const code = qr.data.trim();
-          const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
-          if (Core.isValidClassCode(code, counts)) {
-            const inv = 1 / scale;
-            lastBoxPoints = [
-              { x: qr.location.topLeftCorner.x * inv, y: qr.location.topLeftCorner.y * inv },
-              { x: qr.location.topRightCorner.x * inv, y: qr.location.topRightCorner.y * inv },
-              { x: qr.location.bottomRightCorner.x * inv, y: qr.location.bottomRightCorner.y * inv },
-              { x: qr.location.bottomLeftCorner.x * inv, y: qr.location.bottomLeftCorner.y * inv }
-            ];
-            lastBoxLabel = `${code} 班`;
-            greenBoxUntil = Date.now() + 450;
-            onDetectedClass(code);
-          }
-        }
-      }
-
-      if (Date.now() < greenBoxUntil && lastBoxPoints) {
-        drawGreenPolygon(lastBoxPoints, vw, vh, lastBoxLabel);
-      } else {
-        octx.clearRect(0, 0, overlay.width, overlay.height);
-      }
-    }
+    if (!state.scanning) return;
     requestAnimationFrame(scanLoop);
-  }
 
-  // Proxy Modal (必填姓名輸入框 + 60秒自動預填 + 確認／取消)
-  function openProxyModal(classCode, info) {
-    document.getElementById('proxyModalTitle').textContent = `🤝 幫 ${info.invigilator} 老師代領 (${classCode} 班)`;
-    const inputEl = document.getElementById('proxyNameInput');
-    const confirmBtn = document.getElementById('btnProxyConfirm');
-    const cancelBtn = document.getElementById('btnProxyCancel');
-    const hintEl = document.getElementById('proxyHint');
-    const dl = document.getElementById('proxyTeacherList');
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) return;
 
-    // 更新自動補全教師名單
-    const teachers = (state.termData.meta && state.termData.meta.teachers) || [];
-    dl.innerHTML = teachers.map(t => `<option value="${t}">`).join('');
+    const cw = overlay.clientWidth;
+    const ch = overlay.clientHeight;
+    if (overlay.width !== cw || overlay.height !== ch) {
+      overlay.width = cw; overlay.height = ch;
+    }
+    octx.clearRect(0, 0, cw, ch);
 
-    // 若 60 秒內有剛完成本人領取的同事，自動預填姓名方便快速確認
-    if (state.lastSelfPicker && (Date.now() - state.lastSelfPicker.at) <= 60000 && state.lastSelfPicker.name !== info.invigilator) {
-      inputEl.value = state.lastSelfPicker.name;
-      hintEl.textContent = `已自動帶入剛領卷的「${state.lastSelfPicker.name} 老師」，可直接按確認或自行修改：`;
-    } else {
-      inputEl.value = '';
-      hintEl.textContent = '請輸入代領老師姓名（必填），以便同事查詢考卷去向：';
+    // Draw active green box
+    if (lastBoxPoints && Date.now() < greenBoxUntil) {
+      octx.strokeStyle = '#39ff14';
+      octx.lineWidth = 5;
+      octx.beginPath();
+      lastBoxPoints.forEach((p, i) => {
+        const m = mapVideoPoint(p, vw, vh, cw, ch);
+        if (i === 0) octx.moveTo(m.x, m.y); else octx.lineTo(m.x, m.y);
+      });
+      octx.closePath();
+      octx.stroke();
     }
 
-    const syncConfirmState = () => {
-      confirmBtn.disabled = inputEl.value.trim().length === 0;
-    };
-    syncConfirmState();
+    if (state.modalOpen) return;
 
-    const submitProxy = () => {
-      const name = inputEl.value.trim();
-      if (!name) {
-        showToast('請先輸入代領老師姓名');
-        inputEl.focus();
-        return;
-      }
-      confirmProxy(classCode, info, name);
-    };
+    const scale = Math.min(1, 640 / Math.max(vw, vh));
+    const pw = Math.floor(vw * scale);
+    const ph = Math.floor(vh * scale);
+    procCanvas.width = pw; procCanvas.height = ph;
+    pctx.drawImage(video, 0, 0, pw, ph);
+    const imgData = pctx.getImageData(0, 0, pw, ph);
+    const qr = jsQR(imgData.data, pw, ph, { inversionAttempts: 'dontInvert' });
 
-    inputEl.oninput = syncConfirmState;
-    inputEl.onkeydown = (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        submitProxy();
-      }
-    };
-    confirmBtn.onclick = submitProxy;
-    cancelBtn.onclick = () => document.getElementById('modalProxy').classList.remove('open');
-
-    document.getElementById('modalProxy').classList.add('open');
-    setTimeout(() => inputEl.focus(), 80);
-  }
-
-  function confirmProxy(classCode, info, proxyName) {
-    const rec = {
-      status: 'proxy',
-      invigilator: info.invigilator,
-      pickedBy: proxyName,
-      isSub: info.isSub,
-      origClass: info.origClass,
-      timestamp: Date.now(),
-      timeStr: Core.getCurrentTimeStr()
-    };
-    writeCheckout(classCode, rec);
-    document.getElementById('modalProxy').classList.remove('open');
-    playBeep(1400, 0.12);
-    triggerDanmaku('proxy', { classCode, invigilator: info.invigilator, proxyName });
-    showPopupSuccessAndAutoClose({
-      type: 'proxy',
-      classCode,
-      title: `${classCode} 班 已登記同事代領`,
-      detail: `由「${proxyName} 老師」幫 ${info.invigilator} 老師代領`
-    });
-  }
-
-  // Reverse Lookup Modal (查老師監考哪班 & 考卷去向)
-  function openTeacherLookup() {
-    const searchEl = document.getElementById('lookupSearch');
-    const resultBox = document.getElementById('lookupResultBox');
-    searchEl.value = '';
-    resultBox.style.display = 'none';
-
-    const showTeacherResult = (teacherName) => {
-      const ctx = getActiveContext();
+    if (qr && qr.data) {
+      const code = String(qr.data).trim();
       const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
-      const daySubs = (state.termData.substitutes && state.termData.substitutes[ctx.dateStr]) || null;
-      const allClasses = Core.getAllClassCodes(counts);
-
-      const assigned = [];
-      for (const code of allClasses) {
-        const r = Core.resolveInvigilator({
-          targetClass: code, day: ctx.day, period: ctx.period,
-          shift: ctx.rule.shift, schedule: state.termData.schedule,
-          classCounts: counts, substitutes: daySubs
-        });
-        if (r.invigilator === teacherName) assigned.push(r);
+      if (Core.isValidClassCode(code, counts)) {
+        const inv = 1 / scale;
+        const loc = qr.location;
+        lastBoxPoints = [
+          { x: loc.topLeftCorner.x * inv, y: loc.topLeftCorner.y * inv },
+          { x: loc.topRightCorner.x * inv, y: loc.topRightCorner.y * inv },
+          { x: loc.bottomRightCorner.x * inv, y: loc.bottomRightCorner.y * inv },
+          { x: loc.bottomLeftCorner.x * inv, y: loc.bottomLeftCorner.y * inv }
+        ];
+        greenBoxUntil = Date.now() + 900;
+        onDetectedClass(code);
       }
-
-      resultBox.style.display = 'block';
-      if (!assigned.length) {
-        resultBox.innerHTML = `<div class="res-alert blue">${teacherName} 老師在 ${ctx.day} 第${ctx.period}節 無排定監考班級（空堂或已安排代課）。</div>`;
-        return;
-      }
-
-      resultBox.innerHTML = assigned.map(r => {
-        const chk = getCheckoutRecord(ctx.dateStr, ctx.period, r.targetClass);
-        let statusLine = `<span class="badge badge-green">尚未領取，請直接領取 ${r.targetClass} 班考卷袋</span>`;
-        if (chk) {
-          if (chk.status === 'proxy') {
-            statusLine = `<div class="res-alert blue">🤝 已於 ${chk.timeStr} 由「${chk.pickedBy} 老師」幫您代領！</div>`;
-          } else {
-            statusLine = `<div class="res-alert red">⚠️ 已於 ${chk.timeStr} 由 ${chk.pickedBy} 領取</div>`;
-          }
-        }
-        return `
-          <div style="background:var(--panel-2);border:2px solid var(--blue);border-radius:14px;padding:16px;text-align:center;margin-bottom:8px;">
-            <div style="font-size:1.1rem;color:var(--muted);">${teacherName} 老師本節監考</div>
-            <div style="font-size:2.4rem;font-weight:900;color:#79c0ff;margin:4px 0;">${r.targetClass} 班</div>
-            <div style="font-size:0.95rem;color:var(--muted);margin-bottom:10px;">${r.subNote}</div>
-            ${statusLine}
-          </div>
-        `;
-      }).join('');
-    };
-
-    const renderList = (kw = '') => {
-      const teachers = (state.termData.meta && state.termData.meta.teachers) || [];
-      const filtered = teachers.filter(t => t.includes(kw.trim())).slice(0, 60);
-      const grid = document.getElementById('lookupTeacherGrid');
-      grid.innerHTML = filtered.map(t => `<button class="teacher-chip" data-name="${t}">${t}</button>`).join('');
-      grid.querySelectorAll('.teacher-chip').forEach(btn => {
-        btn.onclick = () => showTeacherResult(btn.dataset.name);
-      });
-    };
-    searchEl.oninput = () => renderList(searchEl.value);
-    renderList('');
-    document.getElementById('modalTeacher').classList.add('open');
+    }
   }
 
-  // Virtual Keypad Logic
-  let keypadVal = '';
-  const updateKeypadDisplay = () => {
-    document.getElementById('keypadDisplay').textContent = keypadVal.padEnd(3, '-');
-  };
-  document.querySelectorAll('[data-grade]').forEach(btn => {
-    btn.onclick = () => { keypadVal = btn.dataset.grade; updateKeypadDisplay(); };
-  });
-  document.querySelectorAll('[data-key]').forEach(btn => {
+  function onDetectedClass(code) {
+    const now = Date.now();
+    if (state.cooldownMap[code] && now < state.cooldownMap[code]) return;
+    openPickupModal(code);
+  }
+
+  function openPickupModal(code) {
+    const ctx = getActiveContext();
+    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const studentCounts = (state.termData.meta && state.termData.meta.studentCounts) || {};
+    const daySubs = (state.termData.substitutes && state.termData.substitutes[ctx.dateStr]) || {};
+    const res = Core.resolveInvigilator({
+      targetClass: code, day: ctx.day, period: ctx.period, shift: ctx.rule.shift,
+      schedule: state.termData.schedule, classCounts: counts, substitutes: daySubs
+    });
+
+    if (res.error) { showToast(res.error); return; }
+
+    const periodCheckins = (state.termData.checkins && state.termData.checkins[ctx.dateStr] &&
+      state.termData.checkins[ctx.dateStr][String(ctx.period)]) || {};
+    const existing = periodCheckins[code] || null;
+    const gradeHasExam = !!ctx.rule.examGrades[res.grade];
+    const examSubj = (ctx.rule.subjects && ctx.rule.subjects[res.grade]) || '';
+    const sCnt = studentCounts[code] !== undefined ? `應到 ${studentCounts[code]} 人` : '';
+
+    // Voice broadcast
+    const digitsSpoken = code.split('').join(' ');
+    if (!gradeHasExam) {
+      speakText(`${digitsSpoken}班，本節該年級無考試`);
+    } else if (existing) {
+      speakText(`注意！${digitsSpoken}班考卷已經領出`);
+    } else {
+      speakText(`${digitsSpoken}班，${res.invigilator}老師`);
+    }
+
+    document.getElementById('mpHeadTitle').textContent = `${ctx.day} ${ctx.slot ? ctx.slot.label : '第' + ctx.period + '節'} 領卷確認`;
+
+    let html = `
+      <div class="res-class-row">
+        <span class="res-class">${code} 班</span>
+        ${examSubj ? `<span class="res-subj">${escapeHtml(examSubj)}</span>` : ''}
+      </div>
+      <div class="res-teacher">${escapeHtml(res.invigilator)} 老師</div>
+      <div class="res-subnote">${escapeHtml(res.subNote)}${sCnt ? ' ・ ' + sCnt : ''}</div>
+    `;
+
+    if (!gradeHasExam) {
+      html += `<div class="warn-banner warn-orange">⚠️ 提醒：本節「${res.grade}年級」未排定考試科目！</div>`;
+    }
+
+    if (existing) {
+      html += `
+        <div class="warn-banner">
+          ⚠️ 此班考卷已於 ${escapeHtml(existing.timeStr || '')} 領出！<br/>
+          領取人：${escapeHtml(existing.pickedBy || existing.invigilator)}（${existing.status === 'proxy' ? '同事代領' : '本人領取'}）
+        </div>
+        <button id="btnCancelPickup" class="big-btn btn-red">❌ 拿錯了／取消領出</button>
+      `;
+    } else {
+      html += `
+        <button id="btnConfirmSelf" class="big-btn btn-green">✅ 本人確認領取</button>
+        <button id="btnShowProxy" class="big-btn btn-blue">🤝 幫同事代領</button>
+        <div id="proxyBox" style="display:none;flex-direction:column;gap:10px;border-top:1px solid #334155;padding-top:12px;">
+          <input id="proxyNameInput" class="search-input" list="teacherDatalist" placeholder="請輸入代領老師姓名（必填）" />
+          <div style="display:flex;gap:8px;">
+            <button id="btnProxyCancel" class="big-btn btn-gray" style="padding:12px;">❌ 取消</button>
+            <button id="btnProxyConfirm" class="big-btn btn-blue" style="padding:12px;" disabled>✅ 確認代領</button>
+          </div>
+        </div>
+      `;
+    }
+
+    const mpBody = document.getElementById('mpBody');
+    mpBody.innerHTML = html;
+    state.modalOpen = true;
+    document.getElementById('modalPickup').classList.add('open');
+
+    const refPath = `terms/${state.config.activeTerm}/checkins/${ctx.dateStr}/${ctx.period}/${code}`;
+
+    function showSuccessAndClose(title, sub) {
+      state.cooldownMap[code] = Date.now() + 3000;
+      mpBody.innerHTML = `<div class="success-box"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(sub)}</p></div>`;
+      setTimeout(() => {
+        document.getElementById('modalPickup').classList.remove('open');
+        state.modalOpen = false;
+      }, 1500);
+    }
+
+    if (existing) {
+      document.getElementById('btnCancelPickup').onclick = () => {
+        if (db) db.ref(refPath).remove();
+        state.cooldownMap[code] = Date.now() + 2500;
+        document.getElementById('modalPickup').classList.remove('open');
+        state.modalOpen = false;
+        showToast(`已取消 ${code} 班領卷紀錄`);
+      };
+    } else {
+      document.getElementById('btnConfirmSelf').onclick = () => {
+        const timeStr = Core.getCurrentTimeStr();
+        if (db) {
+          db.ref(refPath).set({
+            status: 'self',
+            invigilator: res.invigilator,
+            pickedBy: res.invigilator,
+            timeStr,
+            ts: Date.now()
+          });
+        }
+        state.lastSelfPickup = { name: res.invigilator, ts: Date.now() };
+        triggerDanmaku('self', `👍 ${code} 班 ${res.invigilator}老師 領卷成功！`);
+        showSuccessAndClose('✅ 領卷成功', `${code} 班・${res.invigilator} 老師`);
+      };
+
+      document.getElementById('btnShowProxy').onclick = () => {
+        const box = document.getElementById('proxyBox');
+        const inp = document.getElementById('proxyNameInput');
+        const btnOk = document.getElementById('btnProxyConfirm');
+        box.style.display = 'flex';
+        // 60s auto-prefill
+        if (state.lastSelfPickup && (Date.now() - state.lastSelfPickup.ts) <= 60000) {
+          inp.value = state.lastSelfPickup.name;
+        } else {
+          inp.value = '';
+        }
+        btnOk.disabled = !inp.value.trim();
+        inp.focus();
+      };
+
+      const inpProxy = document.getElementById('proxyNameInput');
+      const btnOkProxy = document.getElementById('btnProxyConfirm');
+      const submitProxy = () => {
+        const picker = inpProxy.value.trim();
+        if (!picker) return;
+        const timeStr = Core.getCurrentTimeStr();
+        if (db) {
+          db.ref(refPath).set({
+            status: 'proxy',
+            invigilator: res.invigilator,
+            pickedBy: picker,
+            timeStr,
+            ts: Date.now()
+          });
+        }
+        triggerDanmaku('proxy', `🤝 感謝 ${picker}老師 幫 ${code} 班 ${res.invigilator}老師代領！`);
+        showSuccessAndClose('🤝 代領登記成功', `${picker} 老師 代領 ${code} 班`);
+      };
+
+      inpProxy.oninput = () => { btnOkProxy.disabled = !inpProxy.value.trim(); };
+      inpProxy.addEventListener('keydown', e => { if (e.key === 'Enter' && inpProxy.value.trim()) submitProxy(); });
+      btnOkProxy.onclick = submitProxy;
+      document.getElementById('btnProxyCancel').onclick = () => {
+        document.getElementById('proxyBox').style.display = 'none';
+      };
+    }
+  }
+
+  // Modal close handlers
+  document.querySelectorAll('[data-close]').forEach(btn => {
     btn.onclick = () => {
-      if (keypadVal.length < 3) { keypadVal += btn.dataset.key; updateKeypadDisplay(); }
+      document.getElementById(btn.dataset.close).classList.remove('open');
+      state.modalOpen = false;
     };
   });
-  document.getElementById('keyClear').onclick = () => { keypadVal = ''; updateKeypadDisplay(); };
-  document.getElementById('keyConfirm').onclick = () => {
-    if (keypadVal.length !== 3) { showToast('請輸入完整 3 碼班號（例如 706）'); return; }
-    const code = keypadVal;
-    keypadVal = ''; updateKeypadDisplay();
-    document.getElementById('modalKeypad').classList.remove('open');
-    openResultPopup(code, true);
-  };
 
-  // UI Event Bindings
-  document.getElementById('btnStartStation').onclick = () => {
+  // Start button
+  document.getElementById('btnStartScan').onclick = () => {
     document.getElementById('startOverlay').style.display = 'none';
-    unlockAudioAndVoice();
+    speakText('領卷掃描站已啟動');
     startCamera();
   };
-  document.getElementById('btnCloseResultX').onclick = () => closeResultPopup(true);
+
+  // Controls
+  document.getElementById('btnSpeech').onclick = e => {
+    state.speechOn = !state.speechOn;
+    e.target.textContent = state.speechOn ? '🔊 語音開' : '🔇 語音關';
+    e.target.classList.toggle('active', state.speechOn);
+  };
+  document.getElementById('btnFlip').onclick = () => {
+    state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+    state.torchOn = false;
+    startCamera();
+  };
+  document.getElementById('btnTorch').onclick = async e => {
+    if (!state.stream) return;
+    const track = state.stream.getVideoTracks()[0];
+    if (!track || !track.getCapabilities) { showToast('此裝置不支援補光燈'); return; }
+    const caps = track.getCapabilities();
+    if (!caps.torch) { showToast('此鏡頭不支援補光燈'); return; }
+    state.torchOn = !state.torchOn;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: state.torchOn }] });
+      e.target.classList.toggle('active', state.torchOn);
+    } catch (err) {
+      showToast('切換補光燈失敗');
+    }
+  };
+
+  // Virtual Keypad
   document.getElementById('btnOpenKeypad').onclick = () => {
-    keypadVal = ''; updateKeypadDisplay();
+    state.kpValue = '';
+    document.getElementById('kpDisplay').textContent = '---';
+    state.modalOpen = true;
     document.getElementById('modalKeypad').classList.add('open');
   };
-  document.getElementById('btnOpenTeacher').onclick = openTeacherLookup;
-
-  document.getElementById('btnVoice').onclick = (e) => {
-    state.voiceEnabled = !state.voiceEnabled;
-    e.currentTarget.classList.toggle('active', state.voiceEnabled);
-    e.currentTarget.textContent = state.voiceEnabled ? '🔊' : '🔇';
-  };
-  document.getElementById('btnFlipCam').onclick = () => {
-    state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
-    startCamera();
-  };
-  document.getElementById('btnTorch').onclick = async (e) => {
-    if (!mediaStream) return;
-    const track = mediaStream.getVideoTracks()[0];
-    try {
-      state.torchOn = !state.torchOn;
-      await track.applyConstraints({ advanced: [{ torch: state.torchOn }] });
-      e.currentTarget.classList.toggle('active', state.torchOn);
-    } catch (err) {
-      state.torchOn = false;
-      showToast('此裝置不支援網頁補光燈');
-    }
-  };
-
-  document.querySelectorAll('[data-close]').forEach(btn => {
-    btn.onclick = () => document.getElementById(btn.dataset.close).classList.remove('open');
+  document.querySelectorAll('.kp-key').forEach(btn => {
+    btn.onclick = () => {
+      const k = btn.dataset.k;
+      if (k === 'CLR') {
+        state.kpValue = '';
+      } else if (k === 'OK') {
+        if (state.kpValue.length === 3) {
+          document.getElementById('modalKeypad').classList.remove('open');
+          openPickupModal(state.kpValue);
+        } else {
+          showToast('請輸入完整 3 碼班號');
+        }
+        return;
+      } else if (state.kpValue.length < 3) {
+        state.kpValue += k;
+      }
+      document.getElementById('kpDisplay').textContent = state.kpValue.padEnd(3, '-');
+    };
   });
 
-  // Periodic bell-time auto refresh (every 15 seconds)
-  setInterval(updateHeaderUI, 15000);
-  bindFirebase();
+  // Teacher Lookup
+  document.getElementById('btnOpenLookup').onclick = () => {
+    document.getElementById('lookupInput').value = '';
+    document.getElementById('lookupResult').innerHTML = '';
+    state.modalOpen = true;
+    document.getElementById('modalLookup').classList.add('open');
+    setTimeout(() => document.getElementById('lookupInput').focus(), 100);
+  };
+  document.getElementById('lookupInput').oninput = e => {
+    const q = e.target.value.trim();
+    const out = document.getElementById('lookupResult');
+    if (!q) { out.innerHTML = ''; return; }
+
+    const ctx = getActiveContext();
+    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const daySubs = (state.termData.substitutes && state.termData.substitutes[ctx.dateStr]) || {};
+    const periodCheckins = (state.termData.checkins && state.termData.checkins[ctx.dateStr] &&
+      state.termData.checkins[ctx.dateStr][String(ctx.period)]) || {};
+
+    const allCodes = Core.getAllClassCodes(counts);
+    const matches = [];
+    allCodes.forEach(code => {
+      const g = Number(code[0]);
+      if (!ctx.rule.examGrades[g]) return;
+      const res = Core.resolveInvigilator({
+        targetClass: code, day: ctx.day, period: ctx.period, shift: ctx.rule.shift,
+        schedule: state.termData.schedule, classCounts: counts, substitutes: daySubs
+      });
+      if (!res.error && res.invigilator.includes(q)) {
+        matches.push({ code, res, chk: periodCheckins[code] || null, subj: (ctx.rule.subjects && ctx.rule.subjects[g]) || '' });
+      }
+    });
+
+    if (!matches.length) {
+      out.innerHTML = `<div class="lookup-card" style="color:var(--muted);">本節（${ctx.day} 第${ctx.period}節）查無「${escapeHtml(q)}」的監考班級。</div>`;
+      return;
+    }
+
+    out.innerHTML = matches.map(m => `
+      <div class="lookup-card">
+        <div style="font-size:1.25rem;font-weight:900;color:#fde047;">請拿 ${m.code} 班考卷 ${m.subj ? `（${escapeHtml(m.subj)}）` : ''}</div>
+        <div>監考老師：<strong>${escapeHtml(m.res.invigilator)}</strong>（${escapeHtml(m.res.subNote)}）</div>
+        <div style="margin-top:4px;color:${m.chk ? '#4ade80' : '#fca5a5'};font-weight:700;">
+          ${m.chk ? (m.chk.status === 'proxy' ? `已由 ${escapeHtml(m.chk.pickedBy)} 老師代領（${m.chk.timeStr}）` : `已於 ${m.chk.timeStr} 本人領取`) : '尚未領出'}
+        </div>
+      </div>
+    `).join('');
+  };
 })();
 </script>
 </body>
