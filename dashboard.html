@@ -1,248 +1,316 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>教務處監控看板與管理後台｜豐東國中定期考領卷系統</title>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="firebase-config.js"></script>
-  <style>
-    :root {
-      --bg: #0d1117;
-      --panel: #161b22;
-      --panel-2: #1f2630;
-      --border: #30363d;
-      --text: #f0f6fc;
-      --muted: #8b949e;
-      --green: #2ea043;
-      --green-bg: rgba(46, 160, 67, 0.16);
-      --blue: #2f81f7;
-      --blue-bg: rgba(47, 129, 247, 0.16);
-      --orange: #f0883e;
-      --orange-bg: rgba(240, 136, 62, 0.18);
-      --red: #f85149;
-      --red-bg: rgba(248, 81, 73, 0.12);
-      --amber: #d29922;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
-    }
-    /* PIN Gate */
-    .pin-screen {
-      position: fixed; inset: 0; background: var(--bg); z-index: 200;
-      display: flex; align-items: center; justify-content: center; padding: 20px;
-    }
-    .pin-box {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 20px;
-      padding: 32px; width: 100%; max-width: 380px; text-align: center;
-      display: flex; flex-direction: column; gap: 14px;
-    }
-    #gatePinInput::placeholder {
-      letter-spacing: normal; font-size: 0.96rem;
-    }
-    input, select, button {
-      font-family: inherit;
-    }
-    .inp {
-      width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--bg); color: #fff; font-size: 1rem;
-    }
-    .btn {
-      padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--panel-2); color: var(--text); font-size: 0.95rem; font-weight: 700;
-      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      text-decoration: none;
-    }
-    .btn:hover { filter: brightness(1.12); }
-    .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
-    .btn-blue { background: var(--blue); border-color: var(--blue); color: #fff; }
-    .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
-    .btn-orange { background: var(--orange); border-color: var(--orange); color: #0d1117; }
-    .btn-active { background: var(--blue); border-color: #79c0ff; color: #fff; }
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>教務處領卷監控看板與試場表管理 — 臺中市立豐東國民中學</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111c33;
+    --panel2: #172542;
+    --border: #263759;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --blue: #2563eb;
+    --green: #16a34a;
+    --red: #dc2626;
+    --orange: #d97706;
+    --cyan: #0891b2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    min-height: 100vh;
+  }
 
-    /* Header */
-    .header {
-      background: var(--panel); border-bottom: 1px solid var(--border);
-      padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center;
-      justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 50;
-    }
-    .header-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--amber); }
-    .dot.online { background: #39d353; box-shadow: 0 0 8px #39d353; }
-    .title { font-size: 1.18rem; font-weight: 800; }
+  /* PIN Gate */
+  #pinGate {
+    position: fixed; inset: 0; z-index: 999;
+    background: radial-gradient(circle at top, #172542, #0b1120);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .pin-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 20px;
+    padding: 32px; width: 100%; max-width: 380px; text-align: center;
+    display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  }
+  .pin-box h1 { font-size: 1.25rem; font-weight: 800; }
+  .pin-box p { font-size: 0.88rem; color: var(--muted); }
+  #gatePinInput {
+    background: #0b1120; color: #fff; border: 1px solid var(--border);
+    border-radius: 12px; padding: 13px; font-size: 1.4rem;
+    text-align: center; letter-spacing: 6px; font-weight: 800;
+  }
+  #gatePinInput::placeholder {
+    letter-spacing: normal; font-size: 0.96rem; font-weight: 500;
+  }
 
-    /* Nav Tabs */
-    .tabs {
-      display: flex; gap: 6px; padding: 12px 20px 0; border-bottom: 1px solid var(--border);
-      background: var(--panel); overflow-x: auto;
-    }
-    .tab-btn {
-      padding: 10px 18px; border: none; background: transparent; color: var(--muted);
-      font-size: 1rem; font-weight: 700; cursor: pointer; border-bottom: 3px solid transparent;
-      white-space: nowrap;
-    }
-    .tab-btn.active { color: #fff; border-bottom-color: var(--blue); }
+  /* Header */
+  .topbar {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    position: sticky; top: 0; z-index: 40;
+  }
+  .brand { font-size: 1.08rem; font-weight: 800; margin-right: auto; display: flex; align-items: center; gap: 10px; }
+  .live-badge {
+    background: #172542; border: 1px solid #334e80; border-radius: 999px;
+    padding: 5px 12px; font-size: 0.84rem; color: #93c5fd; font-weight: 600;
+  }
 
-    .container { max-width: 1440px; margin: 0 auto; padding: 18px 20px 40px; }
-    .tab-pane { display: none; }
-    .tab-pane.active { display: block; }
+  /* Tabs */
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    padding: 12px 20px 0; border-bottom: 1px solid var(--border);
+    background: #0e1629;
+  }
+  .tab-btn {
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    border-bottom: none; border-radius: 10px 10px 0 0;
+    padding: 10px 16px; font-size: 0.94rem; font-weight: 700; cursor: pointer;
+    font-family: inherit;
+  }
+  .tab-btn.active {
+    background: var(--bg); color: #fff; border-color: var(--border);
+    margin-bottom: -1px; padding-bottom: 11px;
+  }
 
-    /* Cards & Controls */
-    .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-      padding: 16px; margin-bottom: 16px;
-    }
-    .control-bar {
-      display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
-    }
-    .ctrl-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .ctrl-label { font-size: 0.88rem; color: var(--muted); font-weight: 700; }
+  .container { max-width: 1440px; margin: 0 auto; padding: 18px 20px 60px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
 
-    /* KPIs */
-    .kpi-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;
-      margin-bottom: 16px;
-    }
-    .kpi {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-      padding: 14px 18px; display: flex; flex-direction: column; gap: 4px;
-    }
-    .kpi-label { font-size: 0.88rem; color: var(--muted); font-weight: 600; }
-    .kpi-val { font-size: 2rem; font-weight: 900; }
+  /* Common UI */
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px; margin-bottom: 18px;
+  }
+  .card-title {
+    font-size: 1.05rem; font-weight: 800; margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+  .muted { color: var(--muted); font-size: 0.86rem; line-height: 1.55; }
+  .inp, .sel {
+    background: #0b1120; color: var(--text); border: 1px solid #334155;
+    border-radius: 8px; padding: 7px 10px; font-size: 0.92rem; font-family: inherit;
+  }
+  .inp:focus, .sel:focus { outline: none; border-color: #3b82f6; }
+  .btn {
+    border: none; border-radius: 8px; padding: 8px 14px; font-size: 0.9rem; font-weight: 700;
+    cursor: pointer; color: #fff; background: #334155; font-family: inherit;
+    display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn-blue { background: var(--blue); }
+  .btn-green { background: var(--green); }
+  .btn-red { background: var(--red); }
+  .btn-orange { background: var(--orange); }
+  .btn-cyan { background: var(--cyan); }
+  .btn-sm { padding: 5px 10px; font-size: 0.82rem; }
+  .btn-outline { background: transparent; border: 1px solid #475569; color: #e2e8f0; }
 
-    /* Status Wall */
-    .grade-section { margin-bottom: 20px; }
-    .grade-head {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 10px; font-size: 1.05rem; font-weight: 800;
-    }
-    .class-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 9px;
-    }
-    .cls-tile {
-      background: var(--panel-2); border: 2px solid var(--red); border-radius: 12px;
-      padding: 10px 8px; text-align: center; cursor: pointer; position: relative;
-      transition: transform 0.1s;
-    }
-    .cls-tile:hover { transform: translateY(-2px); }
-    .cls-tile.st-self { border-color: var(--green); background: var(--green-bg); }
-    .cls-tile.st-proxy { border-color: var(--blue); background: var(--blue-bg); }
-    .cls-tile.st-noexam { border-color: var(--border); opacity: 0.35; }
-    .cls-num { font-size: 1.25rem; font-weight: 900; color: #fff; }
-    .cls-teacher { font-size: 0.95rem; font-weight: 700; margin-top: 2px; color: #e6edf3; }
-    .cls-ext { font-size: 0.76rem; font-weight: 600; color: #9ecbff; margin-top: 2px; min-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .cls-meta { font-size: 0.76rem; color: #c9d1d9; margin-top: 4px; min-height: 16px; }
-    .cls-tile.readonly { cursor: default; }
-    .cls-tile.readonly:hover { transform: none; }
-    .history-banner {
-      display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
-      padding: 10px 16px; border-radius: 12px; margin-bottom: 14px;
-      background: rgba(47, 129, 247, 0.14); border: 1px solid var(--blue); color: #9ecbff;
-      font-weight: 700; font-size: 0.95rem;
-    }
-    .history-banner.show { display: flex; }
-    .sub-pill {
-      display: inline-block; background: var(--orange); color: #0d1117;
-      font-size: 0.7rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; margin-top: 3px;
-    }
+  /* Control bar */
+  .ctrl-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 16px; margin-bottom: 16px;
+  }
+  .ctrl-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ctrl-label { font-size: 0.86rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
+  .shift-btn {
+    background: #0b1120; color: #cbd5e1; border: 1px solid #334155;
+    border-radius: 8px; padding: 6px 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .shift-btn.active { background: var(--blue); color: #fff; border-color: #60a5fa; }
+  .checkbox-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #0b1120; border: 1px solid #334155; border-radius: 8px;
+    padding: 6px 10px; font-size: 0.88rem; cursor: pointer; font-weight: 600;
+  }
 
-    /* Tables */
-    table { width: 100%; border-collapse: collapse; }
-    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { color: var(--muted); font-size: 0.88rem; }
+  .history-banner {
+    background: #422006; border: 1px solid #b45309; color: #fde68a;
+    border-radius: 12px; padding: 10px 16px; margin-bottom: 14px;
+    font-weight: 700; display: none; align-items: center; gap: 10px;
+  }
 
-    /* Modal */
-    .modal-bg {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 150;
-      display: none; align-items: center; justify-content: center; padding: 16px;
-    }
-    .modal-bg.open { display: flex; }
-    .modal-box {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
-      width: 100%; max-width: 440px; padding: 20px; display: flex; flex-direction: column; gap: 12px;
-    }
-    .toast {
-      position: fixed; bottom: 24px; right: 24px; background: var(--panel-2);
-      border: 1px solid #39d353; color: #fff; padding: 12px 20px; border-radius: 12px;
-      font-weight: 700; z-index: 250; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-    }
-    .checkbox-pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
-      border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2);
-      cursor: pointer; font-weight: 700; font-size: 0.9rem;
-    }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-  </style>
+  /* Stats */
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px; margin-bottom: 16px;
+  }
+  .stat-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px;
+  }
+  .stat-label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+  .stat-val { font-size: 1.7rem; font-weight: 900; margin-top: 4px; }
+
+  /* Class Wall */
+  .grade-section { margin-bottom: 20px; }
+  .grade-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+  }
+  .grade-title { font-size: 1rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .subj-pill {
+    background: #1e3a8a; color: #bfdbfe; border: 1px solid #3b82f6;
+    border-radius: 999px; padding: 2px 10px; font-size: 0.82rem; font-weight: 700;
+  }
+  .class-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .class-card {
+    background: var(--panel); border: 2px solid #7f1d1d; border-radius: 12px;
+    padding: 10px 12px; cursor: pointer; transition: transform 0.1s;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .class-card:hover { transform: translateY(-2px); }
+  .class-card.readonly { cursor: default; }
+  .class-card.readonly:hover { transform: none; }
+  .class-card.picked-self { border-color: #16a34a; background: #0f291e; }
+  .class-card.picked-proxy { border-color: #2563eb; background: #10203d; }
+  .class-card.is-sub { box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.45); }
+  .cc-top { display: flex; justify-content: space-between; align-items: center; }
+  .cc-code { font-size: 1.08rem; font-weight: 900; }
+  .cc-badge { font-size: 0.72rem; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: #7f1d1d; color: #fecaca; }
+  .picked-self .cc-badge { background: #166534; color: #bbf7d0; }
+  .picked-proxy .cc-badge { background: #1d4ed8; color: #bfdbfe; }
+  .cc-teacher { font-size: 0.96rem; font-weight: 700; color: #f8fafc; }
+  .cc-ext { font-size: 0.78rem; color: #93c5fd; font-weight: 600; min-height: 1.1em; }
+  .cc-meta { font-size: 0.74rem; color: var(--muted); }
+
+  /* Tables */
+  table.data-table {
+    width: 100%; border-collapse: collapse; font-size: 0.9rem;
+  }
+  table.data-table th, table.data-table td {
+    border: 1px solid var(--border); padding: 8px 10px; text-align: left;
+  }
+  table.data-table th { background: var(--panel2); color: #cbd5e1; font-weight: 700; }
+  table.data-table td { background: #0d1629; }
+
+  /* Chips / Tags */
+  .tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .tag-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--panel2); border: 1px solid #3b5280;
+    border-radius: 999px; padding: 5px 10px; font-size: 0.86rem; font-weight: 600;
+  }
+  .tag-del {
+    background: transparent; border: none; color: #f87171; cursor: pointer;
+    font-size: 1rem; font-weight: 900; line-height: 1; padding: 0 2px;
+  }
+
+  /* Student counts 74-class grid */
+  .sc-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 8px; margin-top: 8px;
+  }
+  .sc-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: #0b1120; border: 1px solid var(--border); border-radius: 8px;
+    padding: 5px 8px; font-size: 0.86rem; font-weight: 700;
+  }
+  .sc-item input {
+    width: 52px; background: #172542; color: #fff; border: 1px solid #334e80;
+    border-radius: 6px; padding: 3px 5px; text-align: center; font-weight: 700;
+  }
+
+  /* Two column grid for settings */
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 80;
+    background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    width: 100%; max-width: 440px; padding: 20px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; font-size: 1.08rem; font-weight: 800; }
+  .modal-close { background: none; border: none; color: var(--muted); font-size: 1.5rem; cursor: pointer; }
+
+  /* Switch */
+  .switch-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: #0b1120; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+  }
+  .switch-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: #2563eb; cursor: pointer; }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: #0f172a; color: #fff; border: 1px solid #3b82f6;
+    border-radius: 999px; padding: 10px 20px; font-weight: 700; font-size: 0.9rem;
+    z-index: 200; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+</style>
 </head>
 <body>
 
 <!-- PIN Gate -->
-<div id="pinScreen" class="pin-screen">
+<div id="pinGate">
   <div class="pin-box">
-    <div style="font-size:2.6rem;">🔐</div>
-    <h2 style="margin:0;">教務處管理後台</h2>
-    <p style="margin:0;color:var(--muted);font-size:0.92rem;">豐東國中 定期考領卷監控看板</p>
-    <input id="gatePinInput" class="inp" type="password" inputmode="numeric" placeholder="請輸入 PIN 碼（預設 1234）" style="text-align:center;font-size:1.3rem;letter-spacing:6px;" />
-    <button id="btnGateLogin" class="btn btn-blue" style="padding:12px;">進入後台</button>
-    <div id="gateErr" style="color:var(--red);font-size:0.9rem;min-height:20px;"></div>
+    <h1>🔐 教務處管理後台登入</h1>
+    <p>臺中市立豐東國民中學・定期考領卷與試場表系統</p>
+    <input id="gatePinInput" type="password" inputmode="numeric" maxlength="6" placeholder="請輸入 PIN 碼（預設 1234）" />
+    <button id="btnGateLogin" class="btn btn-blue" style="justify-content:center;padding:12px;">進入管理後台</button>
+    <a href="index.html" class="muted" style="text-decoration:none;">← 返回 iPad 領卷掃描站</a>
   </div>
 </div>
 
-<!-- Header -->
-<header class="header">
-  <div class="header-left">
-    <span id="connDot" class="dot" title="Firebase 連線狀態"></span>
-    <span class="title">豐東國中 定期考領卷即時看板</span>
-    <select id="headerTermSelect" class="inp" style="width:auto;padding:6px 12px;font-weight:700;"></select>
-    <span id="fbWarnBadge" style="color:var(--amber);font-size:0.85rem;display:none;">⚠️ 本機展示模式（尚未設定 Firebase）</span>
-  </div>
-  <div class="ctrl-group">
-    <a href="index.html" target="_blank" class="btn">📷 開啟 iPad 掃描站</a>
-    <a href="print_labels.html" target="_blank" class="btn">🖨️ 列印 74 班 QR 標籤</a>
-  </div>
-</header>
-
-<!-- Tabs -->
-<nav class="tabs">
-  <button class="tab-btn active" data-tab="monitor">📊 即時領卷燈號牆</button>
-  <button class="tab-btn" data-tab="plan">📅 考前預排規則</button>
-  <button class="tab-btn" data-tab="subs">🔄 代課／調監考管理</button>
-  <button class="tab-btn" data-tab="settings">⚙️ 學期與 STC 課表匯入</button>
-</nav>
-
-<main class="container">
-  <!-- TAB 1: Monitor -->
-  <section id="tab-monitor" class="tab-pane active">
-    <div id="historyBanner" class="history-banner">
-      <span id="historyBannerText">📜 歷史紀錄唯讀檢視中 — 僅供查閱與匯出 CSV，無法修改線上規則或清空紀錄</span>
-      <button id="btnBackToLive" class="btn btn-blue" style="padding:6px 12px;font-size:0.88rem;">返回即時監控</button>
+<!-- Main App -->
+<div id="appWrap" style="display:none;">
+  <div class="topbar">
+    <div class="brand">
+      <span>📋 教務處領卷監控與試場表管理</span>
+      <select id="topTermSelect" class="sel" style="font-weight:700;"></select>
     </div>
+    <span id="liveSlotBadge" class="live-badge">載入中...</span>
+    <a href="print_labels.html" class="btn btn-green">🖨️ 列印試場記錄表</a>
+    <a href="index.html" class="btn btn-blue">📱 掃描站</a>
+  </div>
 
-    <div class="card">
-      <div class="control-bar">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="tabLive">📊 即時領卷燈號牆</button>
+    <button class="tab-btn" data-tab="tabPlan">📅 考程與試場表設定</button>
+    <button class="tab-btn" data-tab="tabSub">🔄 代課／調監考管理</button>
+    <button class="tab-btn" data-tab="tabSetup">⚙️ 學期、課表與人數設定</button>
+  </div>
+
+  <div class="container">
+
+    <!-- TAB 1: 即時領卷燈號牆 -->
+    <div id="tabLive" class="tab-panel active">
+      <div class="ctrl-bar">
         <div class="ctrl-group">
           <span class="ctrl-label">時段模式：</span>
-          <select id="timeMode" class="inp" style="width:auto;padding:7px 12px;font-weight:700;">
-            <option value="auto">自動依段考鐘聲（即時監控）</option>
-            <option value="history">📜 查閱歷史紀錄</option>
+          <select id="modeSelect" class="sel">
+            <option value="live">自動依作息鐘聲（即時監控）</option>
+            <option value="history">📜 查閱歷史紀錄（唯讀）</option>
           </select>
-          <span id="liveSlotBadge" class="checkbox-pill" style="cursor:default;color:#79c0ff;border-color:var(--blue);">載入中</span>
-          <div id="historySelectors" class="ctrl-group" style="display:none;">
-            <select id="historyDate" class="inp" style="width:auto;padding:7px 10px;"></select>
-            <select id="historyPeriod" class="inp" style="width:auto;padding:7px 10px;"></select>
-          </div>
+        </div>
+
+        <div id="historySelectors" class="ctrl-group" style="display:none;">
+          <select id="histDateSelect" class="sel"></select>
+          <select id="histPeriodSelect" class="sel"></select>
         </div>
 
         <div id="liveShiftGroup" class="ctrl-group">
           <span class="ctrl-label">本節全校位移：</span>
-          <button class="btn shift-btn" data-shift="1">+1 班</button>
-          <button class="btn shift-btn" data-shift="-1">-1 班</button>
-          <button class="btn shift-btn" data-shift="2">+2 班</button>
-          <button class="btn shift-btn" data-shift="-2">-2 班</button>
-          <button class="btn shift-btn" data-shift="0">0 原班</button>
+          <button class="shift-btn" data-shift="1">+1 班</button>
+          <button class="shift-btn" data-shift="-1">-1 班</button>
+          <button class="shift-btn" data-shift="0">0（原班）</button>
         </div>
 
         <div id="liveGradesGroup" class="ctrl-group">
@@ -256,645 +324,747 @@
           <span class="ctrl-label">考前提前領卷：</span>
           <input id="advanceMinutesInput" type="number" min="5" max="50" step="1" value="35" class="inp" style="width:74px;padding:6px 8px;text-align:center;font-weight:700;" />
           <span class="ctrl-label">分鐘</span>
-          <button id="btnSaveAdvance" class="btn btn-blue" style="padding:7px 12px;">套用</button>
+          <button id="btnSaveAdvance" class="btn btn-blue btn-sm">套用</button>
         </div>
       </div>
-    </div>
 
-    <div class="kpi-grid">
-      <div class="kpi"><span class="kpi-label">本節應領班數</span><span id="kpiTotal" class="kpi-val">0</span></div>
-      <div class="kpi"><span class="kpi-label">✅ 本人已領</span><span id="kpiSelf" class="kpi-val" style="color:#39d353;">0</span></div>
-      <div class="kpi"><span class="kpi-label">🤝 同事代領</span><span id="kpiProxy" class="kpi-val" style="color:#79c0ff;">0</span></div>
-      <div class="kpi"><span class="kpi-label">⚠️ 尚未領取</span><span id="kpiPending" class="kpi-val" style="color:#ff7b72;">0</span></div>
-    </div>
-
-    <div class="card">
-      <div class="control-bar" style="margin-bottom:14px;">
-        <div class="ctrl-group">
-          <button id="btnFilterAll" class="btn btn-active">全部班級</button>
-          <button id="btnFilterPending" class="btn">🔥 只看未領班級</button>
-        </div>
-        <div class="ctrl-group">
-          <button id="btnExportCsv" class="btn btn-blue">📥 匯出當日領卷紀錄 CSV</button>
-          <button id="btnClearPeriod" class="btn btn-red">🗑️ 清空本節紀錄</button>
-          <button id="btnClearDay" class="btn">清空當日測試紀錄</button>
-        </div>
+      <div id="historyBanner" class="history-banner">
+        <span>📜 目前為歷史紀錄唯讀檢視模式，無法修改規則或變更簽收狀態；可點擊下方「匯出當日 CSV」留存。</span>
       </div>
-      <div id="statusWall"></div>
-    </div>
-  </section>
 
-  <!-- TAB 2: Pre-Schedule (Unified Daily Setting) -->
-  <section id="tab-plan" class="tab-pane">
-    <div class="card">
-      <h3 style="margin-top:0;">當日全校統一預排規則</h3>
-      <p style="color:var(--muted);font-size:0.9rem;margin-top:0;">
-        選定段考日期後，統一設定該日全校位移規則與考試年級，當天將自動套用並同步至所有 iPad（若現場單節需臨時微調，仍可於「即時領卷燈號牆」直接切換）。
-      </p>
-      <div class="control-bar" style="margin-top:14px;">
-        <div class="ctrl-group">
-          <span class="ctrl-label">段考日期：</span>
-          <input id="planDate" type="date" class="inp" style="width:auto;" />
-        </div>
-        <div class="ctrl-group">
-          <span class="ctrl-label">全校位移規則：</span>
-          <select id="planShift" class="inp" style="width:auto;padding:8px 12px;">
-            <option value="1">+1 班</option>
-            <option value="-1">-1 班</option>
-            <option value="2">+2 班</option>
-            <option value="-2">-2 班</option>
-            <option value="0">0（原班）</option>
-          </select>
-        </div>
-        <div class="ctrl-group">
-          <span class="ctrl-label">當日考試年級：</span>
-          <label class="checkbox-pill"><input type="checkbox" class="plan-g" value="7" checked /> 七年級</label>
-          <label class="checkbox-pill"><input type="checkbox" class="plan-g" value="8" checked /> 八年級</label>
-          <label class="checkbox-pill"><input type="checkbox" class="plan-g" value="9" checked /> 九年級</label>
-        </div>
-        <button id="btnSavePlan" class="btn btn-green">💾 儲存本日預排規則</button>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">本節應領班數</div><div id="statTotal" class="stat-val">0</div></div>
+        <div class="stat-card"><div class="stat-label">已領卷班數</div><div id="statPicked" class="stat-val" style="color:#4ade80;">0</div></div>
+        <div class="stat-card"><div class="stat-label">尚未領卷</div><div id="statPending" class="stat-val" style="color:#f87171;">0</div></div>
+        <div class="stat-card"><div class="stat-label">領卷完成率</div><div id="statRate" class="stat-val" style="color:#60a5fa;">0%</div></div>
       </div>
-    </div>
 
-    <div class="card">
-      <h3 style="margin-top:0;">本學期已預排段考日期清單</h3>
-      <table>
-        <thead>
-          <tr><th>段考日期</th><th>全校位移規則</th><th>當日考試年級</th><th>操作</th></tr>
-        </thead>
-        <tbody id="savedPlansTableBody"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- TAB 3: Substitutes (Teacher-based auto shift only) -->
-  <section id="tab-subs" class="tab-pane">
-    <div class="card">
-      <div class="ctrl-group">
-        <span class="ctrl-label">代課日期：</span>
-        <input id="subDate" type="date" class="inp" style="width:auto;" />
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center;">
+        <button id="btnTogglePending" class="btn btn-outline">🔥 只看未領班級：關</button>
+        <button id="btnExportCsv" class="btn btn-cyan">📥 匯出當日領卷 CSV</button>
+        <button id="btnClearPeriod" class="btn btn-red" style="margin-left:auto;">🗑️ 清空本節紀錄</button>
       </div>
+
+      <div id="classWall"></div>
     </div>
 
-    <div class="card">
-      <h3 style="margin-top:0;">依「請假老師」設定代課（自動套用位移換算班級）</h3>
-      <p style="color:var(--muted);font-size:0.88rem;margin-top:0;">系統會自動查出該老師原任課班級，並套用當節全校 +1 / -1 位移規則換算監考班級。</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:center;">
-        <select id="subModeAPeriod" class="inp">
-          <option value="ALL">全天（第一～七節）</option>
-          <option value="1">第一節</option><option value="2">第二節</option><option value="3">第三節</option>
-          <option value="4">第四節</option><option value="5">第五節</option><option value="6">第六節</option>
-          <option value="7">第七節</option>
-        </select>
-        <input id="subOrigTeacher" class="inp" list="teacherDatalist" placeholder="選擇或輸入請假原任課老師" />
-        <input id="subNewTeacherA" class="inp" list="teacherDatalist" placeholder="選擇或輸入代課老師姓名" />
-        <button id="btnAddSubA" class="btn btn-orange">＋ 新增請假代課</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h3 style="margin-top:0;">本日已建檔代課清單</h3>
-      <table>
-        <thead><tr><th>節次</th><th>請假原任課老師</th><th>代課老師</th><th>操作</th></tr></thead>
-        <tbody id="subsTableBody"></tbody>
-      </table>
-    </div>
-    <datalist id="teacherDatalist"></datalist>
-  </section>
-
-  <!-- TAB 4: Term & CSV Import & Settings -->
-  <section id="tab-settings" class="tab-pane">
-    <div class="grid-2">
+    <!-- TAB 2: 考程與試場表設定 -->
+    <div id="tabPlan" class="tab-panel">
+      <!-- 1. 表頭、考試類別、考試科目 -->
       <div class="card">
-        <h3 style="margin-top:0;">1. 學年學期管理與 STC 配課表匯入</h3>
-        <div style="display:flex;flex-direction:column;gap:12px;">
-          <div class="ctrl-group">
-            <input id="newTermInput" class="inp" placeholder="輸入學期代碼（例如 115-1、115-2）" style="flex:1;" />
-            <button id="btnCreateTerm" class="btn btn-blue">新增並切換學期</button>
-          </div>
-          <hr style="border:none;border-top:1px solid var(--border);width:100%;" />
+        <div class="card-title">1. 試場記錄表表頭、考試類別與考試科目管理</div>
+        <div class="grid-2">
           <div>
-            <div style="font-weight:700;margin-bottom:6px;">匯入 STC_配課表.csv 至目前學期（<span id="importTermLabel"></span>）</div>
-            <input id="csvFileInput" type="file" accept=".csv,text/csv" class="inp" />
-          </div>
-          <div id="csvPreviewBox" style="color:var(--muted);font-size:0.92rem;"></div>
-          <button id="btnUploadCsv" class="btn btn-green" disabled>☁️ 確認匯入課表並同步至所有 iPad</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-top:0;">2. 匯入教師分機表（分機.csv）</h3>
-        <div style="display:flex;flex-direction:column;gap:12px;">
-          <p style="color:var(--muted);font-size:0.9rem;margin:0;">匯入後，即時領卷燈號牆卡片將自動顯示每位老師的 <strong>處室/分機</strong>（例如：圖書館/5503）。目前本學期已載入：<strong id="extCountBadge" style="color:#79c0ff;">0 筆</strong></p>
-          <input id="extCsvFileInput" type="file" accept=".csv,text/csv" class="inp" />
-          <div id="extCsvPreviewBox" style="color:var(--muted);font-size:0.92rem;"></div>
-          <button id="btnUploadExtCsv" class="btn btn-green" disabled>☁️ 確認匯入分機表</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-top:0;">3. 後台安全 PIN 碼設定</h3>
-        <div style="display:flex;flex-direction:column;gap:12px;">
-          <p style="color:var(--muted);font-size:0.9rem;margin:0;">此 PIN 碼用於教務處管理後台登入驗證。</p>
-          <input id="newPinInput" class="inp" type="text" inputmode="numeric" maxlength="6" placeholder="輸入新 PIN 碼（4～6位數字）" />
-          <button id="btnSavePin" class="btn btn-blue">更新 PIN 碼</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-top:0;">4. iPad 掃描站直播彈幕特效</h3>
-        <div style="display:flex;flex-direction:column;gap:12px;">
-          <p style="color:var(--muted);font-size:0.9rem;margin:0;">
-            開啟後，iPad 端完成「本人領取」會飄出 👍/😊/💕/💯 與成功彈幕，「幫同事代領」會飄出 🤝/👏/❤️ 與感謝彈幕（僅顯示於 iPad 掃描站）。
-          </p>
-          <div class="ctrl-group" style="justify-content:space-between;background:var(--panel-2);padding:12px 14px;border-radius:12px;border:1px solid var(--border);">
-            <div>
-              <div style="font-weight:800;">目前狀態：<span id="danmakuStatusText" style="color:#39d353;">已開啟</span></div>
-              <div style="font-size:0.82rem;color:var(--muted);margin-top:2px;">切換後立即同步至全校 iPad 掃描站</div>
+            <div style="font-weight:700;margin-bottom:8px;">試場記錄表預設表頭</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+              <input id="metaHeaderTitle" class="inp" placeholder="主標題，例：115學年度第1學期試場記錄表" />
+              <input id="metaHeaderSubtitle" class="inp" placeholder="副標題，例：(第2次定期考)" />
+              <div><button id="btnSaveHeader" class="btn btn-blue btn-sm">💾 儲存表頭</button></div>
             </div>
-            <button id="btnToggleDanmaku" class="btn btn-green">✅ 彈幕已開啟</button>
+
+            <div style="font-weight:700;margin-bottom:8px;">考試類別清單（自動連動列印勾選與作息表）</div>
+            <div id="catListWrap" class="tag-list"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="inpNewCat" class="inp" style="flex:1;min-width:140px;" placeholder="新增類別，例：模擬考" />
+              <select id="selNewCatSched" class="sel">
+                <option value="exam">套用：定期考作息</option>
+                <option value="regular">套用：一般上課作息</option>
+              </select>
+              <button id="btnAddCat" class="btn btn-green btn-sm">➕ 新增類別</button>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-weight:700;margin-bottom:8px;">考試科目清單（供下方考程矩陣下拉選取）</div>
+            <div id="subjListWrap" class="tag-list"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="inpNewSubj" class="inp" style="flex:1;min-width:160px;" placeholder="新增科目，例：資訊、本土語" />
+              <button id="btnAddSubj" class="btn btn-green btn-sm">➕ 新增科目</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 雙作息時間表設定 -->
+      <div class="card">
+        <div class="card-title">
+          <span>2. 雙作息各節時間表設定（可手動編輯每一時段）</span>
+          <div style="display:flex;gap:6px;">
+            <button id="btnSchedExam" class="btn btn-blue btn-sm">定期考作息（含預備時間）</button>
+            <button id="btnSchedRegular" class="btn btn-outline btn-sm">一般上課作息（學藝競試／暑輔）</button>
+          </div>
+        </div>
+        <p class="muted" style="margin-bottom:10px;">
+          定期考作息的「考前提前領卷」由 <strong>預備開始時間（如 08:00）</strong> 往前扣；一般上課作息由 <strong>測驗開始時間（如 08:20）</strong> 往前扣。
+        </p>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:90px;">節次</th>
+                <th>預備開始</th>
+                <th>預備結束</th>
+                <th>正式測驗開始</th>
+                <th>正式測驗結束</th>
+                <th>提前領卷切換時間（預覽）</th>
+              </tr>
+            </thead>
+            <tbody id="bellTableBody"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:12px;">
+          <button id="btnSaveBell" class="btn btn-blue">💾 儲存此套作息時間</button>
+          <button id="btnResetBell" class="btn btn-outline">↺ 恢復此套預設時間</button>
+        </div>
+      </div>
+
+      <!-- 3. 單日考程表設定 -->
+      <div class="card">
+        <div class="card-title">
+          <span>3. 單日考程表設定（日期 × 年級 × 節次）</span>
+          <button id="btnGoPrintDate" class="btn btn-green btn-sm">🖨️ 前往列印此日試場記錄表</button>
+        </div>
+        <p class="muted" style="margin-bottom:12px;">
+          某年級某節有填科目即自動視為「有考試」，留空則視為「無考試」（看板自動隱藏該年級、列印頁不印廢紙）。
+        </p>
+
+        <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px;align-items:center;">
+          <div class="ctrl-group">
+            <span class="ctrl-label">考試日期：</span>
+            <input id="planDate" type="date" class="inp" />
+            <span id="planDayLabel" class="muted" style="font-weight:700;"></span>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">考試類別：</span>
+            <select id="planCategory" class="sel"></select>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">當日全校位移：</span>
+            <select id="planShift" class="sel">
+              <option value="1">+1 班</option>
+              <option value="-1">-1 班</option>
+              <option value="0">0（原班）</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:170px;">節次 / 時間</th>
+                <th>七年級科目</th>
+                <th>八年級科目</th>
+                <th>九年級科目</th>
+                <th style="width:110px;">快捷操作</th>
+              </tr>
+            </thead>
+            <tbody id="planMatrixBody"></tbody>
+          </table>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+          <button id="btnSaveDayPlan" class="btn btn-blue">💾 儲存此日考程表</button>
+          <button id="btnClearMatrix" class="btn btn-outline">清空下方科目欄</button>
+        </div>
+      </div>
+
+      <!-- 4. 已設定考程日期清單 -->
+      <div class="card">
+        <div class="card-title">4. 本學期已設定考程日期清單</div>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>日期 / 星期</th>
+                <th>考試類別</th>
+                <th>全校位移</th>
+                <th>已排考科摘要</th>
+                <th style="width:190px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="savedPlansBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: 代課／調監考管理 -->
+    <div id="tabSub" class="tab-panel">
+      <div class="card">
+        <div class="card-title">依請假老師設定代課（自動套用位移換算監考班級，並同步至試場記錄表）</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;">
+          <div class="ctrl-group">
+            <span class="ctrl-label">日期：</span>
+            <input id="subDate" type="date" class="inp" />
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">節次：</span>
+            <select id="subPeriod" class="sel">
+              <option value="ALL">全天（全部節次）</option>
+              <option value="1">第一節</option>
+              <option value="2">第二節</option>
+              <option value="3">第三節</option>
+              <option value="4">第四節</option>
+              <option value="5">第五節</option>
+              <option value="6">第六節</option>
+              <option value="7">第七節</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">請假原任課老師：</span>
+            <input id="subOrigTeacher" class="inp" list="teacherDatalist" placeholder="輸入或選取姓名" style="width:160px;" />
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">代監考老師：</span>
+            <input id="subNewTeacher" class="inp" list="teacherDatalist" placeholder="輸入或選取姓名" style="width:160px;" />
+          </div>
+          <button id="btnAddSub" class="btn btn-blue">➕ 新增代課</button>
+        </div>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:120px;">節次</th>
+              <th>請假原任課老師</th>
+              <th>代監考老師</th>
+              <th style="width:100px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="subListBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: 學期、課表與人數設定 -->
+    <div id="tabSetup" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">1. 學期管理與匯入 STC_配課表.csv</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <input id="newTermInput" class="inp" placeholder="新學期代碼，例：115-2" style="width:170px;" />
+            <button id="btnCreateTerm" class="btn btn-blue btn-sm">➕ 新增並切換學期</button>
+          </div>
+          <p class="muted" style="margin-bottom:10px;">
+            上傳 STC 匯出的 <code>STC_配課表.csv</code>（自動偵測 UTF-8 / Big5），重匯課表不會清除已匯入的分機表、各班人數與考程表。
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input id="stcFileInput" type="file" accept=".csv" class="inp" style="flex:1;" />
+            <button id="btnImportStc" class="btn btn-green">📤 匯入 STC 課表</button>
+          </div>
+          <div id="stcStatus" class="muted" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">2. 匯入教師分機表（分機.csv）</div>
+          <p class="muted" style="margin-bottom:10px;">
+            匯入後，即時領卷燈號牆卡片將自動顯示每位老師的 <strong>處室/分機</strong>（例如：圖書館/5503）。支援 UTF-8 / Big5 編碼。
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input id="extFileInput" type="file" accept=".csv" class="inp" style="flex:1;" />
+            <button id="btnImportExt" class="btn btn-green">📤 匯入分機表</button>
+          </div>
+          <div id="extStatus" class="muted" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <!-- 3. 全校各班應到人數管理 -->
+      <div class="card">
+        <div class="card-title">
+          <span>3. 全校各班應到人數管理（匯入 all.xlsx ＋ 手動微調）</span>
+          <span id="studentCountSummary" class="live-badge">尚未匯入人數</span>
+        </div>
+        <p class="muted" style="margin-bottom:10px;">
+          上傳全校學生名單（<code>all.xlsx</code>），系統會<strong>純在瀏覽器本機統計各班人數</strong>，僅將「班級：人數」存入雲端，學生姓名、密碼與帳號完全不上傳。平時若有轉學生異動，亦可直接修改下方數字框後按儲存。
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+          <input id="xlsxFileInput" type="file" accept=".xlsx,.xls,.csv" class="inp" style="max-width:360px;" />
+          <button id="btnImportXlsx" class="btn btn-green">📊 統計並匯入各班人數</button>
+          <button id="btnSaveManualCounts" class="btn btn-blue" style="margin-left:auto;">💾 儲存手動修改人數</button>
+        </div>
+        <div id="studentCountsEditor"></div>
+      </div>
+
+      <!-- 4. 直播彈幕與 PIN 碼 -->
+      <div class="card">
+        <div class="card-title">4. 系統偏好與安全設定</div>
+        <div class="grid-2">
+          <div class="switch-row">
+            <div>
+              <div style="font-weight:700;">iPad 掃描站直播彈幕特效</div>
+              <div class="muted">開啟後，老師領卷或代領成功時，iPad 畫面會飄出鼓勵圖示與橫向彈幕（電腦看板不顯示）。</div>
+            </div>
+            <input id="chkDanmaku" type="checkbox" checked />
+          </div>
+
+          <div class="switch-row">
+            <div style="flex:1;">
+              <div style="font-weight:700;margin-bottom:6px;">變更管理後台 PIN 碼</div>
+              <div style="display:flex;gap:8px;">
+                <input id="newPinInput" type="password" inputmode="numeric" maxlength="6" class="inp" placeholder="輸入新 PIN 碼" style="width:150px;" />
+                <button id="btnSavePin" class="btn btn-orange btn-sm">更新 PIN 碼</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </div>
-  </section>
-</main>
 
-<!-- Quick Class Action Modal -->
-<div id="modalClassAct" class="modal-bg">
-  <div class="modal-box">
-    <h3 id="actTitle" style="margin:0;">706 班領卷管理</h3>
-    <div id="actDesc" style="color:var(--muted);font-size:0.92rem;"></div>
-    <button id="btnActSelf" class="btn btn-green">✅ 標記本人已領取</button>
-    <div class="ctrl-group" style="width:100%;">
-      <input id="actProxyInput" class="inp" list="teacherDatalist" placeholder="輸入代領同事姓名" style="flex:1;" />
-      <button id="btnActProxy" class="btn btn-blue">🤝 登記代領</button>
-    </div>
-    <button id="btnActCancel" class="btn btn-red">❌ 取消領卷（恢復未領）</button>
-    <button id="btnActClose" class="btn">關閉</button>
   </div>
 </div>
 
-<div id="toast" class="toast"></div>
+<!-- Single Class Modal -->
+<div id="modalClass" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="mcTitle">701 班</span>
+      <button class="modal-close" id="btnCloseMc">&times;</button>
+    </div>
+    <div id="mcBody" style="line-height:1.7;font-size:0.95rem;"></div>
+    <div id="mcActions" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;"></div>
+  </div>
+</div>
+
+<datalist id="teacherDatalist"></datalist>
+<div id="toast"></div>
 
 <script>
 (function () {
   const Core = window.ExamCore;
   const db = Core.initFirebase();
-  const CACHE_KEY = 'fdjh_exam_cache_v1';
 
   const state = {
-    online: false,
-    config: { activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, danmakuEnabled: true, liveOverride: null },
+    unlocked: false,
+    config: {
+      activeTerm: '115-1',
+      pin: '1234',
+      advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES,
+      danmakuEnabled: true,
+      liveOverride: null
+    },
     termsList: ['115-1'],
-    termData: { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [], extensions: {} }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
-    timeMode: 'auto', // 'auto' | 'history'
-    historyDate: '',
-    historyPeriod: 1,
-    filterPendingOnly: false,
-    parsedCsv: null,
-    parsedExtCsv: null
+    termData: {
+      meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [], extensions: {}, studentCounts: {}, examMeta: null },
+      schedule: {},
+      dayPlans: {},
+      substitutes: {},
+      checkins: {}
+    },
+    mode: 'live',
+    histDate: '',
+    histPeriod: 1,
+    onlyPending: false,
+    editingSchedType: 'exam',
+    activeTermRef: null
   };
-
-  try {
-    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-    if (cached) {
-      if (cached.config) state.config = Object.assign(state.config, cached.config);
-      if (cached.termData) state.termData = Object.assign(state.termData, cached.termData);
-    }
-  } catch (e) {}
-
-  function saveLocalCache() {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ config: state.config, termData: state.termData })); } catch (e) {}
-  }
 
   function toast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;
     el.style.display = 'block';
-    clearTimeout(el._t);
-    el._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.style.display = 'none'; }, 2800);
+  }
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getExamMeta() {
+    return Core.getMergedExamMeta(state.termData.meta && state.termData.meta.examMeta);
+  }
+
+  function writeConfig(patch) {
+    Object.assign(state.config, patch);
+    if (db) db.ref('config').update(patch);
+    syncUIFromState();
+  }
+
+  function writeExamMeta(newMeta) {
+    if (!state.termData.meta) state.termData.meta = {};
+    state.termData.meta.examMeta = newMeta;
+    if (db) db.ref(`terms/${state.config.activeTerm}/meta/examMeta`).set(newMeta);
+    renderExamMetaUI();
+    renderBellEditor();
+    renderPlanMatrix();
+    syncUIFromState();
   }
 
   // PIN Login
-  const doLogin = () => {
+  function tryLogin() {
     const val = document.getElementById('gatePinInput').value.trim();
     if (val === String(state.config.pin || '1234')) {
-      document.getElementById('pinScreen').style.display = 'none';
-      sessionStorage.setItem('fdjh_pin_ok', '1');
+      state.unlocked = true;
+      document.getElementById('pinGate').style.display = 'none';
+      document.getElementById('appWrap').style.display = 'block';
+      syncUIFromState();
     } else {
-      document.getElementById('gateErr').textContent = 'PIN 碼錯誤，請再試一次';
+      toast('PIN 碼錯誤');
     }
-  };
-  document.getElementById('btnGateLogin').onclick = doLogin;
-  document.getElementById('gatePinInput').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
-  if (sessionStorage.getItem('fdjh_pin_ok') === '1') {
-    document.getElementById('pinScreen').style.display = 'none';
   }
+  document.getElementById('btnGateLogin').onclick = tryLogin;
+  document.getElementById('gatePinInput').addEventListener('keydown', e => { if (e.key === 'Enter') tryLogin(); });
 
   // Tabs
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.onclick = () => {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
-      if (btn.dataset.tab === 'plan') renderPlanTable();
-      if (btn.dataset.tab === 'subs') renderSubsTable();
+      document.getElementById(btn.dataset.tab).classList.add('active');
     };
   });
 
-  // Firebase Sync
-  let currentTermRef = null;
-  function initSync() {
-    if (!db) {
-      document.getElementById('fbWarnBadge').style.display = 'inline';
+  // Firebase Binding
+  function bindTerm(termId) {
+    if (state.activeTermRef) state.activeTermRef.off();
+    if (!db) return;
+    state.activeTermRef = db.ref(`terms/${termId}`);
+    state.activeTermRef.on('value', snap => {
+      const val = snap.val() || {};
+      state.termData = {
+        meta: Object.assign({ classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [], extensions: {}, studentCounts: {} }, val.meta || {}),
+        schedule: val.schedule || {},
+        dayPlans: val.dayPlans || {},
+        substitutes: val.substitutes || {},
+        checkins: val.checkins || {}
+      };
+      refreshTeacherDatalist();
+      renderExamMetaUI();
+      renderBellEditor();
+      renderPlanMatrix();
+      renderSavedPlansList();
+      renderSubList();
+      renderStudentCountsEditor();
+      renderSetupStatus();
       syncUIFromState();
-      return;
-    }
-    db.ref('.info/connected').on('value', snap => {
-      state.online = !!snap.val();
-      document.getElementById('connDot').classList.toggle('online', state.online);
     });
-    db.ref('terms').on('value', snap => {
-      const val = snap.val();
-      if (val) {
-        state.termsList = Object.keys(val).sort().reverse();
-        if (!state.termsList.includes(state.config.activeTerm)) state.termsList.unshift(state.config.activeTerm);
-        renderTermSelect();
-      }
-    });
+  }
+
+  if (db) {
     db.ref('config').on('value', snap => {
-      const val = snap.val();
-      if (val) {
-        const prevTerm = state.config.activeTerm;
-        state.config = Object.assign({ activeTerm: '115-1', pin: '1234', advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES, danmakuEnabled: true }, val);
-        saveLocalCache();
-        if (state.config.activeTerm !== prevTerm || !currentTermRef) {
-          bindTerm(state.config.activeTerm);
-        }
-      } else if (!currentTermRef) {
+      const val = snap.val() || {};
+      const prevTerm = state.config.activeTerm;
+      state.config = Object.assign({
+        activeTerm: '115-1',
+        pin: '1234',
+        advanceMinutes: Core.DEFAULT_ADVANCE_MINUTES,
+        danmakuEnabled: true,
+        liveOverride: null
+      }, val);
+      if (state.config.danmakuEnabled === undefined) state.config.danmakuEnabled = true;
+
+      if (!state.activeTermRef || prevTerm !== state.config.activeTerm) {
         bindTerm(state.config.activeTerm);
       }
+      renderTermDropdown();
       syncUIFromState();
+    });
+
+    db.ref('terms').on('value', snap => {
+      const obj = snap.val() || {};
+      const keys = Object.keys(obj).sort().reverse();
+      state.termsList = keys.length ? keys : ['115-1'];
+      if (!state.termsList.includes(state.config.activeTerm)) {
+        state.termsList.unshift(state.config.activeTerm);
+      }
+      renderTermDropdown();
     });
   }
 
-  function bindTerm(termId) {
-    if (!db || !termId) return;
-    if (currentTermRef) currentTermRef.off();
-    currentTermRef = db.ref(`terms/${termId}`);
-    currentTermRef.on('value', snap => {
-      const val = snap.val();
-      state.termData = Object.assign(
-        { meta: { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [] }, schedule: {}, dayPlans: {}, substitutes: {}, checkouts: {} },
-        val || {}
-      );
-      saveLocalCache();
-      syncUIFromState();
-    });
+  function renderTermDropdown() {
+    const sel = document.getElementById('topTermSelect');
+    sel.innerHTML = state.termsList.map(t =>
+      `<option value="${escapeHtml(t)}" ${t === state.config.activeTerm ? 'selected' : ''}>學期：${escapeHtml(t)}</option>`
+    ).join('');
+  }
+  document.getElementById('topTermSelect').onchange = e => {
+    const nextTerm = e.target.value;
+    writeConfig({ activeTerm: nextTerm, liveOverride: null });
+    bindTerm(nextTerm);
+    toast(`已切換至學期 ${nextTerm}`);
+  };
+
+  function refreshTeacherDatalist() {
+    const teachers = (state.termData.meta && state.termData.meta.teachers) || [];
+    document.getElementById('teacherDatalist').innerHTML = teachers.map(t => `<option value="${escapeHtml(t)}"></option>`).join('');
   }
 
-  function writeConfig(patch) {
-    state.config = Object.assign(state.config, patch);
-    saveLocalCache();
-    if (db) db.ref('config').update(patch);
-    syncUIFromState();
-  }
-
-  function getHistoryDates() {
-    const c = state.termData.checkouts || {};
-    return Object.keys(c).filter(d => {
-      const dayObj = c[d];
-      if (!dayObj || typeof dayObj !== 'object') return false;
-      return Object.values(dayObj).some(pObj => pObj && Object.keys(pObj).length > 0);
-    }).sort().reverse();
-  }
-
-  function renderHistorySelectors() {
-    const dates = getHistoryDates();
-    const dateSel = document.getElementById('historyDate');
-    const periodSel = document.getElementById('historyPeriod');
-
-    if (!dates.length) {
-      state.historyDate = '';
-      dateSel.innerHTML = '<option value="">尚無歷史領卷紀錄</option>';
-      periodSel.innerHTML = Core.BELL_SCHEDULE.map(b => `<option value="${b.period}">${b.label} (0 筆)</option>`).join('');
-      return;
-    }
-
-    if (!state.historyDate || !dates.includes(state.historyDate)) {
-      state.historyDate = dates[0];
-    }
-
-    dateSel.innerHTML = dates.map(d => {
-      const dayObj = (state.termData.checkouts && state.termData.checkouts[d]) || {};
-      const total = Object.values(dayObj).reduce((acc, pObj) => acc + (pObj ? Object.keys(pObj).length : 0), 0);
-      return `<option value="${d}" ${d === state.historyDate ? 'selected' : ''}>${d} (${Core.getDayNameFromDate(d)} · ${total}筆)</option>`;
-    }).join('');
-
-    const curDayObj = (state.termData.checkouts && state.termData.checkouts[state.historyDate]) || {};
-    periodSel.innerHTML = Core.BELL_SCHEDULE.map(b => {
-      const pObj = curDayObj[String(b.period)] || curDayObj[b.period] || {};
-      const cnt = Object.keys(pObj).length;
-      return `<option value="${b.period}" ${Number(b.period) === Number(state.historyPeriod) ? 'selected' : ''}>${b.label} (${cnt} 筆)</option>`;
-    }).join('');
-  }
-
+  // Active Context (Live vs History)
   function getActiveContext() {
-    const isHistory = state.timeMode === 'history';
+    const isHistory = state.mode === 'history';
+    const examMeta = getExamMeta();
+    const advVal = Core.normalizeAdvanceMinutes(state.config.advanceMinutes);
+
     let dateStr = Core.getTodayDateStr();
-    let period = Core.getAutoPeriod(new Date(), state.config.advanceMinutes);
+    let schedInfo = Core.getScheduleForDate(dateStr, state.termData.dayPlans, examMeta);
+    let period = Core.getAutoPeriod(new Date(), advVal, schedInfo.schedule);
 
     if (isHistory) {
-      const dates = getHistoryDates();
-      if (state.historyDate && dates.includes(state.historyDate)) {
-        dateStr = state.historyDate;
-      } else if (dates.length) {
-        dateStr = dates[0];
-        state.historyDate = dateStr;
+      const dates = Object.keys(state.termData.checkins || {}).sort().reverse();
+      if (!state.histDate || !dates.includes(state.histDate)) {
+        state.histDate = dates[0] || dateStr;
       }
-      period = Number(state.historyPeriod || 1);
+      dateStr = state.histDate;
+      schedInfo = Core.getScheduleForDate(dateStr, state.termData.dayPlans, examMeta);
+      period = Number(state.histPeriod) || 1;
     }
 
     const day = Core.getDayNameFromDate(dateStr);
     const rule = Core.getEffectivePeriodRule({
-      dateStr, period,
+      dateStr,
+      period,
       liveOverride: isHistory ? null : state.config.liveOverride,
-      dayPlans: state.termData.dayPlans
+      dayPlans: state.termData.dayPlans,
+      examMeta
     });
-    return { dateStr, day, period, rule, isHistory };
+
+    const slot = schedInfo.schedule.find(s => s.period === period) || schedInfo.schedule[0];
+    return { isHistory, dateStr, day, period, rule, slot, schedInfo, advVal };
   }
 
-  function renderTermSelect() {
-    const sel = document.getElementById('headerTermSelect');
-    const cur = state.config.activeTerm || '115-1';
-    if (!state.termsList.includes(cur)) state.termsList.unshift(cur);
-    sel.innerHTML = state.termsList.map(t => `<option value="${t}" ${t === cur ? 'selected' : ''}>學期：${t}</option>`).join('');
-    document.getElementById('importTermLabel').textContent = cur;
-    const extObj = (state.termData.meta && state.termData.meta.extensions) || {};
-    document.getElementById('extCountBadge').textContent = `${Object.keys(extObj).length} 筆`;
+  function populateHistoryControls() {
+    const checkins = state.termData.checkins || {};
+    const dates = Object.keys(checkins).sort().reverse();
+    const dSel = document.getElementById('histDateSelect');
+
+    if (!dates.length) {
+      dSel.innerHTML = '<option value="">尚無歷史領卷紀錄</option>';
+      document.getElementById('histPeriodSelect').innerHTML = '<option value="1">第一節</option>';
+      return;
+    }
+
+    if (!state.histDate || !dates.includes(state.histDate)) state.histDate = dates[0];
+    dSel.innerHTML = dates.map(d =>
+      `<option value="${escapeHtml(d)}" ${d === state.histDate ? 'selected' : ''}>${escapeHtml(d)} (${Core.getDayNameFromDate(d)})</option>`
+    ).join('');
+
+    const dayChk = checkins[state.histDate] || {};
+    const pSel = document.getElementById('histPeriodSelect');
+    const schedInfo = Core.getScheduleForDate(state.histDate, state.termData.dayPlans, getExamMeta());
+    pSel.innerHTML = schedInfo.schedule.map(s => {
+      const cnt = Object.keys(dayChk[String(s.period)] || {}).length;
+      return `<option value="${s.period}" ${Number(state.histPeriod) === s.period ? 'selected' : ''}>${s.label} (${cnt} 筆)</option>`;
+    }).join('');
   }
 
   function syncUIFromState() {
-    renderTermSelect();
-    renderHistorySelectors();
+    if (!state.unlocked) return;
     const ctx = getActiveContext();
     const isHistory = ctx.isHistory;
 
-    document.getElementById('timeMode').value = state.timeMode;
-    document.getElementById('liveSlotBadge').style.display = isHistory ? 'none' : 'inline-flex';
     document.getElementById('historySelectors').style.display = isHistory ? 'flex' : 'none';
+    document.getElementById('historyBanner').style.display = isHistory ? 'flex' : 'none';
     document.getElementById('liveShiftGroup').style.display = isHistory ? 'none' : 'flex';
     document.getElementById('liveGradesGroup').style.display = isHistory ? 'none' : 'flex';
     document.getElementById('liveAdvanceGroup').style.display = isHistory ? 'none' : 'flex';
     document.getElementById('btnClearPeriod').style.display = isHistory ? 'none' : 'inline-flex';
 
+    if (isHistory) populateHistoryControls();
+
     const advInput = document.getElementById('advanceMinutesInput');
-    const advVal = Core.normalizeAdvanceMinutes(state.config.advanceMinutes);
-    if (document.activeElement !== advInput) {
-      advInput.value = String(advVal);
-    }
-    document.getElementById('btnClearDay').style.display = isHistory ? 'none' : 'inline-flex';
+    if (document.activeElement !== advInput) advInput.value = String(ctx.advVal);
 
-    // Sync Danmaku Toggle UI
-    const danmakuOn = state.config.danmakuEnabled !== false;
-    const dmStatus = document.getElementById('danmakuStatusText');
-    const dmBtn = document.getElementById('btnToggleDanmaku');
-    dmStatus.textContent = danmakuOn ? '已開啟' : '已關閉';
-    dmStatus.style.color = danmakuOn ? '#39d353' : '#ff7b72';
-    dmBtn.textContent = danmakuOn ? '✅ 彈幕已開啟' : '⛔ 彈幕已關閉';
-    dmBtn.className = 'btn ' + (danmakuOn ? 'btn-green' : 'btn-red');
+    document.getElementById('chkDanmaku').checked = state.config.danmakuEnabled !== false;
 
-    const pInfo = Core.BELL_SCHEDULE.find(b => b.period === ctx.period);
-    const pLabel = pInfo ? `${pInfo.label} (${pInfo.examTime})` : `第${ctx.period}節`;
-    document.getElementById('liveSlotBadge').textContent = `${ctx.dateStr} ${ctx.day} · ${pLabel}（提前${advVal}分）`;
+    const pLabel = ctx.slot ? `${ctx.slot.label} (${ctx.slot.examStart}～${ctx.slot.examEnd})` : `第${ctx.period}節`;
+    document.getElementById('liveSlotBadge').textContent =
+      `${ctx.dateStr} ${ctx.day} · ${pLabel} · ${ctx.schedInfo.scheduleLabel}（提前${ctx.advVal}分）`;
 
-    const banner = document.getElementById('historyBanner');
-    banner.classList.toggle('show', isHistory);
-    if (isHistory) {
-      const hasDates = getHistoryDates().length > 0;
-      document.getElementById('historyBannerText').textContent = hasDates
-        ? `📜 歷史紀錄唯讀檢視中：${ctx.dateStr}（${ctx.day}）${pInfo ? pInfo.label : '第'+ctx.period+'節'}｜套用規則 ${Core.formatShift(ctx.rule.shift)} — 僅供查閱與匯出 CSV`
-        : '📜 歷史紀錄唯讀檢視中：本學期尚無任何歷史領卷紀錄';
-    }
-
+    // Sync shift buttons (+1 / -1 / 0)
     document.querySelectorAll('.shift-btn').forEach(btn => {
-      btn.classList.toggle('btn-active', Number(btn.dataset.shift) === Number(ctx.rule.shift));
+      btn.classList.toggle('active', Number(btn.dataset.shift) === Number(ctx.rule.shift));
     });
-    const eg = ctx.rule.examGrades || { 7: true, 8: true, 9: true };
+    // Sync grade checkboxes
     document.querySelectorAll('.grade-chk').forEach(chk => {
-      chk.checked = (eg[chk.value] !== false && eg[Number(chk.value)] !== false);
+      chk.checked = !!ctx.rule.examGrades[chk.value];
     });
-
-    // Populate teacher datalist
-    const teachers = (state.termData.meta && state.termData.meta.teachers) || [];
-    document.getElementById('teacherDatalist').innerHTML = teachers.map(t => `<option value="${t}">`).join('');
 
     renderWall(ctx);
-    renderPlanTable();
-    renderSubsTable();
   }
 
-  // Render 74-Class Status Wall
   function renderWall(ctx) {
+    const wall = document.getElementById('classWall');
     const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
     const extensions = (state.termData.meta && state.termData.meta.extensions) || {};
-    const daySubs = (state.termData.substitutes && state.termData.substitutes[ctx.dateStr]) || null;
-    const periodCheckouts = (state.termData.checkouts && state.termData.checkouts[ctx.dateStr] &&
-      (state.termData.checkouts[ctx.dateStr][String(ctx.period)] || state.termData.checkouts[ctx.dateStr][ctx.period])) || {};
-    const eg = ctx.rule.examGrades || { 7: true, 8: true, 9: true };
+    const studentCounts = (state.termData.meta && state.termData.meta.studentCounts) || {};
+    const daySubs = (state.termData.substitutes && state.termData.substitutes[ctx.dateStr]) || {};
+    const periodCheckins = (state.termData.checkins && state.termData.checkins[ctx.dateStr] &&
+      (state.termData.checkins[ctx.dateStr][String(ctx.period)] || state.termData.checkins[ctx.dateStr][ctx.period])) || {};
 
-    let totalExam = 0, selfCnt = 0, proxyCnt = 0, pendingCnt = 0;
-
-    const wall = document.getElementById('statusWall');
-    wall.innerHTML = '';
-
-    if (ctx.isHistory && !getHistoryDates().length) {
-      wall.innerHTML = `<div style="text-align:center;padding:30px;color:var(--muted);font-size:1.1rem;">本學期尚無歷史領卷紀錄</div>`;
-      document.getElementById('kpiTotal').textContent = 0;
-      document.getElementById('kpiSelf').textContent = 0;
-      document.getElementById('kpiProxy').textContent = 0;
-      document.getElementById('kpiPending').textContent = 0;
-      return;
-    }
+    let totalCnt = 0, pickedCnt = 0, pendingCnt = 0;
+    let html = '';
 
     [7, 8, 9].forEach(g => {
+      if (!ctx.rule.examGrades[g]) return;
       const n = Number(counts[g] || counts[String(g)] || 0);
-      const hasExam = eg[g] !== false && eg[String(g)] !== false;
-      const gName = g === 7 ? '七年級' : g === 8 ? '八年級' : '九年級';
+      const subj = (ctx.rule.subjects && ctx.rule.subjects[g]) ? ctx.rule.subjects[g] : '';
+      let cardsHtml = '';
 
-      const sec = document.createElement('div');
-      sec.className = 'grade-section';
-      sec.innerHTML = `<div class="grade-head"><span>${gName}（${n} 班）${hasExam ? '' : ' — 本節無考試'}</span></div>`;
-      const grid = document.createElement('div');
-      grid.className = 'class-grid';
-
-      let visibleInGrade = 0;
       for (let i = 1; i <= n; i++) {
         const code = `${g}${String(i).padStart(2, '0')}`;
-        const info = Core.resolveInvigilator({
-          targetClass: code, day: ctx.day, period: ctx.period,
-          shift: ctx.rule.shift, schedule: state.termData.schedule,
-          classCounts: counts, substitutes: daySubs
+        const res = Core.resolveInvigilator({
+          targetClass: code,
+          day: ctx.day,
+          period: ctx.period,
+          shift: ctx.rule.shift,
+          schedule: state.termData.schedule,
+          classCounts: counts,
+          substitutes: daySubs
         });
-        const chk = periodCheckouts[code] || null;
-        // 歷史模式若已有存檔紀錄，優先還原當時的監考教師姓名
-        const displayTeacher = (ctx.isHistory && chk && chk.invigilator) ? chk.invigilator : info.invigilator;
-        const isSubFlag = (ctx.isHistory && chk && chk.isSub !== undefined) ? !!chk.isSub : info.isSub;
+        const chk = periodCheckins[code] || null;
+        totalCnt++;
+        if (chk) pickedCnt++; else pendingCnt++;
+
+        if (state.onlyPending && chk) continue;
+
+        const displayTeacher = chk ? (chk.invigilator || res.invigilator) : res.invigilator;
         const extLabel = Core.getExtensionLabel(displayTeacher, extensions);
+        const sCnt = studentCounts[code] !== undefined ? `${studentCounts[code]}人` : '';
 
-        if (hasExam) {
-          totalExam++;
-          if (!chk) {
-            pendingCnt++;
-          } else if (chk.status === 'proxy') proxyCnt++;
-          else selfCnt++;
-        }
+        let cls = 'class-card';
+        if (ctx.isHistory) cls += ' readonly';
+        if (res.isSub) cls += ' is-sub';
+        let badge = '未領';
+        let metaText = res.isSub ? '🔄 正式代監考' : (sCnt ? `應到 ${sCnt}` : res.subNote);
 
-        if (state.filterPendingOnly && (!hasExam || chk)) continue;
-        visibleInGrade++;
-
-        const tile = document.createElement('div');
-        tile.className = 'cls-tile' + (ctx.isHistory ? ' readonly' : '');
-        if (!hasExam) tile.classList.add('st-noexam');
-        else if (chk) tile.classList.add(chk.status === 'proxy' ? 'st-proxy' : 'st-self');
-
-        let metaHtml = hasExam ? '尚未領取' : '無考試';
         if (chk) {
-          metaHtml = chk.status === 'proxy'
-            ? `🤝 代領：${chk.pickedBy} (${chk.timeStr})`
-            : `✅ 已領 (${chk.timeStr})`;
+          if (chk.status === 'proxy') {
+            cls += ' picked-proxy';
+            badge = '同事代領';
+            metaText = `${chk.pickedBy || '同事'} · ${chk.timeStr || ''}`;
+          } else {
+            cls += ' picked-self';
+            badge = '已領取';
+            metaText = `本人 · ${chk.timeStr || ''}`;
+          }
         }
-        const subPill = isSubFlag ? `<div class="sub-pill">代監考</div>` : '';
 
-        tile.innerHTML = `
-          <div class="cls-num">${code}</div>
-          <div class="cls-teacher">${displayTeacher}</div>
-          <div class="cls-ext" title="${extLabel}">${extLabel || ''}</div>
-          ${subPill}
-          <div class="cls-meta">${metaHtml}</div>
+        cardsHtml += `
+          <div class="${cls}" data-code="${code}">
+            <div class="cc-top">
+              <span class="cc-code">${code}</span>
+              <span class="cc-badge">${badge}</span>
+            </div>
+            <div class="cc-teacher">${escapeHtml(displayTeacher)}</div>
+            <div class="cc-ext">${escapeHtml(extLabel)}</div>
+            <div class="cc-meta">${escapeHtml(metaText)}</div>
+          </div>
         `;
-        if (!ctx.isHistory) {
-          tile.onclick = () => openClassModal(code, info, chk, ctx, extLabel);
-        }
-        grid.appendChild(tile);
       }
 
-      if (visibleInGrade > 0) {
-        sec.appendChild(grid);
-        wall.appendChild(sec);
+      if (cardsHtml) {
+        html += `
+          <div class="grade-section">
+            <div class="grade-head">
+              <div class="grade-title">
+                <span>${g === 7 ? '七年級' : g === 8 ? '八年級' : '九年級'}（${n} 班）</span>
+                ${subj ? `<span class="subj-pill">科目：${escapeHtml(subj)}</span>` : ''}
+              </div>
+            </div>
+            <div class="class-grid">${cardsHtml}</div>
+          </div>
+        `;
       }
     });
 
-    if (!wall.children.length) {
-      wall.innerHTML = `<div style="text-align:center;padding:30px;color:#39d353;font-size:1.2rem;font-weight:800;">🎉 本節所有應考班級皆已完成領卷！</div>`;
+    if (!html) {
+      html = `<div class="card" style="text-align:center;color:var(--muted);padding:32px;">
+        ${state.onlyPending ? '🎉 本節所有考試班級皆已領卷完成！' : '本節目前無考試年級。'}
+      </div>`;
     }
 
-    document.getElementById('kpiTotal').textContent = totalExam;
-    document.getElementById('kpiSelf').textContent = selfCnt;
-    document.getElementById('kpiProxy').textContent = proxyCnt;
-    document.getElementById('kpiPending').textContent = pendingCnt;
-  }
+    wall.innerHTML = html;
+    document.getElementById('statTotal').textContent = totalCnt;
+    document.getElementById('statPicked').textContent = pickedCnt;
+    document.getElementById('statPending').textContent = pendingCnt;
+    document.getElementById('statRate').textContent = totalCnt ? `${Math.round((pickedCnt / totalCnt) * 100)}%` : '0%';
 
-  // Class Quick Action Modal
-  let activeModalCtx = null;
-  function openClassModal(code, info, chk, ctx, extLabel) {
-    activeModalCtx = { code, info, ctx };
-    document.getElementById('actTitle').textContent = `${code} 班考卷領取管理`;
-    const extPart = extLabel ? `｜分機：${extLabel}` : '';
-    document.getElementById('actDesc').textContent = `應監考老師：${info.invigilator}${extPart}（${info.subNote}）`;
-    document.getElementById('actProxyInput').value = '';
-    document.getElementById('modalClassAct').classList.add('open');
-  }
-
-  function adminWriteCheckout(code, ctx, record) {
-    const termId = state.config.activeTerm || '115-1';
-    if (!state.termData.checkouts) state.termData.checkouts = {};
-    if (!state.termData.checkouts[ctx.dateStr]) state.termData.checkouts[ctx.dateStr] = {};
-    if (!state.termData.checkouts[ctx.dateStr][ctx.period]) state.termData.checkouts[ctx.dateStr][ctx.period] = {};
-    if (record) state.termData.checkouts[ctx.dateStr][ctx.period][code] = record;
-    else delete state.termData.checkouts[ctx.dateStr][ctx.period][code];
-    saveLocalCache();
-    if (db) {
-      const ref = db.ref(`terms/${termId}/checkouts/${ctx.dateStr}/${ctx.period}/${code}`);
-      if (record) ref.set(record); else ref.remove();
-    }
-    syncUIFromState();
-  }
-
-  document.getElementById('btnActSelf').onclick = () => {
-    const { code, info, ctx } = activeModalCtx;
-    adminWriteCheckout(code, ctx, {
-      status: 'self', invigilator: info.invigilator, pickedBy: info.invigilator,
-      isSub: info.isSub, origClass: info.origClass, timestamp: Date.now(), timeStr: Core.getCurrentTimeStr()
-    });
-    document.getElementById('modalClassAct').classList.remove('open');
-    toast(`已標記 ${code} 班本人領取`);
-  };
-  document.getElementById('btnActProxy').onclick = () => {
-    const pName = document.getElementById('actProxyInput').value.trim();
-    if (!pName) { toast('請輸入代領老師姓名'); return; }
-    const { code, info, ctx } = activeModalCtx;
-    adminWriteCheckout(code, ctx, {
-      status: 'proxy', invigilator: info.invigilator, pickedBy: pName,
-      isSub: info.isSub, origClass: info.origClass, timestamp: Date.now(), timeStr: Core.getCurrentTimeStr()
-    });
-    document.getElementById('modalClassAct').classList.remove('open');
-    toast(`已登記由 ${pName} 代領 ${code} 班`);
-  };
-  document.getElementById('btnActCancel').onclick = () => {
-    const { code, ctx } = activeModalCtx;
-    adminWriteCheckout(code, ctx, null);
-    document.getElementById('modalClassAct').classList.remove('open');
-    toast(`已取消 ${code} 班領卷紀錄`);
-  };
-  document.getElementById('btnActClose').onclick = () => document.getElementById('modalClassAct').classList.remove('open');
-
-  // Control Bar Events (Live vs History Read-Only)
-  document.getElementById('timeMode').onchange = (e) => {
-    state.timeMode = e.target.value;
-    if (state.timeMode === 'history') {
-      const dates = getHistoryDates();
-      if (dates.length && (!state.historyDate || !dates.includes(state.historyDate))) {
-        state.historyDate = dates[0];
-      }
-      // 預設跳到該日第一個有紀錄的節次
-      const dayObj = (state.termData.checkouts && state.termData.checkouts[state.historyDate]) || {};
-      const firstPeriod = Core.BELL_SCHEDULE.find(b => {
-        const pObj = dayObj[String(b.period)] || dayObj[b.period];
-        return pObj && Object.keys(pObj).length > 0;
+    if (!ctx.isHistory) {
+      wall.querySelectorAll('.class-card').forEach(el => {
+        el.onclick = () => openClassModal(el.dataset.code, ctx);
       });
-      if (firstPeriod) state.historyPeriod = firstPeriod.period;
     }
-    syncUIFromState();
-  };
-  document.getElementById('btnBackToLive').onclick = () => {
-    state.timeMode = 'auto';
-    syncUIFromState();
-  };
-  document.getElementById('historyDate').onchange = (e) => {
-    state.historyDate = e.target.value;
-    syncUIFromState();
-  };
-  document.getElementById('historyPeriod').onchange = (e) => {
-    state.historyPeriod = Number(e.target.value);
-    syncUIFromState();
-  };
+  }
 
-  function pushLiveRule(shiftPatch, gradesPatch) {
-    const ctx = getActiveContext();
-    const nextShift = shiftPatch !== undefined ? shiftPatch : ctx.rule.shift;
-    const nextGrades = gradesPatch !== undefined ? gradesPatch : ctx.rule.examGrades;
-    writeConfig({
-      liveOverride: { date: ctx.dateStr, period: ctx.period, shift: nextShift, examGrades: nextGrades }
+  // Class Quick Modal
+  function openClassModal(code, ctx) {
+    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const extensions = (state.termData.meta && state.termData.meta.extensions) || {};
+    const studentCounts = (state.termData.meta && state.termData.meta.studentCounts) || {};
+    const daySubs = (state.termData.substitutes && state.termData.substitutes[ctx.dateStr]) || {};
+    const res = Core.resolveInvigilator({
+      targetClass: code, day: ctx.day, period: ctx.period, shift: ctx.rule.shift,
+      schedule: state.termData.schedule, classCounts: counts, substitutes: daySubs
     });
+    const periodCheckins = (state.termData.checkins && state.termData.checkins[ctx.dateStr] &&
+      state.termData.checkins[ctx.dateStr][String(ctx.period)]) || {};
+    const chk = periodCheckins[code] || null;
+    const ext = Core.getExtensionLabel(res.invigilator, extensions);
+    const subj = (ctx.rule.subjects && ctx.rule.subjects[res.grade]) || '';
+
+    document.getElementById('mcTitle').textContent = `${code} 班 領卷狀態管理`;
+    document.getElementById('mcBody').innerHTML = `
+      <div>監考老師：<strong>${escapeHtml(res.invigilator)}</strong> ${ext ? `（${escapeHtml(ext)}）` : ''}</div>
+      <div>${escapeHtml(res.subNote)}</div>
+      ${subj ? `<div>考試科目：<strong>${escapeHtml(subj)}</strong></div>` : ''}
+      ${studentCounts[code] !== undefined ? `<div>應到人數：<strong>${studentCounts[code]} 人</strong></div>` : ''}
+      <div style="margin-top:6px;">目前狀態：<strong>${chk ? (chk.status === 'proxy' ? `同事代領（${escapeHtml(chk.pickedBy)}・${chk.timeStr}）` : `本人已領（${chk.timeStr}）`) : '尚未領卷'}</strong></div>
+    `;
+
+    const act = document.getElementById('mcActions');
+    act.innerHTML = '';
+    const refPath = `terms/${state.config.activeTerm}/checkins/${ctx.dateStr}/${ctx.period}/${code}`;
+
+    if (!chk) {
+      const b1 = document.createElement('button');
+      b1.className = 'btn btn-green';
+      b1.style.justifyContent = 'center';
+      b1.textContent = '✅ 標記為本人已領取';
+      b1.onclick = () => {
+        if (db) db.ref(refPath).set({ status: 'self', invigilator: res.invigilator, pickedBy: res.invigilator, timeStr: Core.getCurrentTimeStr(), ts: Date.now() });
+        document.getElementById('modalClass').classList.remove('open');
+        toast(`${code} 班已標記為領取`);
+      };
+      act.appendChild(b1);
+    } else {
+      const bCancel = document.createElement('button');
+      bCancel.className = 'btn btn-red';
+      bCancel.style.justifyContent = 'center';
+      bCancel.textContent = '❌ 取消領出紀錄（恢復未領）';
+      bCancel.onclick = () => {
+        if (db) db.ref(refPath).remove();
+        document.getElementById('modalClass').classList.remove('open');
+        toast(`已取消 ${code} 班領卷紀錄`);
+      };
+      act.appendChild(bCancel);
+    }
+
+    document.getElementById('modalClass').classList.add('open');
+  }
+  document.getElementById('btnCloseMc').onclick = () => document.getElementById('modalClass').classList.remove('open');
+
+  // Live Controls
+  function pushLiveRule(newShift, newGrades) {
+    const ctx = getActiveContext();
+    if (ctx.isHistory) return;
+    const ov = {
+      date: ctx.dateStr,
+      period: ctx.period,
+      shift: newShift !== undefined ? newShift : ctx.rule.shift,
+      examGrades: newGrades !== undefined ? newGrades : ctx.rule.examGrades
+    };
+    writeConfig({ liveOverride: ov });
   }
 
   document.querySelectorAll('.shift-btn').forEach(btn => {
     btn.onclick = () => {
       pushLiveRule(Number(btn.dataset.shift), undefined);
-      toast(`已切換本節全校規則為 ${Core.formatShift(btn.dataset.shift)}`);
+      toast(`本節全校位移已切為 ${Core.formatShift(btn.dataset.shift)}`);
     };
   });
   document.querySelectorAll('.grade-chk').forEach(chk => {
@@ -906,139 +1076,364 @@
   });
 
   const applyAdvanceMinutes = () => {
-    const raw = document.getElementById('advanceMinutesInput').value;
-    const n = Number(raw);
-    if (!Number.isFinite(n) || n < 5 || n > 50) {
-      toast('請輸入 5～50 之間的分鐘數');
-      return;
-    }
+    const n = Number(document.getElementById('advanceMinutesInput').value);
+    if (!Number.isFinite(n) || n < 5 || n > 50) { toast('請輸入 5～50 之間的分鐘數'); return; }
     const adv = Core.normalizeAdvanceMinutes(n);
-    document.getElementById('advanceMinutesInput').value = String(adv);
     writeConfig({ advanceMinutes: adv });
+    renderBellEditor();
     toast(`已設定考前提前 ${adv} 分鐘開放領卷（全校 iPad 同步生效）`);
   };
   document.getElementById('btnSaveAdvance').onclick = applyAdvanceMinutes;
-  document.getElementById('advanceMinutesInput').addEventListener('keydown', e => {
-    if (e.key === 'Enter') applyAdvanceMinutes();
-  });
+  document.getElementById('advanceMinutesInput').addEventListener('keydown', e => { if (e.key === 'Enter') applyAdvanceMinutes(); });
 
-  document.getElementById('btnFilterAll').onclick = () => {
-    state.filterPendingOnly = false;
-    document.getElementById('btnFilterAll').classList.add('btn-active');
-    document.getElementById('btnFilterPending').classList.remove('btn-active');
+  document.getElementById('modeSelect').onchange = e => {
+    state.mode = e.target.value;
     syncUIFromState();
   };
-  document.getElementById('btnFilterPending').onclick = () => {
-    state.filterPendingOnly = true;
-    document.getElementById('btnFilterPending').classList.add('btn-active');
-    document.getElementById('btnFilterAll').classList.remove('btn-active');
+  document.getElementById('histDateSelect').onchange = e => {
+    state.histDate = e.target.value;
     syncUIFromState();
   };
-
+  document.getElementById('histPeriodSelect').onchange = e => {
+    state.histPeriod = Number(e.target.value);
+    syncUIFromState();
+  };
+  document.getElementById('btnTogglePending').onclick = () => {
+    state.onlyPending = !state.onlyPending;
+    document.getElementById('btnTogglePending').textContent = `🔥 只看未領班級：${state.onlyPending ? '開' : '關'}`;
+    syncUIFromState();
+  };
+  document.getElementById('btnClearPeriod').onclick = () => {
+    const ctx = getActiveContext();
+    if (ctx.isHistory) return;
+    if (!confirm(`確定要清空 ${ctx.dateStr} 第 ${ctx.period} 節的所有領卷紀錄嗎？`)) return;
+    if (db) db.ref(`terms/${state.config.activeTerm}/checkins/${ctx.dateStr}/${ctx.period}`).remove();
+    toast('已清空本節紀錄');
+  };
   document.getElementById('btnExportCsv').onclick = () => {
     const ctx = getActiveContext();
-    const dayChecks = (state.termData.checkouts && state.termData.checkouts[ctx.dateStr]) || {};
-    const rows = [['日期', '節次', '班級', '狀態', '應監考老師', '實際領卷人', '是否代課', '原任課班級', '領卷時間']];
-    Object.keys(dayChecks).sort((a, b) => Number(a) - Number(b)).forEach(p => {
-      const pObj = dayChecks[p] || {};
-      Object.keys(pObj).sort().forEach(cls => {
-        const r = pObj[cls];
-        rows.push([
-          ctx.dateStr, `第${p}節`, cls,
-          r.status === 'proxy' ? '同事代領' : '本人領取',
-          r.invigilator || '', r.pickedBy || '',
-          r.isSub ? '是' : '否', r.origClass || '', r.timeStr || ''
-        ]);
+    const dayChk = (state.termData.checkins && state.termData.checkins[ctx.dateStr]) || {};
+    const rows = [['日期', '節次', '班級', '監考老師', '狀態', '實際領取人', '領取時間']];
+    Object.keys(dayChk).sort((a, b) => Number(a) - Number(b)).forEach(p => {
+      const pObj = dayChk[p] || {};
+      Object.keys(pObj).sort().forEach(code => {
+        const c = pObj[code];
+        rows.push([ctx.dateStr, `第${p}節`, code, c.invigilator || '', c.status === 'proxy' ? '同事代領' : '本人領取', c.pickedBy || '', c.timeStr || '']);
       });
     });
-    const csv = '\uFEFF' + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `領卷紀錄_${state.config.activeTerm}_${ctx.dateStr}.csv`;
+    a.download = `領卷紀錄_${ctx.dateStr}.csv`;
     a.click();
   };
 
-  document.getElementById('btnClearPeriod').onclick = () => {
-    const ctx = getActiveContext();
-    if (!confirm(`確定要清空 ${ctx.dateStr} 第${ctx.period}節 的所有領卷紀錄嗎？`)) return;
-    const termId = state.config.activeTerm || '115-1';
-    if (state.termData.checkouts && state.termData.checkouts[ctx.dateStr]) {
-      delete state.termData.checkouts[ctx.dateStr][ctx.period];
-    }
-    saveLocalCache();
-    if (db) db.ref(`terms/${termId}/checkouts/${ctx.dateStr}/${ctx.period}`).remove();
-    syncUIFromState();
-    toast('已清空本節領卷紀錄');
-  };
+  // =========================================================
+  // TAB 2: 考程與試場表設定
+  // =========================================================
+  function renderExamMetaUI() {
+    const meta = getExamMeta();
+    const hTitle = document.getElementById('metaHeaderTitle');
+    const hSub = document.getElementById('metaHeaderSubtitle');
+    if (document.activeElement !== hTitle) hTitle.value = meta.headerTitle;
+    if (document.activeElement !== hSub) hSub.value = meta.headerSubtitle;
 
-  document.getElementById('btnClearDay').onclick = () => {
-    const ctx = getActiveContext();
-    if (!confirm(`確定要清空 ${ctx.dateStr} 整天的所有領卷紀錄嗎？`)) return;
-    const termId = state.config.activeTerm || '115-1';
-    if (state.termData.checkouts) delete state.termData.checkouts[ctx.dateStr];
-    saveLocalCache();
-    if (db) db.ref(`terms/${termId}/checkouts/${ctx.dateStr}`).remove();
-    syncUIFromState();
-    toast('已清空當日所有測試紀錄');
-  };
-
-  // TAB 2: Pre-Schedule (Unified Daily Setting + Saved Dates List)
-  const planDateEl = document.getElementById('planDate');
-  planDateEl.value = Core.getTodayDateStr();
-  planDateEl.onchange = () => loadPlanFormForDate(planDateEl.value);
-
-  function extractDayPlanValues(raw) {
-    if (!raw) return { shift: 1, examGrades: { 7: true, 8: true, 9: true } };
-    if (raw.shift !== undefined || raw.examGrades !== undefined) {
-      return {
-        shift: Number(raw.shift ?? 1),
-        examGrades: raw.examGrades || { 7: true, 8: true, 9: true }
+    // Categories
+    const catWrap = document.getElementById('catListWrap');
+    catWrap.innerHTML = meta.categories.map((c, idx) => `
+      <span class="tag-chip">
+        <span>${escapeHtml(c.name)}</span>
+        <span style="font-size:0.75rem;color:${c.scheduleType === 'exam' ? '#93c5fd' : '#fcd34d'};">(${c.scheduleType === 'exam' ? '定期考作息' : '一般作息'})</span>
+        <button class="tag-del" data-del-cat="${idx}" title="刪除此類別">&times;</button>
+      </span>
+    `).join('');
+    catWrap.querySelectorAll('[data-del-cat]').forEach(btn => {
+      btn.onclick = () => {
+        const m = getExamMeta();
+        if (m.categories.length <= 1) { toast('至少須保留 1 個考試類別'); return; }
+        m.categories.splice(Number(btn.dataset.delCat), 1);
+        writeExamMeta(m);
+        toast('已刪除考試類別');
       };
-    }
-    // Fallback for legacy per-period saved plans
-    const first = raw['1'] || raw[1] || Object.values(raw)[0];
-    return {
-      shift: Number((first && first.shift) ?? 1),
-      examGrades: (first && first.examGrades) || { 7: true, 8: true, 9: true }
-    };
+    });
+
+    // Subjects
+    const subjWrap = document.getElementById('subjListWrap');
+    subjWrap.innerHTML = meta.subjects.map((s, idx) => `
+      <span class="tag-chip">
+        <span>${escapeHtml(s)}</span>
+        <button class="tag-del" data-del-subj="${idx}" title="刪除此科目">&times;</button>
+      </span>
+    `).join('');
+    subjWrap.querySelectorAll('[data-del-subj]').forEach(btn => {
+      btn.onclick = () => {
+        const m = getExamMeta();
+        m.subjects.splice(Number(btn.dataset.delSubj), 1);
+        writeExamMeta(m);
+        toast('已刪除考試科目');
+      };
+    });
+
+    // Plan category dropdown
+    const catSel = document.getElementById('planCategory');
+    const curVal = catSel.value;
+    catSel.innerHTML = meta.categories.map(c =>
+      `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}（${c.scheduleType === 'exam' ? '定期考作息' : '一般作息'}）</option>`
+    ).join('');
+    if (curVal && meta.categories.some(c => c.name === curVal)) catSel.value = curVal;
   }
 
-  function loadPlanFormForDate(dStr) {
-    const raw = state.termData.dayPlans && state.termData.dayPlans[dStr];
-    const vals = extractDayPlanValues(raw);
-    document.getElementById('planShift').value = String(vals.shift);
-    document.querySelectorAll('.plan-g').forEach(chk => {
-      chk.checked = (vals.examGrades[chk.value] !== false && vals.examGrades[Number(chk.value)] !== false);
+  document.getElementById('btnSaveHeader').onclick = () => {
+    const m = getExamMeta();
+    m.headerTitle = document.getElementById('metaHeaderTitle').value.trim() || Core.DEFAULT_EXAM_META.headerTitle;
+    m.headerSubtitle = document.getElementById('metaHeaderSubtitle').value.trim();
+    writeExamMeta(m);
+    toast('已儲存試場記錄表表頭');
+  };
+
+  document.getElementById('btnAddCat').onclick = () => {
+    const name = document.getElementById('inpNewCat').value.trim();
+    const schedType = document.getElementById('selNewCatSched').value;
+    if (!name) { toast('請輸入考試類別名稱'); return; }
+    const m = getExamMeta();
+    if (m.categories.some(c => c.name === name)) { toast('此類別已存在'); return; }
+    m.categories.push({ name, scheduleType: schedType });
+    document.getElementById('inpNewCat').value = '';
+    writeExamMeta(m);
+    toast(`已新增考試類別：${name}`);
+  };
+
+  document.getElementById('btnAddSubj').onclick = () => {
+    const name = document.getElementById('inpNewSubj').value.trim();
+    if (!name) { toast('請輸入考試科目名稱'); return; }
+    const m = getExamMeta();
+    if (m.subjects.includes(name)) { toast('此科目已存在'); return; }
+    m.subjects.push(name);
+    document.getElementById('inpNewSubj').value = '';
+    writeExamMeta(m);
+    toast(`已新增考試科目：${name}`);
+  };
+
+  // Bell Schedule Editor
+  function renderBellEditor() {
+    const meta = getExamMeta();
+    const type = state.editingSchedType;
+    const list = meta.bellSchedules[type] || Core.DEFAULT_SCHEDULES[type];
+    const adv = Core.normalizeAdvanceMinutes(state.config.advanceMinutes);
+
+    document.getElementById('btnSchedExam').className = type === 'exam' ? 'btn btn-blue btn-sm' : 'btn btn-outline btn-sm';
+    document.getElementById('btnSchedRegular').className = type === 'regular' ? 'btn btn-blue btn-sm' : 'btn btn-outline btn-sm';
+
+    const tbody = document.getElementById('bellTableBody');
+    tbody.innerHTML = list.map(s => `
+      <tr data-period="${s.period}">
+        <td><strong>${s.label}</strong></td>
+        <td><input type="time" class="inp bell-prep-start" value="${s.prepStart}" /></td>
+        <td><input type="time" class="inp bell-prep-end" value="${s.prepEnd}" /></td>
+        <td><input type="time" class="inp bell-exam-start" value="${s.examStart}" /></td>
+        <td><input type="time" class="inp bell-exam-end" value="${s.examEnd}" /></td>
+        <td style="color:#93c5fd;font-weight:700;">${Core.getSwitchTimeStr(s, adv)} 開放（提前${adv}分）</td>
+      </tr>
+    `).join('');
+  }
+  document.getElementById('btnSchedExam').onclick = () => { state.editingSchedType = 'exam'; renderBellEditor(); };
+  document.getElementById('btnSchedRegular').onclick = () => { state.editingSchedType = 'regular'; renderBellEditor(); };
+  document.getElementById('btnSaveBell').onclick = () => {
+    const m = getExamMeta();
+    const rows = Array.from(document.querySelectorAll('#bellTableBody tr'));
+    const nextList = rows.map(tr => {
+      const p = Number(tr.dataset.period);
+      const label = Core.DEFAULT_SCHEDULES.exam[p - 1].label;
+      return {
+        period: p,
+        label,
+        prepStart: tr.querySelector('.bell-prep-start').value || '08:00',
+        prepEnd: tr.querySelector('.bell-prep-end').value || '08:05',
+        examStart: tr.querySelector('.bell-exam-start').value || '08:05',
+        examEnd: tr.querySelector('.bell-exam-end').value || '08:50'
+      };
+    });
+    m.bellSchedules[state.editingSchedType] = nextList;
+    writeExamMeta(m);
+    toast(`已儲存「${state.editingSchedType === 'exam' ? '定期考作息' : '一般上課作息'}」時間表`);
+  };
+  document.getElementById('btnResetBell').onclick = () => {
+    const m = getExamMeta();
+    m.bellSchedules[state.editingSchedType] = JSON.parse(JSON.stringify(Core.DEFAULT_SCHEDULES[state.editingSchedType]));
+    writeExamMeta(m);
+    toast('已恢復預設作息時間');
+  };
+
+  // Day Plan Matrix
+  const planDateEl = document.getElementById('planDate');
+  planDateEl.value = Core.getTodayDateStr();
+
+  function renderPlanMatrix() {
+    const dateStr = planDateEl.value || Core.getTodayDateStr();
+    document.getElementById('planDayLabel').textContent = `(${Core.getDayNameFromDate(dateStr)})`;
+
+    const meta = getExamMeta();
+    const existing = (state.termData.dayPlans || {})[dateStr] || null;
+    const catSel = document.getElementById('planCategory');
+    if (existing && existing.category && meta.categories.some(c => c.name === existing.category)) {
+      catSel.value = existing.category;
+    }
+    const shiftSel = document.getElementById('planShift');
+    if (existing && existing.shift !== undefined) {
+      shiftSel.value = String(existing.shift);
+    }
+
+    const selectedCat = meta.categories.find(c => c.name === catSel.value) || meta.categories[0];
+    const schedType = selectedCat ? selectedCat.scheduleType : 'exam';
+    const slots = meta.bellSchedules[schedType] || Core.DEFAULT_SCHEDULES.exam;
+
+    const optionsHtml = ['<option value="">（無考試／留空）</option>']
+      .concat(meta.subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`))
+      .join('');
+
+    const tbody = document.getElementById('planMatrixBody');
+    tbody.innerHTML = slots.map(slot => {
+      const p = slot.period;
+      const pData = (existing && existing.periods && (existing.periods[String(p)] || existing.periods[p])) || {};
+      const timeHint = schedType === 'exam'
+        ? `預備 ${slot.prepStart} / 測驗 ${slot.examStart}～${slot.examEnd}`
+        : `測驗 ${slot.examStart}～${slot.examEnd}`;
+
+      return `
+        <tr data-period="${p}">
+          <td><strong>${slot.label}</strong><div class="muted" style="font-size:0.76rem;">${timeHint}</div></td>
+          <td><select class="sel pm-sel" data-g="7" style="width:100%;">${optionsHtml}</select></td>
+          <td><select class="sel pm-sel" data-g="8" style="width:100%;">${optionsHtml}</select></td>
+          <td><select class="sel pm-sel" data-g="9" style="width:100%;">${optionsHtml}</select></td>
+          <td><button type="button" class="btn btn-outline btn-sm btn-copy-row" title="將七年級科目複製到八、九年級">同科全填</button></td>
+        </tr>
+      `;
+    }).join('');
+
+    // Set saved values
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const p = tr.dataset.period;
+      const pData = (existing && existing.periods && (existing.periods[String(p)] || existing.periods[p])) || {};
+      [7, 8, 9].forEach(g => {
+        const sel = tr.querySelector(`select[data-g="${g}"]`);
+        const val = String(pData[String(g)] || '').trim();
+        if (val) {
+          // If subject was deleted from list later, still preserve it as an option
+          if (!Array.from(sel.options).some(o => o.value === val)) {
+            sel.add(new Option(val, val));
+          }
+          sel.value = val;
+        }
+      });
+      tr.querySelector('.btn-copy-row').onclick = () => {
+        const v7 = tr.querySelector('select[data-g="7"]').value;
+        tr.querySelector('select[data-g="8"]').value = v7;
+        tr.querySelector('select[data-g="9"]').value = v7;
+      };
     });
   }
 
-  function renderPlanTable() {
-    const dStr = planDateEl.value || Core.getTodayDateStr();
-    loadPlanFormForDate(dStr);
+  planDateEl.onchange = renderPlanMatrix;
+  document.getElementById('planCategory').onchange = () => {
+    // Update time hints without wiping current selections
+    const meta = getExamMeta();
+    const cat = meta.categories.find(c => c.name === document.getElementById('planCategory').value);
+    const schedType = cat ? cat.scheduleType : 'exam';
+    const slots = meta.bellSchedules[schedType] || Core.DEFAULT_SCHEDULES.exam;
+    document.querySelectorAll('#planMatrixBody tr').forEach(tr => {
+      const p = Number(tr.dataset.period);
+      const slot = slots.find(s => s.period === p);
+      if (slot) {
+        const hint = schedType === 'exam'
+          ? `預備 ${slot.prepStart} / 測驗 ${slot.examStart}～${slot.examEnd}`
+          : `測驗 ${slot.examStart}～${slot.examEnd}`;
+        tr.querySelector('.muted').textContent = hint;
+      }
+    });
+  };
 
+  document.getElementById('btnClearMatrix').onclick = () => {
+    document.querySelectorAll('#planMatrixBody select').forEach(s => { s.value = ''; });
+  };
+
+  document.getElementById('btnSaveDayPlan').onclick = () => {
+    const dateStr = planDateEl.value;
+    if (!dateStr) { toast('請先選擇考試日期'); return; }
+    const meta = getExamMeta();
+    const category = document.getElementById('planCategory').value;
+    const catObj = meta.categories.find(c => c.name === category);
+    const scheduleType = catObj ? catObj.scheduleType : 'exam';
+    const shift = Number(document.getElementById('planShift').value);
+
+    const periods = {};
+    document.querySelectorAll('#planMatrixBody tr').forEach(tr => {
+      const p = tr.dataset.period;
+      periods[p] = {
+        7: tr.querySelector('select[data-g="7"]').value,
+        8: tr.querySelector('select[data-g="8"]').value,
+        9: tr.querySelector('select[data-g="9"]').value
+      };
+    });
+
+    const planObj = {
+      shift,
+      category,
+      scheduleType,
+      periods,
+      updatedAt: Date.now()
+    };
+
+    if (db) {
+      db.ref(`terms/${state.config.activeTerm}/dayPlans/${dateStr}`).set(planObj);
+    }
+    toast(`已儲存 ${dateStr} 考程表（${category}・${Core.formatShift(shift)}）`);
+  };
+
+  document.getElementById('btnGoPrintDate').onclick = () => {
+    const d = planDateEl.value;
+    window.open(`print_labels.html${d ? '?date=' + encodeURIComponent(d) : ''}`, '_blank');
+  };
+
+  function renderSavedPlansList() {
     const plans = state.termData.dayPlans || {};
-    const dates = Object.keys(plans).sort().reverse();
-    const tbody = document.getElementById('savedPlansTableBody');
+    const dates = Object.keys(plans).sort();
+    const tbody = document.getElementById('savedPlansBody');
     if (!dates.length) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);">本學期尚無預排段考日期</td></tr>`;
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);">尚無已儲存的考程表</td></tr>';
       return;
     }
 
-    tbody.innerHTML = dates.map(dt => {
-      const vals = extractDayPlanValues(plans[dt]);
-      const activeG = [7, 8, 9]
-        .filter(g => vals.examGrades[g] !== false && vals.examGrades[String(g)] !== false)
-        .map(g => `${g}年級`);
-      const gText = activeG.length ? activeG.join('、') : '無考試';
+    tbody.innerHTML = dates.map(d => {
+      const p = plans[d] || {};
+      const day = Core.getDayNameFromDate(d);
+      const summaryParts = [];
+      if (p.periods) {
+        [1, 2, 3, 4, 5, 6, 7].forEach(num => {
+          const po = p.periods[String(num)] || p.periods[num] || {};
+          const s7 = po['7'] || '', s8 = po['8'] || '', s9 = po['9'] || '';
+          if (s7 || s8 || s9) {
+            if (s7 === s8 && s8 === s9) summaryParts.push(`第${num}節:${s7}`);
+            else {
+              const sub = [];
+              if (s7) sub.push(`7:${s7}`);
+              if (s8) sub.push(`8:${s8}`);
+              if (s9) sub.push(`9:${s9}`);
+              summaryParts.push(`第${num}節(${sub.join('/')})`);
+            }
+          }
+        });
+      }
       return `
         <tr>
-          <td><strong>${dt}</strong>（${Core.getDayNameFromDate(dt)}）</td>
-          <td><strong style="color:var(--orange);">${Core.formatShift(vals.shift)}</strong></td>
-          <td>${gText}</td>
+          <td><strong>${escapeHtml(d)}</strong> (${day})</td>
+          <td>${escapeHtml(p.category || '定期評量')}</td>
+          <td>${Core.formatShift(p.shift ?? 1)}</td>
+          <td style="font-size:0.84rem;color:#cbd5e1;">${escapeHtml(summaryParts.join('、') || '（未排科目）')}</td>
           <td>
-            <button class="btn" style="padding:5px 10px;" data-edit-plan="${dt}">編輯</button>
-            <button class="btn btn-red" style="padding:5px 10px;" data-del-plan="${dt}">刪除</button>
+            <button class="btn btn-blue btn-sm" data-edit-plan="${d}">編輯</button>
+            <a class="btn btn-green btn-sm" href="print_labels.html?date=${encodeURIComponent(d)}" target="_blank">列印</a>
+            <button class="btn btn-red btn-sm" data-del-plan="${d}">刪除</button>
           </td>
         </tr>
       `;
@@ -1047,238 +1442,253 @@
     tbody.querySelectorAll('[data-edit-plan]').forEach(btn => {
       btn.onclick = () => {
         planDateEl.value = btn.dataset.editPlan;
-        loadPlanFormForDate(btn.dataset.editPlan);
-        toast(`已載入 ${btn.dataset.editPlan} 規則`);
+        renderPlanMatrix();
+        planDateEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       };
     });
     tbody.querySelectorAll('[data-del-plan]').forEach(btn => {
       btn.onclick = () => {
-        const dt = btn.dataset.delPlan;
-        if (!confirm(`確定要刪除 ${dt} 的預排規則嗎？`)) return;
-        const termId = state.config.activeTerm || '115-1';
-        if (state.termData.dayPlans) delete state.termData.dayPlans[dt];
-        saveLocalCache();
-        if (db) db.ref(`terms/${termId}/dayPlans/${dt}`).remove();
-        renderPlanTable();
-        syncUIFromState();
-        toast(`已刪除 ${dt} 預排規則`);
+        const d = btn.dataset.delPlan;
+        if (!confirm(`確定刪除 ${d} 的考程表嗎？`)) return;
+        if (db) db.ref(`terms/${state.config.activeTerm}/dayPlans/${d}`).remove();
+        toast(`已刪除 ${d} 考程表`);
       };
     });
   }
 
-  document.getElementById('btnSavePlan').onclick = () => {
-    const dStr = planDateEl.value || Core.getTodayDateStr();
-    const shift = Number(document.getElementById('planShift').value);
-    const eg = { 7: true, 8: true, 9: true };
-    document.querySelectorAll('.plan-g').forEach(chk => { eg[chk.value] = chk.checked; });
-    const planObj = { shift, examGrades: eg };
-
-    const termId = state.config.activeTerm || '115-1';
-    if (!state.termData.dayPlans) state.termData.dayPlans = {};
-    state.termData.dayPlans[dStr] = planObj;
-    saveLocalCache();
-    if (db) db.ref(`terms/${termId}/dayPlans/${dStr}`).set(planObj);
-    renderPlanTable();
-    syncUIFromState();
-    toast(`已儲存 ${dStr} 全校統一預排規則（${Core.formatShift(shift)}）`);
-  };
-
-  // TAB 3: Substitutes (Teacher-based auto shift only)
+  // =========================================================
+  // TAB 3: 代課／調監考管理
+  // =========================================================
   const subDateEl = document.getElementById('subDate');
   subDateEl.value = Core.getTodayDateStr();
-  subDateEl.onchange = renderSubsTable;
 
-  function renderSubsTable() {
-    const dStr = subDateEl.value || Core.getTodayDateStr();
-    const daySubs = (state.termData.substitutes && state.termData.substitutes[dStr]) || {};
+  function renderSubList() {
+    const d = subDateEl.value || Core.getTodayDateStr();
+    const daySub = (state.termData.substitutes && state.termData.substitutes[d] && state.termData.substitutes[d].byTeacher) || {};
     const rows = [];
-
-    if (daySubs.byTeacher) {
-      Object.keys(daySubs.byTeacher).forEach(p => {
-        Object.keys(daySubs.byTeacher[p] || {}).forEach(origT => {
-          rows.push({ period: p, origT, subT: daySubs.byTeacher[p][origT] });
-        });
+    Object.keys(daySub).forEach(p => {
+      const pMap = daySub[p] || {};
+      Object.keys(pMap).forEach(origT => {
+        rows.push({ period: p, origT, newT: pMap[origT] });
       });
-    }
-
-    const tbody = document.getElementById('subsTableBody');
+    });
+    const tbody = document.getElementById('subListBody');
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);">本日尚無代課紀錄</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);">${escapeHtml(d)} 尚無代課紀錄</td></tr>`;
       return;
     }
     tbody.innerHTML = rows.map(r => `
       <tr>
-        <td>${r.period === 'ALL' ? '全天 (1～7節)' : '第' + r.period + '節'}</td>
-        <td>${r.origT}</td>
-        <td><strong style="color:var(--orange);">${r.subT}</strong></td>
-        <td><button class="btn btn-red" style="padding:5px 10px;" data-del-sub='${JSON.stringify(r)}'>刪除</button></td>
+        <td>${r.period === 'ALL' ? '全天' : `第 ${r.period} 節`}</td>
+        <td>${escapeHtml(r.origT)}</td>
+        <td><strong>${escapeHtml(r.newT)}</strong></td>
+        <td><button class="btn btn-red btn-sm" data-del-sub="${escapeHtml(r.period)}|${escapeHtml(r.origT)}">刪除</button></td>
       </tr>
     `).join('');
 
     tbody.querySelectorAll('[data-del-sub]').forEach(btn => {
       btn.onclick = () => {
-        const r = JSON.parse(btn.dataset.delSub);
-        const termId = state.config.activeTerm || '115-1';
-        if (state.termData.substitutes?.[dStr]?.byTeacher?.[r.period]) {
-          delete state.termData.substitutes[dStr].byTeacher[r.period][r.origT];
-        }
-        saveLocalCache();
-        if (db) db.ref(`terms/${termId}/substitutes/${dStr}/byTeacher/${r.period}/${r.origT}`).remove();
-        renderSubsTable();
-        syncUIFromState();
+        const [p, origT] = btn.dataset.delSub.split('|');
+        if (db) db.ref(`terms/${state.config.activeTerm}/substitutes/${d}/byTeacher/${p}/${origT}`).remove();
         toast('已刪除代課紀錄');
       };
     });
   }
 
-  document.getElementById('btnAddSubA').onclick = () => {
-    const dStr = subDateEl.value || Core.getTodayDateStr();
-    const period = document.getElementById('subModeAPeriod').value;
-    const origT = document.getElementById('subOrigTeacher').value.trim();
-    const newT = document.getElementById('subNewTeacherA').value.trim();
-    if (!origT || !newT) { toast('請填寫請假老師與代課老師姓名'); return; }
-    const termId = state.config.activeTerm || '115-1';
-    if (!state.termData.substitutes) state.termData.substitutes = {};
-    if (!state.termData.substitutes[dStr]) state.termData.substitutes[dStr] = {};
-    if (!state.termData.substitutes[dStr].byTeacher) state.termData.substitutes[dStr].byTeacher = {};
-    if (!state.termData.substitutes[dStr].byTeacher[period]) state.termData.substitutes[dStr].byTeacher[period] = {};
-    state.termData.substitutes[dStr].byTeacher[period][origT] = newT;
-    saveLocalCache();
-    if (db) db.ref(`terms/${termId}/substitutes/${dStr}/byTeacher/${period}/${origT}`).set(newT);
+  subDateEl.onchange = renderSubList;
+  document.getElementById('btnAddSub').onclick = () => {
+    const d = subDateEl.value;
+    const p = document.getElementById('subPeriod').value;
+    const origT = document.getElementById('subOrigTeacher').value.trim().replace(/[.#$\[\]\/]/g, '');
+    const newT = document.getElementById('subNewTeacher').value.trim();
+    if (!d || !origT || !newT) { toast('請填寫日期、請假老師與代監考老師'); return; }
+    if (db) db.ref(`terms/${state.config.activeTerm}/substitutes/${d}/byTeacher/${p}/${origT}`).set(newT);
     document.getElementById('subOrigTeacher').value = '';
-    document.getElementById('subNewTeacherA').value = '';
-    renderSubsTable(); syncUIFromState();
-    toast(`已新增代課：${origT} → ${newT}`);
+    document.getElementById('subNewTeacher').value = '';
+    toast(`已新增 ${d} 代課：${origT} → ${newT}`);
   };
 
-  // TAB 4: Term, CSV Import, PIN & Danmaku Toggle
-  document.getElementById('headerTermSelect').onchange = (e) => {
-    const termId = e.target.value;
-    writeConfig({ activeTerm: termId });
-    if (db) bindTerm(termId);
-    toast(`已切換全校學期為 ${termId}`);
-  };
+  // =========================================================
+  // TAB 4: 學期、課表、分機、學生人數、彈幕與 PIN
+  // =========================================================
+  function readFileAutoEncoding(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const buf = new Uint8Array(reader.result);
+        let text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+        if (text.includes('\uFFFD')) {
+          try { text = new TextDecoder('big5').decode(buf); } catch (e) {}
+        }
+        resolve(text);
+      };
+      reader.onerror = reject;
+      reader.readAsArrayBuffer(file);
+    });
+  }
 
   document.getElementById('btnCreateTerm').onclick = () => {
-    const t = document.getElementById('newTermInput').value.trim();
-    if (!t || /[.#$\[\]\/]/.test(t)) { toast('學期代碼不可含特殊字元（建議如 115-1）'); return; }
-    if (!state.termsList.includes(t)) state.termsList.unshift(t);
+    const code = document.getElementById('newTermInput').value.trim().replace(/[.#$\[\]\/]/g, '');
+    if (!code) { toast('請輸入學期代碼（如 115-2）'); return; }
+    if (db) db.ref(`terms/${code}/meta/createdAt`).set(Date.now());
+    writeConfig({ activeTerm: code, liveOverride: null });
+    bindTerm(code);
     document.getElementById('newTermInput').value = '';
-    writeConfig({ activeTerm: t });
-    if (db) bindTerm(t);
-    toast(`已建立並切換至學期 ${t}`);
+    toast(`已建立並切換至學期 ${code}`);
   };
 
-  document.getElementById('csvFileInput').onchange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        let text = new TextDecoder('utf-8').decode(reader.result);
-        if (!text.includes('週次') || !text.includes('教師姓名')) {
-          text = new TextDecoder('big5').decode(reader.result);
-        }
-        const parsed = Core.parseSTCCsv(text);
-        state.parsedCsv = parsed;
-        document.getElementById('csvPreviewBox').innerHTML = `
-          <div style="color:#39d353;font-weight:700;">
-            ✅ 解析成功！共 ${parsed.rowCount} 筆課表、${parsed.teachers.length} 位教師<br/>
-            班級數：七年級 ${parsed.classCounts[7]} 班 ／ 八年級 ${parsed.classCounts[8]} 班 ／ 九年級 ${parsed.classCounts[9]} 班
+  document.getElementById('btnImportStc').onclick = async () => {
+    const file = document.getElementById('stcFileInput').files[0];
+    if (!file) { toast('請先選擇 STC_配課表.csv'); return; }
+    try {
+      const text = await readFileAutoEncoding(file);
+      const parsed = Core.parseSTCCsv(text);
+      const term = state.config.activeTerm;
+      if (db) {
+        await db.ref(`terms/${term}/schedule`).set(parsed.schedule);
+        await db.ref(`terms/${term}/meta`).update({
+          classCounts: parsed.classCounts,
+          teachers: parsed.teachers,
+          rowCount: parsed.rowCount,
+          updatedAt: Date.now()
+        });
+      }
+      toast(`成功匯入 ${parsed.rowCount} 筆課表（${parsed.teachers.length} 位教師）`);
+    } catch (err) {
+      toast('匯入失敗：' + err.message);
+    }
+  };
+
+  document.getElementById('btnImportExt').onclick = async () => {
+    const file = document.getElementById('extFileInput').files[0];
+    if (!file) { toast('請先選擇 分機.csv'); return; }
+    try {
+      const text = await readFileAutoEncoding(file);
+      const parsed = Core.parseExtensionsCsv(text);
+      if (db) {
+        await db.ref(`terms/${state.config.activeTerm}/meta/extensions`).set(parsed.extensions);
+      }
+      toast(`成功匯入 ${parsed.count} 筆教師分機資料`);
+    } catch (err) {
+      toast('匯入失敗：' + err.message);
+    }
+  };
+
+  // all.xlsx local student count parser + 74-class manual editor
+  document.getElementById('btnImportXlsx').onclick = async () => {
+    const file = document.getElementById('xlsxFileInput').files[0];
+    if (!file) { toast('請先選擇 all.xlsx 檔案'); return; }
+    if (typeof XLSX === 'undefined') { toast('Excel 解析元件尚未載入完成，請稍後再試'); return; }
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      let rows = [];
+      if (wb.SheetNames.includes('Worksheet')) {
+        rows = XLSX.utils.sheet_to_json(wb.Sheets['Worksheet'], { defval: '' });
+      } else if (['7', '8', '9'].every(s => wb.SheetNames.includes(s))) {
+        ['7', '8', '9'].forEach(s => {
+          rows = rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[s], { defval: '' }));
+        });
+      } else {
+        rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      }
+
+      const parsed = Core.parseStudentCountsFromJson(rows);
+      if (db) {
+        await db.ref(`terms/${state.config.activeTerm}/meta/studentCounts`).set(parsed.studentCounts);
+      }
+      toast(`本機統計完成：共 ${parsed.classCount} 班、${parsed.totalStudents} 人（僅存各班人數，個資未上傳）`);
+    } catch (err) {
+      toast('解析失敗：' + err.message);
+    }
+  };
+
+  function renderStudentCountsEditor() {
+    const wrap = document.getElementById('studentCountsEditor');
+    const classCounts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const studentCounts = (state.termData.meta && state.termData.meta.studentCounts) || {};
+
+    let totalStudents = 0;
+    let filledClasses = 0;
+    let html = '';
+
+    [7, 8, 9].forEach(g => {
+      const n = Number(classCounts[g] || classCounts[String(g)] || 0);
+      let gTotal = 0;
+      let itemsHtml = '';
+      for (let i = 1; i <= n; i++) {
+        const code = `${g}${String(i).padStart(2, '0')}`;
+        const val = studentCounts[code] !== undefined ? Number(studentCounts[code]) : '';
+        if (val !== '') { gTotal += val; totalStudents += val; filledClasses++; }
+        itemsHtml += `
+          <div class="sc-item">
+            <span>${code}</span>
+            <input type="number" min="0" max="99" class="sc-inp" data-code="${code}" value="${val}" placeholder="-" />
           </div>
         `;
-        document.getElementById('btnUploadCsv').disabled = false;
-      } catch (err) {
-        state.parsedCsv = null;
-        document.getElementById('csvPreviewBox').innerHTML = `<div style="color:var(--red);">❌ 解析失敗：${err.message}</div>`;
-        document.getElementById('btnUploadCsv').disabled = true;
       }
-    };
-    reader.readAsArrayBuffer(file);
-  };
-
-  document.getElementById('btnUploadCsv').onclick = () => {
-    if (!state.parsedCsv) return;
-    const termId = state.config.activeTerm || '115-1';
-    const existingExt = (state.termData.meta && state.termData.meta.extensions) || {};
-    const meta = {
-      name: termId,
-      updatedAt: Date.now(),
-      classCounts: state.parsedCsv.classCounts,
-      teachers: state.parsedCsv.teachers,
-      extensions: existingExt
-    };
-    state.termData.meta = meta;
-    state.termData.schedule = state.parsedCsv.schedule;
-    saveLocalCache();
-    if (db) {
-      db.ref(`terms/${termId}/meta`).set(meta);
-      db.ref(`terms/${termId}/schedule`).set(state.parsedCsv.schedule);
-    }
-    syncUIFromState();
-    toast(`☁️ 已成功匯入 ${termId} 學期課表！`);
-  };
-
-  // Extension CSV Import (UTF-8 / Big5 auto-detect)
-  document.getElementById('extCsvFileInput').onchange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        let text = new TextDecoder('utf-8').decode(reader.result);
-        if (!text.includes('分機') || !text.includes('姓名')) {
-          text = new TextDecoder('big5').decode(reader.result);
-        }
-        const parsed = Core.parseExtensionsCsv(text);
-        state.parsedExtCsv = parsed;
-        document.getElementById('extCsvPreviewBox').innerHTML = `
-          <div style="color:#39d353;font-weight:700;">
-            ✅ 解析成功！共 ${parsed.count} 筆教師辦公室／分機資料
+      html += `
+        <div style="margin-top:12px;">
+          <div style="font-weight:700;font-size:0.9rem;color:#cbd5e1;">
+            ${g === 7 ? '七年級' : g === 8 ? '八年級' : '九年級'}（${n} 班，合計 ${gTotal} 人）
           </div>
-        `;
-        document.getElementById('btnUploadExtCsv').disabled = false;
-      } catch (err) {
-        state.parsedExtCsv = null;
-        document.getElementById('extCsvPreviewBox').innerHTML = `<div style="color:var(--red);">❌ 解析失敗：${err.message}</div>`;
-        document.getElementById('btnUploadExtCsv').disabled = true;
+          <div class="sc-grid">${itemsHtml}</div>
+        </div>
+      `;
+    });
+
+    wrap.innerHTML = html;
+    document.getElementById('studentCountSummary').textContent =
+      filledClasses ? `已設定 ${filledClasses} 班・全校共 ${totalStudents} 人` : '尚未匯入人數';
+  }
+
+  document.getElementById('btnSaveManualCounts').onclick = () => {
+    const out = {};
+    let total = 0, cnt = 0;
+    document.querySelectorAll('.sc-inp').forEach(inp => {
+      const raw = inp.value.trim();
+      if (raw !== '') {
+        const v = Math.max(0, parseInt(raw, 10) || 0);
+        out[inp.dataset.code] = v;
+        total += v;
+        cnt++;
       }
-    };
-    reader.readAsArrayBuffer(file);
+    });
+    if (db) {
+      db.ref(`terms/${state.config.activeTerm}/meta/studentCounts`).set(out);
+    }
+    toast(`已儲存 ${cnt} 班應到人數（全校共 ${total} 人）`);
   };
 
-  document.getElementById('btnUploadExtCsv').onclick = () => {
-    if (!state.parsedExtCsv) return;
-    const termId = state.config.activeTerm || '115-1';
-    if (!state.termData.meta) state.termData.meta = { classCounts: Core.DEFAULT_CLASS_COUNTS, teachers: [] };
-    state.termData.meta.extensions = state.parsedExtCsv.extensions;
-    saveLocalCache();
-    if (db) {
-      db.ref(`terms/${termId}/meta/extensions`).set(state.parsedExtCsv.extensions);
-    }
-    syncUIFromState();
-    toast(`☁️ 已成功匯入 ${state.parsedExtCsv.count} 筆教師分機表！`);
+  function renderSetupStatus() {
+    const m = state.termData.meta || {};
+    const c = m.classCounts || Core.DEFAULT_CLASS_COUNTS;
+    document.getElementById('stcStatus').textContent = m.rowCount
+      ? `目前已匯入：${m.rowCount} 筆課表｜七年級 ${c[7]||0} 班、八年級 ${c[8]||0} 班、九年級 ${c[9]||0} 班`
+      : '目前尚未匯入本學期 STC 課表';
+    const extCnt = m.extensions ? Object.keys(m.extensions).length : 0;
+    document.getElementById('extStatus').textContent = extCnt
+      ? `目前已匯入：${extCnt} 位教師分機資料`
+      : '尚未匯入教師分機表';
+  }
+
+  document.getElementById('chkDanmaku').onchange = e => {
+    writeConfig({ danmakuEnabled: e.target.checked });
+    toast(`已${e.target.checked ? '開啟' : '關閉'} iPad 掃描站直播彈幕特效`);
   };
 
   document.getElementById('btnSavePin').onclick = () => {
-    const p = document.getElementById('newPinInput').value.trim();
-    if (!/^\d{4,6}$/.test(p)) { toast('請輸入 4～6 位數字 PIN 碼'); return; }
-    writeConfig({ pin: p });
+    const pin = document.getElementById('newPinInput').value.trim();
+    if (!/^\d{4,6}$/.test(pin)) { toast('PIN 碼請輸入 4～6 位數字'); return; }
+    writeConfig({ pin });
     document.getElementById('newPinInput').value = '';
-    toast('已更新管理 PIN 碼');
+    toast('管理後台 PIN 碼已更新');
   };
 
-  document.getElementById('btnToggleDanmaku').onclick = () => {
-    const next = !(state.config.danmakuEnabled !== false);
-    writeConfig({ danmakuEnabled: next });
-    toast(next ? '已開啟 iPad 掃描站直播彈幕特效' : '已關閉 iPad 掃描站直播彈幕特效');
-  };
-
+  // Auto-refresh clock every 30s
   setInterval(() => {
-    if (state.timeMode === 'auto') syncUIFromState();
-  }, 15000);
-
-  initSync();
+    if (state.unlocked && state.mode === 'live') syncUIFromState();
+  }, 30000);
 })();
 </script>
 </body>
