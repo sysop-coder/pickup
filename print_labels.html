@@ -67,8 +67,9 @@
 
   /* 預覽容器 */
   .preview-wrap {
-    padding: 20px 0 40px;
+    padding: 20px 12px 40px;
     display: flex; flex-direction: column; align-items: center; gap: 18px;
+    overflow-x: auto;
   }
   .empty-state {
     background: #fff; color: #1e293b; border-radius: 12px;
@@ -78,18 +79,19 @@
   }
   .empty-state h2 { font-size: 1.2rem; margin-bottom: 10px; color: #0f172a; }
 
-  /* A4 直向頁面（一頁上下各 1 張 = 2 張試場記錄表） */
+  /* A4 橫向頁面（297mm × 210mm，左右各 1 張 = 2 張試場記錄表） */
   .a4-page {
-    width: 210mm;
-    height: 297mm;
+    width: 297mm;
+    height: 210mm;
     background: #ffffff;
     color: #000000;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     box-shadow: 0 8px 28px rgba(0,0,0,0.45);
     overflow: hidden;
     page-break-after: always;
     break-after: page;
+    flex-shrink: 0;
   }
   .a4-page:last-child {
     page-break-after: auto;
@@ -97,42 +99,48 @@
   }
 
   .sheet-slot {
-    width: 210mm;
-    height: 148.5mm;
-    padding: 7.5mm 11mm 6.5mm;
+    width: 148.5mm;
+    height: 210mm;
+    padding: 9mm 8mm 8mm;
     display: flex;
     flex-direction: column;
     position: relative;
     overflow: hidden;
   }
-  .sheet-slot.top-slot {
-    border-bottom: 0.6pt dashed #666666;
+  .sheet-slot.left-slot {
+    border-right: 0.6pt dashed #666666;
   }
 
   /* 試場記錄表主體（純黑字與框線） */
   .sheet-head {
     display: flex;
-    align-items: baseline;
-    justify-content: center;
-    position: relative;
+    flex-direction: column;
+    align-items: center;
     margin-bottom: 3.5mm;
     color: #000000;
+    gap: 1.2mm;
+  }
+  .sheet-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.25;
   }
   .sheet-title {
-    font-size: 16.5pt;
+    font-size: 14.5pt;
     font-weight: 900;
-    letter-spacing: 0.5pt;
-    text-align: center;
+    letter-spacing: 0.3pt;
   }
   .sheet-sub {
-    font-size: 12.5pt;
+    font-size: 11pt;
     font-weight: 700;
-    margin-left: 4pt;
+    margin-left: 3pt;
   }
   .sheet-meta-tag {
-    position: absolute;
-    right: 0;
-    bottom: 0;
+    width: 100%;
+    text-align: right;
     font-size: 8.5pt;
     font-weight: 700;
     font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
@@ -149,25 +157,25 @@
   }
   table.record-table td {
     border: 1pt solid #000000;
-    padding: 2.5mm 3.5mm;
+    padding: 2.5mm 3mm;
     vertical-align: middle;
     color: #000000;
   }
 
   /* 列 1 & 列 2：班級 + 監考老師 + QR Code */
   .cell-class {
-    font-size: 24pt;
+    font-size: 21.5pt;
     font-weight: 900;
-    letter-spacing: 1.5pt;
+    letter-spacing: 1pt;
     text-align: center;
-    padding: 2mm 3mm !important;
-    height: 17mm;
+    padding: 2.5mm 2mm !important;
+    height: 20mm;
   }
   .cell-invigilator {
-    font-size: 15.5pt;
+    font-size: 14pt;
     font-weight: 800;
-    padding: 2mm 4mm !important;
-    height: 13mm;
+    padding: 2.5mm 3.5mm !important;
+    height: 17mm;
   }
   .cell-qr {
     text-align: center;
@@ -180,17 +188,17 @@
     align-items: center;
     justify-content: center;
     background: #ffffff;
-    padding: 1.2mm;
+    padding: 1.5mm;
   }
   .qr-box img, .qr-box canvas {
     display: block;
-    width: 24mm !important;
-    height: 24mm !important;
+    width: 26mm !important;
+    height: 26mm !important;
   }
   .qr-code-text {
-    font-size: 8pt;
+    font-size: 8.5pt;
     font-weight: 700;
-    margin-top: 0.8mm;
+    margin-top: 1mm;
     font-family: "Arial", sans-serif;
     letter-spacing: 1pt;
     color: #000000;
@@ -198,67 +206,69 @@
 
   /* 列 3：請務必簽名 | 監考老師簽名&違規事件 | 考試類別&考試科目 */
   .cell-must-sign {
-    font-size: 13.5pt;
+    font-size: 13pt;
     font-weight: 900;
     text-align: center;
-    line-height: 1.5;
+    line-height: 1.65;
   }
   .cell-sign-area {
     vertical-align: top !important;
-    font-size: 12pt;
+    font-size: 11.5pt;
     font-weight: 800;
     line-height: 1.6;
-    height: 36mm;
+    height: 60mm;
   }
   .sign-block {
-    min-height: 17mm;
+    min-height: 28mm;
   }
   .violation-block {
     border-top: 0.6pt dashed #000000;
-    padding-top: 1.5mm;
-    margin-top: 1mm;
+    padding-top: 2mm;
+    margin-top: 1.5mm;
   }
   .cell-cat-subj {
     vertical-align: top !important;
-    font-size: 11.5pt;
+    font-size: 11pt;
     font-weight: 800;
-    line-height: 1.45;
+    line-height: 1.5;
   }
   .cat-list {
     display: flex;
     flex-direction: column;
-    gap: 0.6mm;
-    margin-left: 3mm;
-    margin-bottom: 2.5mm;
-    font-size: 11pt;
+    gap: 1.2mm;
+    margin-left: 2mm;
+    margin-top: 1mm;
+    margin-bottom: 3.5mm;
+    font-size: 10.8pt;
   }
   .subj-line {
     border-top: 0.6pt dashed #000000;
-    padding-top: 1.5mm;
-    font-size: 12pt;
+    padding-top: 2.5mm;
+    font-size: 11.5pt;
     display: flex;
-    align-items: baseline;
-    gap: 4pt;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 1.5mm;
   }
   .subj-val {
-    font-size: 15.5pt;
+    font-size: 16pt;
     font-weight: 900;
     letter-spacing: 1pt;
+    text-align: center;
+    padding-top: 1mm;
   }
 
   /* 列 4：應到實到實收 | 缺席座號 */
   .cell-counts {
     font-size: 12.5pt;
     font-weight: 800;
-    line-height: 1.85;
-    height: 29mm;
+    line-height: 2.25;
+    height: 45mm;
   }
   .count-line {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    max-width: 56mm;
+    max-width: 58mm;
   }
   .count-num {
     display: inline-block;
@@ -269,7 +279,7 @@
   }
   .cell-absent {
     vertical-align: top !important;
-    font-size: 12.5pt;
+    font-size: 12pt;
     font-weight: 800;
   }
 
@@ -277,18 +287,20 @@
   .cell-notes {
     font-size: 10.5pt;
     font-weight: 800;
-    line-height: 1.45;
-    padding: 2mm 3.5mm !important;
+    line-height: 1.65;
+    padding: 3mm 3.5mm !important;
+    height: 26mm;
   }
 
-  /* 列印專用規則 */
+  /* 列印專用規則：A4 橫向 */
   @page {
-    size: A4 portrait;
+    size: A4 landscape;
     margin: 0;
   }
   @media print {
     html, body {
-      width: 210mm;
+      width: 297mm;
+      height: 210mm;
       background: #ffffff !important;
       color: #000000 !important;
       -webkit-print-color-adjust: exact;
@@ -299,13 +311,14 @@
       padding: 0 !important;
       gap: 0 !important;
       display: block !important;
+      overflow: visible !important;
     }
     .a4-page {
       box-shadow: none !important;
       margin: 0 !important;
     }
-    .sheet-slot.top-slot {
-      border-bottom: 0.5pt dashed #888888;
+    .sheet-slot.left-slot {
+      border-right: 0.5pt dashed #888888;
     }
   }
 </style>
@@ -315,7 +328,7 @@
 <div class="toolbar">
   <div class="toolbar-row">
     <div class="toolbar-title">
-      <span>🖨️ 試場記錄表批次列印系統（A4 一頁 2 張・純黑字・內嵌 QR Code）</span>
+      <span>🖨️ 試場記錄表批次列印系統（A4 橫向左右各 1 張・純黑字・內嵌 QR Code）</span>
     </div>
     <span id="summaryPill" class="status-pill">載入資料中...</span>
     <button id="btnPrint" class="btn btn-green">🖨️ 開始列印 / 另存 PDF</button>
@@ -516,15 +529,17 @@
 
     return `
       <div class="sheet-head">
-        <span class="sheet-title">${escapeHtml(headerTitle)}</span>
-        ${headerSubtitle ? `<span class="sheet-sub">${escapeHtml(headerSubtitle)}</span>` : ''}
-        <span class="sheet-meta-tag">${escapeHtml(metaTag)}</span>
+        <div class="sheet-title-row">
+          <span class="sheet-title">${escapeHtml(headerTitle)}</span>
+          ${headerSubtitle ? `<span class="sheet-sub">${escapeHtml(headerSubtitle)}</span>` : ''}
+        </div>
+        <div class="sheet-meta-tag">${escapeHtml(metaTag)}</div>
       </div>
       <table class="record-table">
         <colgroup>
-          <col style="width: 19%;" />
+          <col style="width: 18%;" />
           <col style="width: 42%;" />
-          <col style="width: 39%;" />
+          <col style="width: 40%;" />
         </colgroup>
         <tr>
           <td colspan="2" class="cell-class">${escapeHtml(classTitle)}</td>
@@ -600,7 +615,7 @@
       ? [7, 8, 9]
       : [Number(state.selectedGrade)];
 
-    // 依節次分組產生待印卡片（不同節次之間強制換新 A4 頁）
+    // 依節次分組產生待印卡片（不同節次之間強制換新 A4 橫向頁）
     const periodGroups = [];
     let totalSheets = 0;
 
@@ -616,7 +631,6 @@
       const groupItems = [];
 
       targetGrades.forEach(grade => {
-        // 若該日期有考程表 periods，該年級該節留空則跳過（不印無考試的班級）
         const subject = (rule.subjects && rule.subjects[grade]) ? rule.subjects[grade] : '';
         if (dayPlan && dayPlan.periods && !subject) {
           return;
@@ -680,7 +694,7 @@
       return;
     }
 
-    // 產生 A4 頁面（順號排列：2 張一頁，不同節次強制換頁）
+    // 產生 A4 橫向頁面（順號排列：左 1 張、右 1 張，不同節次強制換頁）
     const qrTasks = [];
     let pagesHtml = '';
     let pageCount = 0;
@@ -690,21 +704,21 @@
       const items = group.items;
       for (let i = 0; i < items.length; i += 2) {
         pageCount++;
-        const topItem = items[i];
-        const botItem = items[i + 1] || null;
-        const topQrId = `qr_${++uid}`;
-        const botQrId = botItem ? `qr_${++uid}` : null;
+        const leftItem = items[i];
+        const rightItem = items[i + 1] || null;
+        const leftQrId = `qr_${++uid}`;
+        const rightQrId = rightItem ? `qr_${++uid}` : null;
 
-        qrTasks.push({ id: topQrId, text: topItem.classCode });
-        if (botItem) qrTasks.push({ id: botQrId, text: botItem.classCode });
+        qrTasks.push({ id: leftQrId, text: leftItem.classCode });
+        if (rightItem) qrTasks.push({ id: rightQrId, text: rightItem.classCode });
 
         pagesHtml += `
           <div class="a4-page">
-            <div class="sheet-slot top-slot">
-              ${buildSheetHtml(topItem, topQrId)}
+            <div class="sheet-slot left-slot">
+              ${buildSheetHtml(leftItem, leftQrId)}
             </div>
-            <div class="sheet-slot bottom-slot">
-              ${botItem ? buildSheetHtml(botItem, botQrId) : ''}
+            <div class="sheet-slot right-slot">
+              ${rightItem ? buildSheetHtml(rightItem, rightQrId) : ''}
             </div>
           </div>
         `;
@@ -712,7 +726,7 @@
     });
 
     wrap.innerHTML = pagesHtml;
-    summaryPill.textContent = `共 ${totalSheets} 張記錄表（${pageCount} 張 A4）`;
+    summaryPill.textContent = `共 ${totalSheets} 張記錄表（${pageCount} 張 A4 橫向）`;
 
     // 繪製純黑高容錯 QR Code
     qrTasks.forEach(t => {
