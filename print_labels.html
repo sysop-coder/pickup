@@ -277,30 +277,36 @@
     letter-spacing: 1pt;
   }
 
-  /* 中段右下格（列 4 右欄）：應到 / 實到 / 實收張數 / 缺席座號 */
+  /* 中段右下格（列 4 右欄）：應到 / 實到 / 實收張數 / 缺席座號（每行間隔一個空段落） */
   .cell-counts-absent {
     vertical-align: top !important;
-    font-size: 11.2pt;
+    font-size: 12pt;
     font-weight: 800;
-    line-height: 1.75;
-    padding: 2.2mm 2.8mm !important;
+    line-height: 1.35;
+    padding: 2.5mm 3mm 3mm !important;
     height: 52mm;
+  }
+  .counts-stack {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 45mm;
   }
   .count-line {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    max-width: 46mm;
+    max-width: 48mm;
   }
   .count-num {
     display: inline-block;
     min-width: 12mm;
     text-align: center;
-    font-size: 13pt;
+    font-size: 13.5pt;
     font-weight: 900;
   }
   .absent-line {
-    margin-top: 1mm;
+    margin-top: 0;
   }
 
   /* 列 5：底部全寬注意事項 */
@@ -617,10 +623,12 @@
         </tr>
         <tr>
           <td class="cell-counts-absent">
-            <div class="count-line"><span>應到：</span><span><span class="count-num">${escapeHtml(countDisplay)}</span>人</span></div>
-            <div class="count-line"><span>實到：</span><span><span class="count-num"></span>人</span></div>
-            <div class="count-line"><span>實收張數：</span><span><span class="count-num"></span>張</span></div>
-            <div class="absent-line">缺席座號：</div>
+            <div class="counts-stack">
+              <div class="count-line"><span>應到：</span><span><span class="count-num">${escapeHtml(countDisplay)}</span>人</span></div>
+              <div class="count-line"><span>實到：</span><span><span class="count-num"></span>人</span></div>
+              <div class="count-line"><span>實收張數：</span><span><span class="count-num"></span>張</span></div>
+              <div class="absent-line">缺席座號：</div>
+            </div>
           </td>
         </tr>
         <tr>
