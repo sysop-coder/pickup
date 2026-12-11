@@ -1,5 +1,5 @@
 /**
- * 臺中市立豐東國民中學 — 定期考領卷防呆系統
+ * 臺中市立豐東國民中學 — 定期考領卷防呆與試場記錄表整合系統 (v10)
  * 共用設定檔與核心運算模組 (firebase-config.js)
  */
 
@@ -14,17 +14,46 @@ window.FIREBASE_CONFIG = {
 };
 
 window.ExamCore = (function () {
-  // 段考作息表（第一～七節，不含第八節；依「考前固定提前 M 分鐘」自動切換）
   const DEFAULT_ADVANCE_MINUTES = 35;
-  const BELL_SCHEDULE = [
-    { period: 1, label: '第一節', examStart: '08:20', examTime: '08:20～09:05' },
-    { period: 2, label: '第二節', examStart: '09:15', examTime: '09:15～10:00' },
-    { period: 3, label: '第三節', examStart: '10:10', examTime: '10:10～10:55' },
-    { period: 4, label: '第四節', examStart: '11:05', examTime: '11:05～11:50' },
-    { period: 5, label: '第五節', examStart: '13:15', examTime: '13:15～14:00' },
-    { period: 6, label: '第六節', examStart: '14:10', examTime: '14:10～14:55' },
-    { period: 7, label: '第七節', examStart: '15:10', examTime: '15:10～15:55' }
-  ];
+
+  // 兩套預設作息時間表（定期考作息含預備時間；一般上課作息無預備時間）
+  const DEFAULT_SCHEDULES = {
+    exam: [
+      { period: 1, label: '第一節', prepStart: '08:00', prepEnd: '08:05', examStart: '08:05', examEnd: '08:50' },
+      { period: 2, label: '第二節', prepStart: '09:00', prepEnd: '09:05', examStart: '09:05', examEnd: '09:50' },
+      { period: 3, label: '第三節', prepStart: '10:00', prepEnd: '10:05', examStart: '10:05', examEnd: '10:50' },
+      { period: 4, label: '第四節', prepStart: '11:00', prepEnd: '11:05', examStart: '11:05', examEnd: '11:50' },
+      { period: 5, label: '第五節', prepStart: '13:05', prepEnd: '13:10', examStart: '13:10', examEnd: '13:55' },
+      { period: 6, label: '第六節', prepStart: '14:05', prepEnd: '14:10', examStart: '14:10', examEnd: '14:55' },
+      { period: 7, label: '第七節', prepStart: '15:05', prepEnd: '15:10', examStart: '15:10', examEnd: '15:55' }
+    ],
+    regular: [
+      { period: 1, label: '第一節', prepStart: '08:20', prepEnd: '08:20', examStart: '08:20', examEnd: '09:05' },
+      { period: 2, label: '第二節', prepStart: '09:15', prepEnd: '09:15', examStart: '09:15', examEnd: '10:00' },
+      { period: 3, label: '第三節', prepStart: '10:10', prepEnd: '10:10', examStart: '10:10', examEnd: '10:55' },
+      { period: 4, label: '第四節', prepStart: '11:05', prepEnd: '11:05', examStart: '11:05', examEnd: '11:50' },
+      { period: 5, label: '第五節', prepStart: '13:15', prepEnd: '13:15', examStart: '13:15', examEnd: '14:00' },
+      { period: 6, label: '第六節', prepStart: '14:10', prepEnd: '14:10', examStart: '14:10', examEnd: '14:55' },
+      { period: 7, label: '第七節', prepStart: '15:10', prepEnd: '15:10', examStart: '15:10', examEnd: '15:55' }
+    ]
+  };
+
+  // 向後相容常數
+  const BELL_SCHEDULE = DEFAULT_SCHEDULES.regular;
+
+  const DEFAULT_EXAM_META = {
+    headerTitle: '115學年度第1學期試場記錄表',
+    headerSubtitle: '(第2次定期考)',
+    categories: [
+      { name: '定期評量', scheduleType: 'exam' },
+      { name: '學藝競試', scheduleType: 'regular' },
+      { name: '暑期輔導', scheduleType: 'regular' }
+    ],
+    subjects: [
+      '國文', '英語', '英語聽力', '數學', '自然',
+      '社會', '地理', '歷史', '公民', '健教', '寫作'
+    ]
+  };
 
   const DAYS = ['週一', '週二', '週三', '週四', '週五'];
   const PERIOD_MAP = {
@@ -32,7 +61,12 @@ window.ExamCore = (function () {
     '第五節': 5, '第六節': 6, '第七節': 7
   };
   const GRADE_MAP = { '七年級': 7, '八年級': 8, '九年級': 9 };
+  const GRADE_ZH = { 7: '七年', 8: '八年', 9: '九年' };
   const DEFAULT_CLASS_COUNTS = { 7: 22, 8: 24, 9: 28 };
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
 
   function isFirebaseConfigured() {
     const cfg = window.FIREBASE_CONFIG;
@@ -58,7 +92,8 @@ window.ExamCore = (function () {
   }
 
   function getDayNameFromDate(dateStr) {
-    const parts = dateStr.split('-').map(Number);
+    const parts = String(dateStr || '').split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return '週一';
     const d = new Date(parts[0], parts[1] - 1, parts[2]);
     const idx = d.getDay();
     if (idx >= 1 && idx <= 5) return DAYS[idx - 1];
@@ -75,19 +110,131 @@ window.ExamCore = (function () {
     return Math.min(50, Math.max(5, Math.round(n)));
   }
 
+  /**
+   * 合併預設與自訂的 examMeta
+   */
+  function getMergedExamMeta(rawMeta) {
+    const m = rawMeta || {};
+    const categories = Array.isArray(m.categories) && m.categories.length
+      ? m.categories.map(c => ({
+          name: String(c.name || '').trim(),
+          scheduleType: c.scheduleType === 'regular' ? 'regular' : 'exam'
+        })).filter(c => c.name)
+      : clone(DEFAULT_EXAM_META.categories);
+
+    const subjects = Array.isArray(m.subjects) && m.subjects.length
+      ? m.subjects.map(s => String(s || '').trim()).filter(Boolean)
+      : clone(DEFAULT_EXAM_META.subjects);
+
+    const bellSchedules = {
+      exam: normalizeScheduleList(m.bellSchedules && m.bellSchedules.exam, DEFAULT_SCHEDULES.exam),
+      regular: normalizeScheduleList(m.bellSchedules && m.bellSchedules.regular, DEFAULT_SCHEDULES.regular)
+    };
+
+    return {
+      headerTitle: (m.headerTitle || DEFAULT_EXAM_META.headerTitle).trim(),
+      headerSubtitle: (m.headerSubtitle !== undefined ? m.headerSubtitle : DEFAULT_EXAM_META.headerSubtitle).trim(),
+      categories,
+      subjects,
+      bellSchedules
+    };
+  }
+
+  function normalizeScheduleList(list, fallback) {
+    const base = clone(fallback);
+    if (!Array.isArray(list) || !list.length) return base;
+    return base.map((def, idx) => {
+      const item = list.find(x => Number(x && x.period) === def.period) || list[idx] || {};
+      const examStart = isValidHHMM(item.examStart) ? item.examStart : def.examStart;
+      const examEnd = isValidHHMM(item.examEnd) ? item.examEnd : def.examEnd;
+      const prepStart = isValidHHMM(item.prepStart) ? item.prepStart : (def.prepStart || examStart);
+      const prepEnd = isValidHHMM(item.prepEnd) ? item.prepEnd : (def.prepEnd || examStart);
+      return {
+        period: def.period,
+        label: def.label,
+        prepStart,
+        prepEnd,
+        examStart,
+        examEnd
+      };
+    });
+  }
+
+  function isValidHHMM(s) {
+    return typeof s === 'string' && /^\d{2}:\d{2}$/.test(s.trim());
+  }
+
+  function formatSlotTimeRange(slot) {
+    if (!slot) return '';
+    return `${slot.examStart}～${slot.examEnd}`;
+  }
+
+  /**
+   * 取得指定日期應套用的作息類別 ('exam' | 'regular') 與作息表
+   */
+  function getScheduleForDate(dateStr, dayPlans, rawExamMeta) {
+    const meta = getMergedExamMeta(rawExamMeta);
+    const plan = dayPlans && dayPlans[dateStr];
+    let scheduleType = 'regular';
+    let categoryName = '';
+
+    if (plan) {
+      categoryName = plan.category || '';
+      if (categoryName) {
+        const found = meta.categories.find(c => c.name === categoryName);
+        if (found) {
+          scheduleType = found.scheduleType;
+        } else if (plan.scheduleType === 'exam' || plan.scheduleType === 'regular') {
+          scheduleType = plan.scheduleType;
+        }
+      } else if (plan.scheduleType === 'exam' || plan.scheduleType === 'regular') {
+        scheduleType = plan.scheduleType;
+      } else if (plan.periods) {
+        scheduleType = 'exam';
+      }
+    }
+
+    const baseList = meta.bellSchedules[scheduleType] || DEFAULT_SCHEDULES.regular;
+    // 若該日期有單日客製化時間，套用之
+    const customTimes = plan && plan.customTimes;
+    const schedule = baseList.map(slot => {
+      const ov = customTimes && (customTimes[String(slot.period)] || customTimes[slot.period]);
+      if (!ov) return Object.assign({}, slot);
+      return Object.assign({}, slot, {
+        prepStart: isValidHHMM(ov.prepStart) ? ov.prepStart : slot.prepStart,
+        prepEnd: isValidHHMM(ov.prepEnd) ? ov.prepEnd : slot.prepEnd,
+        examStart: isValidHHMM(ov.examStart) ? ov.examStart : slot.examStart,
+        examEnd: isValidHHMM(ov.examEnd) ? ov.examEnd : slot.examEnd
+      });
+    });
+
+    return {
+      scheduleType,
+      scheduleLabel: scheduleType === 'exam' ? '定期考作息' : '一般上課作息',
+      categoryName,
+      schedule
+    };
+  }
+
+  /**
+   * 計算該節自動切換領卷的時間點（定期考由預備時間 prepStart 往前扣，一般作息由 examStart 往前扣）
+   */
   function getSwitchTimeStr(slot, advanceMinutes = DEFAULT_ADVANCE_MINUTES) {
     const adv = normalizeAdvanceMinutes(advanceMinutes);
-    const [h, m] = slot.examStart.split(':').map(Number);
+    const baseTime = (slot && (slot.prepStart || slot.examStart)) || '08:00';
+    const [h, m] = baseTime.split(':').map(Number);
     const total = Math.max(0, h * 60 + m - adv);
     return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
   }
 
-  function getAutoPeriod(d = new Date(), advanceMinutes = DEFAULT_ADVANCE_MINUTES) {
+  function getAutoPeriod(d = new Date(), advanceMinutes = DEFAULT_ADVANCE_MINUTES, scheduleList = null) {
     const adv = normalizeAdvanceMinutes(advanceMinutes);
+    const slots = (Array.isArray(scheduleList) && scheduleList.length) ? scheduleList : DEFAULT_SCHEDULES.regular;
     const curMin = d.getHours() * 60 + d.getMinutes();
     let active = 1;
-    for (const slot of BELL_SCHEDULE) {
-      const [h, m] = slot.examStart.split(':').map(Number);
+    for (const slot of slots) {
+      const baseTime = slot.prepStart || slot.examStart;
+      const [h, m] = baseTime.split(':').map(Number);
       const switchMin = h * 60 + m - adv;
       if (curMin >= switchMin) {
         active = slot.period;
@@ -100,6 +247,14 @@ window.ExamCore = (function () {
     const s = Number(shift) || 0;
     if (s === 0) return '0（原班）';
     return s > 0 ? `+${s} 班` : `${s} 班`;
+  }
+
+  function formatClassTitle(code) {
+    const s = String(code || '').trim();
+    if (!/^[789]\d{2}$/.test(s)) return s;
+    const g = Number(s[0]);
+    const num = s.slice(1);
+    return `${GRADE_ZH[g] || g + '年'} ${num} 班`;
   }
 
   function getAllClassCodes(classCounts) {
@@ -177,7 +332,6 @@ window.ExamCore = (function () {
       };
     }
 
-    // 正常任課位移
     return {
       targetClass: code,
       grade,
@@ -191,37 +345,56 @@ window.ExamCore = (function () {
   }
 
   /**
-   * 取得當前生效的節次規則（位移量 + 考試年級）
-   * 優先順序：即時手動微調(liveOverride) > 當日全校統一預排(dayPlans[dateStr]) > 預設(+1, 全年級)
+   * 取得當前生效的節次規則（位移量 + 考試年級 + 各年級考試科目 + 類別）
+   * 優先順序：即時手動微調(liveOverride) > 考程表設定(dayPlans[dateStr]) > 預設(+1, 全年級)
    */
-  function getEffectivePeriodRule({ dateStr, period, liveOverride, dayPlans }) {
-    const defaultRule = { shift: 1, examGrades: { 7: true, 8: true, 9: true }, source: 'default' };
-    if (liveOverride && liveOverride.date === dateStr && Number(liveOverride.period) === Number(period)) {
-      return {
-        shift: Number(liveOverride.shift ?? 1),
-        examGrades: liveOverride.examGrades || { 7: true, 8: true, 9: true },
-        source: 'live'
-      };
-    }
+  function getEffectivePeriodRule({ dateStr, period, liveOverride, dayPlans, examMeta }) {
+    const schedInfo = getScheduleForDate(dateStr, dayPlans, examMeta);
     const dayPlan = dayPlans && dayPlans[dateStr];
+
+    let shift = 1;
+    let examGrades = { 7: true, 8: true, 9: true };
+    let subjects = { 7: '', 8: '', 9: '' };
+    let source = 'default';
+
     if (dayPlan) {
-      if (dayPlan.shift !== undefined || dayPlan.examGrades !== undefined) {
-        return {
-          shift: Number(dayPlan.shift ?? 1),
-          examGrades: dayPlan.examGrades || { 7: true, 8: true, 9: true },
-          source: 'plan'
-        };
-      }
-      const pPlan = dayPlan[String(period)] || dayPlan[period];
-      if (pPlan) {
-        return {
-          shift: Number(pPlan.shift ?? 1),
-          examGrades: pPlan.examGrades || { 7: true, 8: true, 9: true },
-          source: 'plan'
-        };
+      source = 'plan';
+      if (dayPlan.shift !== undefined) shift = Number(dayPlan.shift);
+
+      if (dayPlan.periods) {
+        const pObj = dayPlan.periods[String(period)] || dayPlan.periods[period] || {};
+        const s7 = String(pObj['7'] || pObj[7] || '').trim();
+        const s8 = String(pObj['8'] || pObj[8] || '').trim();
+        const s9 = String(pObj['9'] || pObj[9] || '').trim();
+        subjects = { 7: s7, 8: s8, 9: s9 };
+        examGrades = { 7: !!s7, 8: !!s8, 9: !!s9 };
+      } else if (dayPlan.examGrades !== undefined) {
+        examGrades = Object.assign({ 7: true, 8: true, 9: true }, dayPlan.examGrades);
+      } else {
+        const pPlan = dayPlan[String(period)] || dayPlan[period];
+        if (pPlan) {
+          if (pPlan.shift !== undefined) shift = Number(pPlan.shift);
+          if (pPlan.examGrades) examGrades = Object.assign({ 7: true, 8: true, 9: true }, pPlan.examGrades);
+        }
       }
     }
-    return defaultRule;
+
+    if (liveOverride && liveOverride.date === dateStr && Number(liveOverride.period) === Number(period)) {
+      if (liveOverride.shift !== undefined) shift = Number(liveOverride.shift);
+      if (liveOverride.examGrades) examGrades = Object.assign({}, examGrades, liveOverride.examGrades);
+      source = 'live';
+    }
+
+    return {
+      shift,
+      examGrades,
+      subjects,
+      category: schedInfo.categoryName || (dayPlan && dayPlan.category) || '',
+      scheduleType: schedInfo.scheduleType,
+      scheduleLabel: schedInfo.scheduleLabel,
+      schedule: schedInfo.schedule,
+      source
+    };
   }
 
   /**
@@ -322,7 +495,6 @@ window.ExamCore = (function () {
       const ext = cols[idxExt] || '';
       const name = cols[idxName] || '';
       if (!name) continue;
-      // Firebase key 不可含 . # $ [ ] /
       const safeName = name.replace(/[.#$\[\]\/]/g, '');
       if (!safeName) continue;
       extensions[safeName] = { loc, ext };
@@ -332,26 +504,75 @@ window.ExamCore = (function () {
     return { extensions, count };
   }
 
+  /**
+   * 從 SheetJS 解析出的學生資料列統計各班在籍人數（純本機統計，不保留個資）
+   * 支援欄位：年級、班級、姓名、（選填）就學狀態
+   */
+  function parseStudentCountsFromJson(rows) {
+    if (!Array.isArray(rows) || !rows.length) {
+      throw new Error('檔案中找不到學生資料列');
+    }
+    const studentCounts = {};
+    let totalStudents = 0;
+
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') continue;
+      const rawGrade = row['年級'] ?? row['年段'];
+      const rawClass = row['班級'] ?? row['班別'];
+      const rawName = row['姓名'] ?? row['學生姓名'];
+      const rawStatus = row['就學狀態'];
+
+      const nameStr = String(rawName || '').trim();
+      if (!nameStr) continue;
+      if (rawStatus !== undefined && rawStatus !== null && String(rawStatus).trim() !== '') {
+        const st = String(rawStatus).trim();
+        if (st.includes('轉出') || st.includes('休學') || st.includes('退學')) continue;
+      }
+
+      let g = GRADE_MAP[String(rawGrade || '').trim()] || parseInt(String(rawGrade || '').replace(/\D/g, ''), 10);
+      let c = parseInt(String(rawClass || '').replace(/\D/g, ''), 10);
+      if (![7, 8, 9].includes(g) || !Number.isFinite(c) || c < 1 || c > 99) continue;
+
+      const code = `${g}${String(c).padStart(2, '0')}`;
+      studentCounts[code] = (studentCounts[code] || 0) + 1;
+      totalStudents++;
+    }
+
+    const classCount = Object.keys(studentCounts).length;
+    if (!classCount) {
+      throw new Error('無法辨識班級人數，請確認檔案包含「年級」、「班級」、「姓名」欄位');
+    }
+
+    return { studentCounts, totalStudents, classCount };
+  }
+
   return {
     DEFAULT_ADVANCE_MINUTES,
+    DEFAULT_SCHEDULES,
+    DEFAULT_EXAM_META,
     BELL_SCHEDULE,
     DAYS,
     DEFAULT_CLASS_COUNTS,
-    normalizeAdvanceMinutes,
-    getSwitchTimeStr,
     isFirebaseConfigured,
     initFirebase,
     getTodayDateStr,
     getDayNameFromDate,
     getCurrentTimeStr,
+    normalizeAdvanceMinutes,
+    getMergedExamMeta,
+    formatSlotTimeRange,
+    getScheduleForDate,
+    getSwitchTimeStr,
     getAutoPeriod,
     formatShift,
+    formatClassTitle,
     getAllClassCodes,
     isValidClassCode,
     resolveInvigilator,
     getEffectivePeriodRule,
     getExtensionLabel,
     parseSTCCsv,
-    parseExtensionsCsv
+    parseExtensionsCsv,
+    parseStudentCountsFromJson
   };
 })();
