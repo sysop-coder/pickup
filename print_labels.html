@@ -1,218 +1,794 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>考卷袋 QR Code 標籤 A4 列印｜豐東國中</title>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="firebase-config.js"></script>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; background: #0d1117; color: #f0f6fc;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
-    }
-    .toolbar {
-      position: sticky; top: 0; z-index: 20;
-      background: #161b22; border-bottom: 1px solid #30363d;
-      padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 12px;
-      align-items: center; justify-content: space-between;
-    }
-    .group { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .inp, select {
-      padding: 8px 12px; border-radius: 8px; border: 1px solid #30363d;
-      background: #0d1117; color: #fff; font-size: 0.95rem;
-    }
-    .btn {
-      padding: 9px 16px; border-radius: 8px; border: 1px solid #30363d;
-      background: #2f81f7; color: #fff; font-weight: 700; cursor: pointer; font-size: 0.95rem;
-      text-decoration: none;
-    }
-    .btn-green { background: #2ea043; border-color: #2ea043; }
-    .btn-gray { background: #21262d; }
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>試場記錄表批次列印 — 臺中市立豐東國民中學</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --blue: #2563eb;
+    --green: #16a34a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #334155;
+    color: #000;
+    font-family: "DFKai-SB", "BiauKai", "標楷體", "Noto Serif TC", "PMingLiU", serif;
+  }
 
-    /* A4 Preview Canvas */
+  /* 螢幕工具列（列印時隱藏） */
+  .toolbar {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--bg); color: var(--text);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 18px;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    display: flex; flex-direction: column; gap: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+  }
+  .toolbar-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  }
+  .toolbar-title {
+    font-size: 1.05rem; font-weight: 800; margin-right: auto;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .ctrl {
+    display: flex; align-items: center; gap: 6px; font-size: 0.88rem;
+  }
+  .ctrl label { color: var(--muted); white-space: nowrap; font-weight: 600; }
+  .inp, .sel {
+    background: #0f172a; color: #f8fafc; border: 1px solid #475569;
+    border-radius: 8px; padding: 6px 10px; font-size: 0.9rem;
+    font-family: inherit;
+  }
+  .btn {
+    border: none; border-radius: 8px; padding: 7px 14px; font-weight: 700;
+    font-size: 0.9rem; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: inherit; color: #fff; background: #475569;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn-blue { background: var(--blue); }
+  .btn-green { background: var(--green); }
+  .status-pill {
+    background: #1e293b; border: 1px solid #475569; border-radius: 999px;
+    padding: 5px 12px; font-size: 0.85rem; color: #cbd5e1;
+  }
+
+  /* 預覽容器 */
+  .preview-wrap {
+    padding: 20px 0 40px;
+    display: flex; flex-direction: column; align-items: center; gap: 18px;
+  }
+  .empty-state {
+    background: #fff; color: #1e293b; border-radius: 12px;
+    padding: 36px 28px; max-width: 560px; text-align: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    line-height: 1.7; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  }
+  .empty-state h2 { font-size: 1.2rem; margin-bottom: 10px; color: #0f172a; }
+
+  /* A4 直向頁面（一頁上下各 1 張 = 2 張試場記錄表） */
+  .a4-page {
+    width: 210mm;
+    height: 297mm;
+    background: #ffffff;
+    color: #000000;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+  }
+  .a4-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .sheet-slot {
+    width: 210mm;
+    height: 148.5mm;
+    padding: 7.5mm 11mm 6.5mm;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  .sheet-slot.top-slot {
+    border-bottom: 0.6pt dashed #666666;
+  }
+
+  /* 試場記錄表主體（純黑字與框線） */
+  .sheet-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    position: relative;
+    margin-bottom: 3.5mm;
+    color: #000000;
+  }
+  .sheet-title {
+    font-size: 16.5pt;
+    font-weight: 900;
+    letter-spacing: 0.5pt;
+    text-align: center;
+  }
+  .sheet-sub {
+    font-size: 12.5pt;
+    font-weight: 700;
+    margin-left: 4pt;
+  }
+  .sheet-meta-tag {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    font-size: 8.5pt;
+    font-weight: 700;
+    font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    color: #000000;
+  }
+
+  table.record-table {
+    width: 100%;
+    flex: 1;
+    border-collapse: collapse;
+    border: 1.6pt solid #000000;
+    table-layout: fixed;
+    color: #000000;
+  }
+  table.record-table td {
+    border: 1pt solid #000000;
+    padding: 2.5mm 3.5mm;
+    vertical-align: middle;
+    color: #000000;
+  }
+
+  /* 列 1 & 列 2：班級 + 監考老師 + QR Code */
+  .cell-class {
+    font-size: 24pt;
+    font-weight: 900;
+    letter-spacing: 1.5pt;
+    text-align: center;
+    padding: 2mm 3mm !important;
+    height: 17mm;
+  }
+  .cell-invigilator {
+    font-size: 15.5pt;
+    font-weight: 800;
+    padding: 2mm 4mm !important;
+    height: 13mm;
+  }
+  .cell-qr {
+    text-align: center;
+    vertical-align: middle !important;
+    padding: 1.5mm !important;
+  }
+  .qr-box {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    padding: 1.2mm;
+  }
+  .qr-box img, .qr-box canvas {
+    display: block;
+    width: 24mm !important;
+    height: 24mm !important;
+  }
+  .qr-code-text {
+    font-size: 8pt;
+    font-weight: 700;
+    margin-top: 0.8mm;
+    font-family: "Arial", sans-serif;
+    letter-spacing: 1pt;
+    color: #000000;
+  }
+
+  /* 列 3：請務必簽名 | 監考老師簽名&違規事件 | 考試類別&考試科目 */
+  .cell-must-sign {
+    font-size: 13.5pt;
+    font-weight: 900;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .cell-sign-area {
+    vertical-align: top !important;
+    font-size: 12pt;
+    font-weight: 800;
+    line-height: 1.6;
+    height: 36mm;
+  }
+  .sign-block {
+    min-height: 17mm;
+  }
+  .violation-block {
+    border-top: 0.6pt dashed #000000;
+    padding-top: 1.5mm;
+    margin-top: 1mm;
+  }
+  .cell-cat-subj {
+    vertical-align: top !important;
+    font-size: 11.5pt;
+    font-weight: 800;
+    line-height: 1.45;
+  }
+  .cat-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6mm;
+    margin-left: 3mm;
+    margin-bottom: 2.5mm;
+    font-size: 11pt;
+  }
+  .subj-line {
+    border-top: 0.6pt dashed #000000;
+    padding-top: 1.5mm;
+    font-size: 12pt;
+    display: flex;
+    align-items: baseline;
+    gap: 4pt;
+    flex-wrap: wrap;
+  }
+  .subj-val {
+    font-size: 15.5pt;
+    font-weight: 900;
+    letter-spacing: 1pt;
+  }
+
+  /* 列 4：應到實到實收 | 缺席座號 */
+  .cell-counts {
+    font-size: 12.5pt;
+    font-weight: 800;
+    line-height: 1.85;
+    height: 29mm;
+  }
+  .count-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    max-width: 56mm;
+  }
+  .count-num {
+    display: inline-block;
+    min-width: 14mm;
+    text-align: center;
+    font-size: 14pt;
+    font-weight: 900;
+  }
+  .cell-absent {
+    vertical-align: top !important;
+    font-size: 12.5pt;
+    font-weight: 800;
+  }
+
+  /* 列 5：注意事項 */
+  .cell-notes {
+    font-size: 10.5pt;
+    font-weight: 800;
+    line-height: 1.45;
+    padding: 2mm 3.5mm !important;
+  }
+
+  /* 列印專用規則 */
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  @media print {
+    html, body {
+      width: 210mm;
+      background: #ffffff !important;
+      color: #000000 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .toolbar { display: none !important; }
     .preview-wrap {
-      padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 20px;
+      padding: 0 !important;
+      gap: 0 !important;
+      display: block !important;
     }
     .a4-page {
-      width: 210mm; height: 297mm; background: #ffffff; color: #000000;
-      padding: 8mm; box-shadow: 0 8px 30px rgba(0,0,0,0.5);
-      display: grid; gap: 4mm; overflow: hidden;
+      box-shadow: none !important;
+      margin: 0 !important;
     }
-    .a4-page.layout-12 {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      grid-template-rows: repeat(4, minmax(0, 1fr));
+    .sheet-slot.top-slot {
+      border-bottom: 0.5pt dashed #888888;
     }
-    .a4-page.layout-15 {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      grid-template-rows: repeat(5, minmax(0, 1fr));
-    }
-
-    /* Vertical Centered Card ("上字下碼") */
-    .label-card {
-      border: 1.4px dashed #666; border-radius: 4mm;
-      padding: 3mm 2.5mm 2.5mm; display: flex; flex-direction: column;
-      align-items: center; justify-content: space-between;
-      background: #fff; overflow: hidden; min-width: 0; min-height: 0;
-      page-break-inside: avoid; break-inside: avoid;
-    }
-    .label-school {
-      font-size: 9pt; font-weight: 700; color: #333; letter-spacing: 0.8px;
-      line-height: 1.1; white-space: nowrap;
-    }
-    .label-code {
-      font-size: 30pt; font-weight: 900; letter-spacing: 2px; color: #000;
-      line-height: 1; font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
-      margin: 1mm 0;
-    }
-    .qr-box {
-      width: 32mm; height: 32mm; padding: 1.5mm; background: #fff;
-      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    }
-    .qr-box img, .qr-box canvas {
-      width: 100% !important; height: 100% !important; display: block;
-    }
-    .label-foot {
-      font-size: 7.5pt; color: #555; border-top: 1px solid #ddd; width: 100%;
-      text-align: center; padding-top: 1.2mm; line-height: 1.1; white-space: nowrap;
-    }
-
-    /* Compact proportions for 15-per-page (3x5) */
-    .layout-15 .label-card { padding: 2.2mm 2mm 2mm; }
-    .layout-15 .label-school { font-size: 8pt; }
-    .layout-15 .label-code { font-size: 22pt; margin: 0.5mm 0; }
-    .layout-15 .qr-box { width: 25mm; height: 25mm; padding: 1mm; }
-    .layout-15 .label-foot { font-size: 7pt; padding-top: 1mm; }
-
-    @media print {
-      @page { size: A4 portrait; margin: 0; }
-      body { background: #fff; }
-      .toolbar { display: none !important; }
-      .preview-wrap { padding: 0; gap: 0; }
-      .a4-page {
-        box-shadow: none; margin: 0; page-break-after: always; break-after: page;
-      }
-      .a4-page:last-child { page-break-after: auto; break-after: auto; }
-    }
-  </style>
+  }
+</style>
 </head>
 <body>
 
 <div class="toolbar">
-  <div class="group">
-    <strong>🖨️ 豐東國中 考卷袋 QR Code 標籤列印</strong>
-    <select id="gradeFilter">
-      <option value="ALL">全部年級（預設 74 班）</option>
-      <option value="7">僅七年級</option>
-      <option value="8">僅八年級</option>
-      <option value="9">僅九年級</option>
-    </select>
-    <select id="layoutMode">
-      <option value="12">每頁 12 張（3×4 大標籤，最易掃描）</option>
-      <option value="15">每頁 15 張（3×5 省紙版）</option>
-    </select>
-    <input id="customClasses" class="inp" style="width:220px;" placeholder="補印指定班級（例：705,812）" />
-    <button id="btnRender" class="btn">重新排版</button>
+  <div class="toolbar-row">
+    <div class="toolbar-title">
+      <span>🖨️ 試場記錄表批次列印系統（A4 一頁 2 張・純黑字・內嵌 QR Code）</span>
+    </div>
+    <span id="summaryPill" class="status-pill">載入資料中...</span>
+    <button id="btnPrint" class="btn btn-green">🖨️ 開始列印 / 另存 PDF</button>
+    <a href="dashboard.html" class="btn btn-blue">📊 返回管理後台</a>
   </div>
-  <div class="group">
-    <button id="btnPrint" class="btn btn-green">🖨️ 列印 / 另存 PDF</button>
-    <a href="dashboard.html" class="btn btn-gray">返回看板</a>
+  <div class="toolbar-row">
+    <div class="ctrl">
+      <label for="selTerm">學期：</label>
+      <select id="selTerm" class="sel"></select>
+    </div>
+    <div class="ctrl">
+      <label for="selDate">考試日期：</label>
+      <select id="selDate" class="sel"></select>
+      <input id="inpCustomDate" type="date" class="inp" title="或手動指定日期" />
+    </div>
+    <div class="ctrl">
+      <label for="selPeriod">節次：</label>
+      <select id="selPeriod" class="sel">
+        <option value="ALL">當日全部有考節次</option>
+      </select>
+    </div>
+    <div class="ctrl">
+      <label for="selGrade">年級（色紙分批）：</label>
+      <select id="selGrade" class="sel">
+        <option value="7">僅七年級（粉紅紙）</option>
+        <option value="8">僅八年級（淺綠紙）</option>
+        <option value="9">僅九年級（淺黃紙）</option>
+        <option value="ALL">全校全部年級</option>
+      </select>
+    </div>
+    <div class="ctrl">
+      <label for="inpFilterClasses">指定班級補印：</label>
+      <input id="inpFilterClasses" type="text" class="inp" style="width:170px;" placeholder="例：701, 705, 812" />
+    </div>
+    <button id="btnRefresh" class="btn">🔄 重新產生預覽</button>
   </div>
 </div>
 
-<div id="previewWrap" class="preview-wrap"></div>
+<div id="previewWrap" class="preview-wrap">
+  <div class="empty-state">
+    <h2>正在連線載入學期考程與課表...</h2>
+    <p>請稍候片刻。</p>
+  </div>
+</div>
 
 <script>
 (function () {
   const Core = window.ExamCore;
   const db = Core.initFirebase();
-  let classCounts = Object.assign({}, Core.DEFAULT_CLASS_COUNTS);
 
-  function loadCountsAndRender() {
+  const state = {
+    activeTerm: '115-1',
+    termsList: ['115-1'],
+    termData: {
+      meta: { classCounts: Core.DEFAULT_CLASS_COUNTS },
+      schedule: {},
+      dayPlans: {},
+      substitutes: {}
+    },
+    selectedDate: '',
+    selectedPeriod: 'ALL',
+    selectedGrade: '7',
+    filterClassesText: ''
+  };
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialDateParam = urlParams.get('date') || '';
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatShortDate(dateStr) {
+    if (!dateStr) return '';
+    const p = dateStr.split('-');
+    if (p.length !== 3) return dateStr;
+    return `${Number(p[1])}/${Number(p[2])}`;
+  }
+
+  function getExamMeta() {
+    return Core.getMergedExamMeta(state.termData.meta && state.termData.meta.examMeta);
+  }
+
+  function bindTermData(termId) {
+    state.activeTerm = termId;
     if (!db) {
-      try {
-        const cached = JSON.parse(localStorage.getItem('fdjh_exam_cache_v1') || 'null');
-        if (cached?.termData?.meta?.classCounts) classCounts = cached.termData.meta.classCounts;
-      } catch (e) {}
-      renderPages();
+      renderAll();
       return;
     }
-    db.ref('config/activeTerm').once('value').then(snap => {
-      const term = snap.val() || '115-1';
-      return db.ref(`terms/${term}/meta/classCounts`).once('value');
-    }).then(snap => {
-      if (snap.val()) classCounts = snap.val();
-      renderPages();
-    }).catch(() => renderPages());
+    db.ref(`terms/${termId}`).once('value').then(snap => {
+      const val = snap.val() || {};
+      state.termData = {
+        meta: val.meta || { classCounts: Core.DEFAULT_CLASS_COUNTS },
+        schedule: val.schedule || {},
+        dayPlans: val.dayPlans || {},
+        substitutes: val.substitutes || {}
+      };
+      populateDateSelect();
+      populatePeriodSelect();
+      renderAll();
+    });
   }
 
-  function getSelectedClasses() {
-    const custom = document.getElementById('customClasses').value.trim();
-    if (custom) {
-      return custom.split(/[\s,、]+/).map(s => s.trim()).filter(s => /^\d{3}$/.test(s));
+  function populateTermSelect() {
+    const sel = document.getElementById('selTerm');
+    sel.innerHTML = state.termsList.map(t =>
+      `<option value="${escapeHtml(t)}" ${t === state.activeTerm ? 'selected' : ''}>${escapeHtml(t)}</option>`
+    ).join('');
+  }
+
+  function populateDateSelect() {
+    const sel = document.getElementById('selDate');
+    const plans = state.termData.dayPlans || {};
+    const dates = Object.keys(plans).sort();
+
+    let html = '<option value="">-- 選擇已設定考程日期 --</option>';
+    dates.forEach(d => {
+      const day = Core.getDayNameFromDate(d);
+      const cat = (plans[d] && plans[d].category) ? ` · ${plans[d].category}` : '';
+      html += `<option value="${escapeHtml(d)}">${escapeHtml(d)} (${day})${escapeHtml(cat)}</option>`;
+    });
+    sel.innerHTML = html;
+
+    if (!state.selectedDate) {
+      if (initialDateParam && plans[initialDateParam]) {
+        state.selectedDate = initialDateParam;
+      } else if (initialDateParam) {
+        state.selectedDate = initialDateParam;
+      } else if (dates.length) {
+        const today = Core.getTodayDateStr();
+        state.selectedDate = dates.find(d => d >= today) || dates[dates.length - 1];
+      } else {
+        state.selectedDate = Core.getTodayDateStr();
+      }
     }
-    const gFilter = document.getElementById('gradeFilter').value;
-    const all = Core.getAllClassCodes(classCounts);
-    if (gFilter === 'ALL') return all;
-    return all.filter(c => c.startsWith(gFilter));
+
+    sel.value = plans[state.selectedDate] ? state.selectedDate : '';
+    document.getElementById('inpCustomDate').value = state.selectedDate;
   }
 
-  function renderPages() {
-    const codes = getSelectedClasses();
-    const perPage = Number(document.getElementById('layoutMode').value);
+  function populatePeriodSelect() {
+    const sel = document.getElementById('selPeriod');
+    const dateStr = state.selectedDate;
+    const plan = (state.termData.dayPlans || {})[dateStr];
+    const examMeta = getExamMeta();
+    const schedInfo = Core.getScheduleForDate(dateStr, state.termData.dayPlans, examMeta);
+
+    let html = '<option value="ALL">當日全部有考節次（依節次自動換頁）</option>';
+    schedInfo.schedule.forEach(slot => {
+      const p = slot.period;
+      let subjHint = '';
+      if (plan && plan.periods) {
+        const pObj = plan.periods[String(p)] || plan.periods[p] || {};
+        const parts = [];
+        [7, 8, 9].forEach(g => {
+          const s = (pObj[String(g)] || '').trim();
+          if (s) parts.push(`${g}年:${s}`);
+        });
+        subjHint = parts.length ? ` [${parts.join(' / ')}]` : ' [無考試]';
+      }
+      html += `<option value="${p}">${slot.label} (${slot.examStart}～${slot.examEnd})${escapeHtml(subjHint)}</option>`;
+    });
+
+    sel.innerHTML = html;
+    sel.value = state.selectedPeriod;
+    if (!sel.value) {
+      state.selectedPeriod = 'ALL';
+      sel.value = 'ALL';
+    }
+  }
+
+  function parseFilterClasses(text) {
+    const raw = String(text || '').trim();
+    if (!raw) return null;
+    const tokens = raw.split(/[\s,，、;；]+/).map(s => s.trim()).filter(Boolean);
+    return tokens.length ? new Set(tokens) : null;
+  }
+
+  function buildSheetHtml(item, qrId) {
+    const {
+      headerTitle, headerSubtitle, metaTag, classTitle, classCode,
+      invigilator, categories, selectedCategory, subject, studentCount
+    } = item;
+
+    const catHtml = categories.map(c => {
+      const checked = (c.name === selectedCategory);
+      const box = checked ? '☑' : '□';
+      return `<div>${box} ${escapeHtml(c.name)}</div>`;
+    }).join('');
+
+    const countDisplay = (studentCount !== undefined && studentCount !== null && studentCount !== '')
+      ? String(studentCount)
+      : '';
+
+    return `
+      <div class="sheet-head">
+        <span class="sheet-title">${escapeHtml(headerTitle)}</span>
+        ${headerSubtitle ? `<span class="sheet-sub">${escapeHtml(headerSubtitle)}</span>` : ''}
+        <span class="sheet-meta-tag">${escapeHtml(metaTag)}</span>
+      </div>
+      <table class="record-table">
+        <colgroup>
+          <col style="width: 19%;" />
+          <col style="width: 42%;" />
+          <col style="width: 39%;" />
+        </colgroup>
+        <tr>
+          <td colspan="2" class="cell-class">${escapeHtml(classTitle)}</td>
+          <td rowspan="2" class="cell-qr">
+            <div class="qr-box">
+              <div id="${qrId}"></div>
+              <div class="qr-code-text">${escapeHtml(classCode)}</div>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2" class="cell-invigilator">監考老師：${escapeHtml(invigilator)}</td>
+        </tr>
+        <tr>
+          <td class="cell-must-sign">請務必<br/>簽名</td>
+          <td class="cell-sign-area">
+            <div class="sign-block">監考老師簽名：</div>
+            <div class="violation-block">違規事件：</div>
+          </td>
+          <td class="cell-cat-subj">
+            <div>考試類別：</div>
+            <div class="cat-list">${catHtml}</div>
+            <div class="subj-line">
+              <span>考試科目：</span>
+              <span class="subj-val">${escapeHtml(subject)}</span>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2" class="cell-counts">
+            <div class="count-line"><span>應到：</span><span><span class="count-num">${escapeHtml(countDisplay)}</span>人</span></div>
+            <div class="count-line"><span>實到：</span><span><span class="count-num"></span>人</span></div>
+            <div class="count-line"><span>實收張數：</span><span><span class="count-num"></span>張</span></div>
+          </td>
+          <td class="cell-absent">缺席座號：</td>
+        </tr>
+        <tr>
+          <td colspan="3" class="cell-notes">
+            1拿取試卷先清點數量。<br/>
+            2試卷收回請核對到考人數。<br/>
+            3空白餘卷請與答案卷(卡)分開疊好，一併送回。
+          </td>
+        </tr>
+      </table>
+    `;
+  }
+
+  function renderAll() {
     const wrap = document.getElementById('previewWrap');
-    wrap.innerHTML = '';
+    const summaryPill = document.getElementById('summaryPill');
+    const dateStr = state.selectedDate;
 
-    if (!codes.length) {
-      wrap.innerHTML = '<p style="color:#8b949e;">查無符合條件的班級代碼</p>';
+    if (!dateStr) {
+      wrap.innerHTML = `<div class="empty-state"><h2>請先選擇考試日期</h2><p>請先到管理後台「📅 考程與試場表設定」建立考程表，或於上方選擇日期。</p></div>`;
+      summaryPill.textContent = '尚未選擇日期';
       return;
     }
 
-    for (let i = 0; i < codes.length; i += perPage) {
-      const slice = codes.slice(i, i + perPage);
-      const page = document.createElement('div');
-      page.className = `a4-page layout-${perPage}`;
+    const examMeta = getExamMeta();
+    const classCounts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const studentCounts = (state.termData.meta && state.termData.meta.studentCounts) || {};
+    const dayPlan = (state.termData.dayPlans || {})[dateStr] || null;
+    const dayName = Core.getDayNameFromDate(dateStr);
+    const daySubs = (state.termData.substitutes && state.termData.substitutes[dateStr]) || {};
+    const schedInfo = Core.getScheduleForDate(dateStr, state.termData.dayPlans, examMeta);
+    const filterSet = parseFilterClasses(state.filterClassesText);
 
-      slice.forEach(code => {
-        const card = document.createElement('div');
-        card.className = 'label-card';
-        const qrId = `qr_${code}_${i}`;
-        card.innerHTML = `
-          <div class="label-school">豐東國中 定期考考卷袋</div>
-          <div class="label-code">${code}</div>
-          <div id="${qrId}" class="qr-box"></div>
-          <div class="label-foot">領卷請掃描確認監考教師（霧面護貝）</div>
-        `;
-        page.appendChild(card);
+    const targetPeriods = state.selectedPeriod === 'ALL'
+      ? [1, 2, 3, 4, 5, 6, 7]
+      : [Number(state.selectedPeriod)];
 
-        setTimeout(() => {
-          const el = document.getElementById(qrId);
-          if (el) {
-            new QRCode(el, {
-              text: code,
-              width: 160,
-              height: 160,
-              colorDark: '#000000',
-              colorLight: '#ffffff',
-              correctLevel: QRCode.CorrectLevel.H
-            });
-          }
-        }, 0);
+    const targetGrades = state.selectedGrade === 'ALL'
+      ? [7, 8, 9]
+      : [Number(state.selectedGrade)];
+
+    // 依節次分組產生待印卡片（不同節次之間強制換新 A4 頁）
+    const periodGroups = [];
+    let totalSheets = 0;
+
+    targetPeriods.forEach(period => {
+      const rule = Core.getEffectivePeriodRule({
+        dateStr,
+        period,
+        liveOverride: null,
+        dayPlans: state.termData.dayPlans,
+        examMeta
+      });
+      const slot = schedInfo.schedule.find(s => s.period === period) || { label: `第${period}節`, examStart: '', examEnd: '' };
+      const groupItems = [];
+
+      targetGrades.forEach(grade => {
+        // 若該日期有考程表 periods，該年級該節留空則跳過（不印無考試的班級）
+        const subject = (rule.subjects && rule.subjects[grade]) ? rule.subjects[grade] : '';
+        if (dayPlan && dayPlan.periods && !subject) {
+          return;
+        }
+        if (!rule.examGrades[grade]) {
+          return;
+        }
+
+        const n = Number(classCounts[grade] || classCounts[String(grade)] || 0);
+        for (let i = 1; i <= n; i++) {
+          const code = `${grade}${String(i).padStart(2, '0')}`;
+          if (filterSet && !filterSet.has(code)) continue;
+
+          const resolved = Core.resolveInvigilator({
+            targetClass: code,
+            day: dayName,
+            period,
+            shift: rule.shift,
+            schedule: state.termData.schedule,
+            classCounts,
+            substitutes: daySubs
+          });
+
+          const headerTitle = (dayPlan && dayPlan.headerTitle) ? dayPlan.headerTitle : examMeta.headerTitle;
+          const headerSubtitle = (dayPlan && dayPlan.headerSubtitle !== undefined) ? dayPlan.headerSubtitle : examMeta.headerSubtitle;
+          const selectedCategory = (dayPlan && dayPlan.category)
+            ? dayPlan.category
+            : (examMeta.categories[0] ? examMeta.categories[0].name : '定期評量');
+
+          const shortDate = formatShortDate(dateStr);
+          const timeStr = slot.examStart && slot.examEnd ? `${slot.examStart}～${slot.examEnd}` : '';
+          const metaTag = `${shortDate}(${dayName.replace('週','')}) ${slot.label} ${timeStr}`;
+
+          groupItems.push({
+            headerTitle,
+            headerSubtitle,
+            metaTag,
+            classTitle: Core.formatClassTitle(code),
+            classCode: code,
+            invigilator: resolved.error ? '' : resolved.invigilator,
+            categories: examMeta.categories,
+            selectedCategory,
+            subject,
+            studentCount: studentCounts[code] !== undefined ? studentCounts[code] : ''
+          });
+        }
       });
 
-      wrap.appendChild(page);
+      if (groupItems.length) {
+        periodGroups.push({ period, items: groupItems });
+        totalSheets += groupItems.length;
+      }
+    });
+
+    if (!totalSheets) {
+      const hint = dayPlan
+        ? `日期 ${dateStr} 在目前篩選條件（節次／年級／指定班級）下沒有排定考科。請確認後台考程表已填入科目，或調整上方篩選條件。`
+        : `日期 ${dateStr} 尚未在後台設定考程表。請先到管理後台「📅 考程與試場表設定」設定該日考程科目。`;
+      wrap.innerHTML = `<div class="empty-state"><h2>沒有符合條件的試場記錄表</h2><p>${escapeHtml(hint)}</p></div>`;
+      summaryPill.textContent = '0 張記錄表';
+      return;
     }
+
+    // 產生 A4 頁面（順號排列：2 張一頁，不同節次強制換頁）
+    const qrTasks = [];
+    let pagesHtml = '';
+    let pageCount = 0;
+    let uid = 0;
+
+    periodGroups.forEach(group => {
+      const items = group.items;
+      for (let i = 0; i < items.length; i += 2) {
+        pageCount++;
+        const topItem = items[i];
+        const botItem = items[i + 1] || null;
+        const topQrId = `qr_${++uid}`;
+        const botQrId = botItem ? `qr_${++uid}` : null;
+
+        qrTasks.push({ id: topQrId, text: topItem.classCode });
+        if (botItem) qrTasks.push({ id: botQrId, text: botItem.classCode });
+
+        pagesHtml += `
+          <div class="a4-page">
+            <div class="sheet-slot top-slot">
+              ${buildSheetHtml(topItem, topQrId)}
+            </div>
+            <div class="sheet-slot bottom-slot">
+              ${botItem ? buildSheetHtml(botItem, botQrId) : ''}
+            </div>
+          </div>
+        `;
+      }
+    });
+
+    wrap.innerHTML = pagesHtml;
+    summaryPill.textContent = `共 ${totalSheets} 張記錄表（${pageCount} 張 A4）`;
+
+    // 繪製純黑高容錯 QR Code
+    qrTasks.forEach(t => {
+      const el = document.getElementById(t.id);
+      if (!el) return;
+      new QRCode(el, {
+        text: t.text,
+        width: 160,
+        height: 160,
+        colorDark: '#000000',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+      });
+    });
   }
 
-  document.getElementById('btnRender').onclick = renderPages;
-  document.getElementById('gradeFilter').onchange = renderPages;
-  document.getElementById('layoutMode').onchange = renderPages;
+  // 事件綁定
+  document.getElementById('selTerm').onchange = e => {
+    state.selectedDate = '';
+    bindTermData(e.target.value);
+  };
+  document.getElementById('selDate').onchange = e => {
+    if (e.target.value) {
+      state.selectedDate = e.target.value;
+      document.getElementById('inpCustomDate').value = e.target.value;
+      populatePeriodSelect();
+      renderAll();
+    }
+  };
+  document.getElementById('inpCustomDate').onchange = e => {
+    state.selectedDate = e.target.value;
+    const plans = state.termData.dayPlans || {};
+    document.getElementById('selDate').value = plans[state.selectedDate] ? state.selectedDate : '';
+    populatePeriodSelect();
+    renderAll();
+  };
+  document.getElementById('selPeriod').onchange = e => {
+    state.selectedPeriod = e.target.value;
+    renderAll();
+  };
+  document.getElementById('selGrade').onchange = e => {
+    state.selectedGrade = e.target.value;
+    renderAll();
+  };
+  document.getElementById('inpFilterClasses').oninput = e => {
+    state.filterClassesText = e.target.value;
+  };
+  document.getElementById('inpFilterClasses').addEventListener('keydown', e => {
+    if (e.key === 'Enter') renderAll();
+  });
+  document.getElementById('btnRefresh').onclick = () => {
+    state.filterClassesText = document.getElementById('inpFilterClasses').value;
+    renderAll();
+  };
   document.getElementById('btnPrint').onclick = () => window.print();
 
-  loadCountsAndRender();
+  // 初始化連線
+  if (db) {
+    Promise.all([
+      db.ref('config/activeTerm').once('value'),
+      db.ref('terms').once('value')
+    ]).then(([activeSnap, termsSnap]) => {
+      const termsObj = termsSnap.val() || {};
+      const keys = Object.keys(termsObj).sort().reverse();
+      state.termsList = keys.length ? keys : ['115-1'];
+      state.activeTerm = activeSnap.val() || state.termsList[0];
+      if (!state.termsList.includes(state.activeTerm)) state.termsList.unshift(state.activeTerm);
+      populateTermSelect();
+      bindTermData(state.activeTerm);
+    });
+  } else {
+    populateTermSelect();
+    populateDateSelect();
+    populatePeriodSelect();
+    renderAll();
+  }
 })();
 </script>
 </body>
