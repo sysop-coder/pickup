@@ -41,10 +41,12 @@ window.ExamCore = (function () {
   // 向後相容常數
   const BELL_SCHEDULE = DEFAULT_SCHEDULES.regular;
 
+  const REGULAR_EXAM_SUBTITLES = ['(第1次定期考)', '(第2次定期考)', '(第3次定期考)'];
+
   const DEFAULT_EXAM_META = {
     headerTitle: '115學年度第1學期試場記錄表',
     categories: [
-      { name: '定期評量', scheduleType: 'exam', subtitle: '(第2次定期考)' },
+      { name: '定期評量', scheduleType: 'exam', subtitle: '' },
       { name: '學藝競試', scheduleType: 'regular', subtitle: '(週考)' },
       { name: '暑期輔導', scheduleType: 'regular', subtitle: '(暑期輔導測驗)' }
     ],
@@ -804,6 +806,7 @@ window.ExamCore = (function () {
   return {
     DEFAULT_ADVANCE_MINUTES,
     DEFAULT_SCHEDULES,
+    REGULAR_EXAM_SUBTITLES,
     DEFAULT_EXAM_META,
     BELL_SCHEDULE,
     DAYS,
