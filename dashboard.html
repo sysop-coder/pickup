@@ -871,6 +871,7 @@
     onlyPending: false,
     wallSearch: '',
     editingSchedType: null, // 預設不預選，須由管理者點選
+    regularExamPicked: false, // 進入「考程與試場表設定」時重置，不預設哪一次定期考
     planDate: '',           // 預設空白，由管理者點選純平日五欄月曆
     planDirty: false,
     subDate: '',            // 代課管理日期（平日預設今天，週末空白）
@@ -973,7 +974,13 @@
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === tabId));
   }
   document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.onclick = () => switchToTab(btn.dataset.tab);
+    btn.onclick = () => {
+      if (btn.dataset.tab === 'tabPlan') {
+        state.regularExamPicked = false;
+        renderExamMetaUI();
+      }
+      switchToTab(btn.dataset.tab);
+    };
   });
 
   // 列印前強制檢查對應「考試類別」的綁定副標題是否已填寫且已儲存
@@ -996,21 +1003,24 @@
     for (const catName of catsToCheck) {
       const idx = meta.categories.findIndex(c => c.name === catName);
       if (idx === -1) continue;
+      const isRegular = catName === '定期評量';
       const inp = document.querySelector(`.cat-sub-inp[data-cat-idx="${idx}"]`);
-      const inputSub = (inp ? inp.value : meta.categories[idx].subtitle || '').trim();
+      const inputSub = (inp ? inp.value : (isRegular && !state.regularExamPicked ? '' : meta.categories[idx].subtitle || '')).trim();
       const savedSub = String(meta.categories[idx].subtitle || '').trim();
 
-      if (!inputSub) {
+      if (!inputSub || (isRegular && !state.regularExamPicked)) {
         switchToTab('tabPlan');
         if (inp) {
           inp.classList.add('warn-border');
           inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
           setTimeout(() => inp.focus(), 200);
         }
-        toast(catName === '定期評量' ? '⚠️ 考試類別「定期評量」尚未選取定期考次數，請選取並按「💾 儲存」後再列印！' : `⚠️ 考試類別「${catName}」尚未填寫綁定副標題，請填寫並儲存後再列印！`);
+        toast(isRegular
+          ? '⚠️ 考試類別「定期評量」尚未選取定期考次數，請先從下拉選單選取後再列印！'
+          : `⚠️ 考試類別「${catName}」尚未填寫綁定副標題，請填寫並儲存後再列印！`);
         return false;
       }
-      if (!savedSub || inputSub !== savedSub) {
+      if (!isRegular && (!savedSub || inputSub !== savedSub)) {
         switchToTab('tabPlan');
         const saveBtn = document.querySelector(`[data-save-cat-sub="${idx}"]`);
         if (saveBtn) {
@@ -1214,6 +1224,7 @@
     const nextTerm = e.target.value;
     state.planDate = '';
     state.planDirty = false;
+    state.regularExamPicked = false;
     writeConfig({ activeTerm: nextTerm, liveOverride: null });
     bindTerm(nextTerm);
     toast(`已切換至學期 ${nextTerm}`);
@@ -1644,13 +1655,13 @@
     const hTitle = document.getElementById('metaHeaderTitle');
     if (document.activeElement !== hTitle) hTitle.value = meta.headerTitle;
 
-    // Categories (each category has its own bound subtitle; 定期評量 uses dropdown without default selection)
+    // Categories (each category has its own bound subtitle; 定期評量 resets on tab entry & auto-saves without save button)
     const catWrap = document.getElementById('catListWrap');
     const regularOpts = Core.REGULAR_EXAM_SUBTITLES || ['(第1次定期考)', '(第2次定期考)', '(第3次定期考)'];
     catWrap.innerHTML = meta.categories.map((c, idx) => {
       const subVal = String(c.subtitle || '').trim();
       const isRegularExam = c.name === '定期評量';
-      const matchedRegular = regularOpts.includes(subVal) ? subVal : '';
+      const matchedRegular = (state.regularExamPicked && regularOpts.includes(subVal)) ? subVal : '';
       const warnCls = (isRegularExam ? matchedRegular : subVal) ? '' : ' warn-border';
       const subControlHtml = isRegularExam
         ? `<select class="sel cat-sub-inp${warnCls}" data-cat-idx="${idx}">
@@ -1658,6 +1669,9 @@
             ${regularOpts.map(opt => `<option value="${escapeHtml(opt)}" ${opt === matchedRegular ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
           </select>`
         : `<input type="text" class="inp cat-sub-inp${warnCls}" data-cat-idx="${idx}" value="${escapeHtml(subVal)}" placeholder="副標題（必填），例：(週考)" />`;
+      const saveBtnHtml = isRegularExam
+        ? ''
+        : `<button type="button" class="btn btn-blue btn-sm" data-save-cat-sub="${idx}">💾 儲存</button>`;
       const delOrLockHtml = isRegularExam
         ? `<span class="cat-lock-badge" title="系統核心類別不可刪除">🔒 預設</span>`
         : `<button type="button" class="tag-del" data-del-cat="${idx}" title="刪除此類別">&times;</button>`;
@@ -1666,7 +1680,7 @@
           <span class="cat-row-name">${escapeHtml(c.name)}</span>
           <span class="cat-row-sched" style="color:${c.scheduleType === 'exam' ? '#93c5fd' : '#fcd34d'};">${c.scheduleType === 'exam' ? '定期考作息' : '一般作息'}</span>
           ${subControlHtml}
-          <button type="button" class="btn btn-blue btn-sm" data-save-cat-sub="${idx}">💾 儲存</button>
+          ${saveBtnHtml}
           ${delOrLockHtml}
         </div>
       `;
@@ -1684,7 +1698,7 @@
       const val = inp.value.trim();
       if (!val) {
         inp.classList.add('warn-border');
-        toast(inp.tagName === 'SELECT' ? '⚠️ 請先選取定期考次數後再儲存' : '⚠️ 副標題不可為空，請填寫後再儲存');
+        toast('⚠️ 副標題不可為空，請填寫後再儲存');
         inp.focus();
         return;
       }
@@ -1696,12 +1710,28 @@
     };
 
     catWrap.querySelectorAll('.cat-sub-inp').forEach(inp => {
-      const updateWarn = () => inp.classList.toggle('warn-border', !inp.value.trim());
-      inp.oninput = updateWarn;
-      inp.onchange = updateWarn;
-      inp.addEventListener('keydown', e => {
-        if (e.key === 'Enter') saveCatSubtitle(Number(inp.dataset.catIdx));
-      });
+      if (inp.tagName === 'SELECT') {
+        inp.onchange = () => {
+          const val = inp.value.trim();
+          const idx = Number(inp.dataset.catIdx);
+          inp.classList.toggle('warn-border', !val);
+          if (!val) {
+            state.regularExamPicked = false;
+            return;
+          }
+          const m = getExamMeta();
+          if (!m.categories[idx]) return;
+          state.regularExamPicked = true;
+          m.categories[idx].subtitle = val;
+          writeExamMeta(m);
+          toast(`✅ 已套用「定期評量」副標題：${val}`);
+        };
+      } else {
+        inp.oninput = () => inp.classList.toggle('warn-border', !inp.value.trim());
+        inp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') saveCatSubtitle(Number(inp.dataset.catIdx));
+        });
+      }
     });
     catWrap.querySelectorAll('[data-save-cat-sub]').forEach(btn => {
       btn.onclick = () => saveCatSubtitle(Number(btn.dataset.saveCatSub));
@@ -1744,7 +1774,8 @@
     const catSel = document.getElementById('planCategory');
     const curVal = catSel.value;
     catSel.innerHTML = '<option value="">-- 請選擇考試類別 --</option>' + meta.categories.map(c => {
-      const subTag = c.subtitle ? `・${c.subtitle}` : '・未設副標題';
+      const effSub = c.name === '定期評量' ? (state.regularExamPicked ? c.subtitle : '') : c.subtitle;
+      const subTag = effSub ? `・${effSub}` : (c.name === '定期評量' ? '・請先選取次數' : '・未設副標題');
       return `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}（${c.scheduleType === 'exam' ? '定期考作息' : '一般作息'}${escapeHtml(subTag)}）</option>`;
     }).join('');
     if (curVal && meta.categories.some(c => c.name === curVal)) catSel.value = curVal;
@@ -2429,6 +2460,7 @@
     if (db) db.ref(`terms/${code}/meta/createdAt`).set(Date.now());
     state.planDate = '';
     state.planDirty = false;
+    state.regularExamPicked = false;
     writeConfig({ activeTerm: code, liveOverride: null });
     bindTerm(code);
     document.getElementById('newTermInput').value = '';
