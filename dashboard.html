@@ -990,7 +990,7 @@
           inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
           setTimeout(() => inp.focus(), 200);
         }
-        toast(`⚠️ 考試類別「${catName}」尚未填寫綁定副標題，請填寫並儲存後再列印！`);
+        toast(catName === '定期評量' ? '⚠️ 考試類別「定期評量」尚未選取定期考次數，請選取並按「💾 儲存」後再列印！' : `⚠️ 考試類別「${catName}」尚未填寫綁定副標題，請填寫並儲存後再列印！`);
         return false;
       }
       if (!savedSub || inputSub !== savedSub) {
@@ -1627,16 +1627,25 @@
     const hTitle = document.getElementById('metaHeaderTitle');
     if (document.activeElement !== hTitle) hTitle.value = meta.headerTitle;
 
-    // Categories (each category has its own bound subtitle)
+    // Categories (each category has its own bound subtitle; 定期評量 uses dropdown without default selection)
     const catWrap = document.getElementById('catListWrap');
+    const regularOpts = Core.REGULAR_EXAM_SUBTITLES || ['(第1次定期考)', '(第2次定期考)', '(第3次定期考)'];
     catWrap.innerHTML = meta.categories.map((c, idx) => {
       const subVal = String(c.subtitle || '').trim();
-      const warnCls = subVal ? '' : ' warn-border';
+      const isRegularExam = c.name === '定期評量';
+      const matchedRegular = regularOpts.includes(subVal) ? subVal : '';
+      const warnCls = (isRegularExam ? matchedRegular : subVal) ? '' : ' warn-border';
+      const subControlHtml = isRegularExam
+        ? `<select class="sel cat-sub-inp${warnCls}" data-cat-idx="${idx}">
+            <option value="">-- 請選擇定期考次數 --</option>
+            ${regularOpts.map(opt => `<option value="${escapeHtml(opt)}" ${opt === matchedRegular ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
+          </select>`
+        : `<input type="text" class="inp cat-sub-inp${warnCls}" data-cat-idx="${idx}" value="${escapeHtml(subVal)}" placeholder="副標題（必填），例：(週考)" />`;
       return `
         <div class="cat-row-item">
           <span class="cat-row-name">${escapeHtml(c.name)}</span>
           <span class="cat-row-sched" style="color:${c.scheduleType === 'exam' ? '#93c5fd' : '#fcd34d'};">${c.scheduleType === 'exam' ? '定期考作息' : '一般作息'}</span>
-          <input type="text" class="inp cat-sub-inp${warnCls}" data-cat-idx="${idx}" value="${escapeHtml(subVal)}" placeholder="副標題（必填），例：(第2次定期考)" />
+          ${subControlHtml}
           <button type="button" class="btn btn-blue btn-sm" data-save-cat-sub="${idx}">💾 儲存</button>
           <button type="button" class="tag-del" data-del-cat="${idx}" title="刪除此類別">&times;</button>
         </div>
@@ -1649,7 +1658,7 @@
       const val = inp.value.trim();
       if (!val) {
         inp.classList.add('warn-border');
-        toast('⚠️ 副標題不可為空，請填寫後再儲存');
+        toast(inp.tagName === 'SELECT' ? '⚠️ 請先選取定期考次數後再儲存' : '⚠️ 副標題不可為空，請填寫後再儲存');
         inp.focus();
         return;
       }
@@ -1661,7 +1670,9 @@
     };
 
     catWrap.querySelectorAll('.cat-sub-inp').forEach(inp => {
-      inp.oninput = () => inp.classList.toggle('warn-border', !inp.value.trim());
+      const updateWarn = () => inp.classList.toggle('warn-border', !inp.value.trim());
+      inp.oninput = updateWarn;
+      inp.onchange = updateWarn;
       inp.addEventListener('keydown', e => {
         if (e.key === 'Enter') saveCatSubtitle(Number(inp.dataset.catIdx));
       });
