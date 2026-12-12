@@ -282,8 +282,23 @@
   table.data-table th { background: var(--panel2); color: #cbd5e1; font-weight: 700; }
   table.data-table td { background: #0d1629; }
 
-  /* Chips / Tags */
+  /* Chips / Tags & Category Rows */
   .tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .cat-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .cat-row-item {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    background: #0d1629; border: 1px solid #334e80; border-radius: 10px; padding: 8px 10px;
+  }
+  .cat-row-name {
+    font-weight: 800; font-size: 0.92rem; min-width: 78px;
+  }
+  .cat-row-sched {
+    font-size: 0.76rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--panel2); border: 1px solid #3b5280; white-space: nowrap;
+  }
+  .cat-sub-inp {
+    flex: 1; min-width: 150px; padding: 5px 9px !important; font-size: 0.88rem !important;
+  }
   .tag-chip {
     display: inline-flex; align-items: center; gap: 6px;
     background: var(--panel2); border: 1px solid #3b5280;
@@ -477,22 +492,24 @@
         <div class="card-title">1. 試場記錄表表頭、考試類別與考試科目管理</div>
         <div class="grid-2">
           <div>
-            <div style="font-weight:700;margin-bottom:8px;">試場記錄表預設表頭</div>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
-              <input id="metaHeaderTitle" class="inp" placeholder="主標題，例：115學年度第1學期試場記錄表" />
-              <input id="metaHeaderSubtitle" class="inp" placeholder="副標題（必填），例：(第2次定期考)" />
-              <div id="subtitleWarn" class="field-warn">⚠️ 尚未填寫副標題（例：(第2次定期考)），請務必填寫後再儲存。</div>
-              <div><button id="btnSaveHeader" class="btn btn-blue btn-sm">💾 儲存表頭</button></div>
+            <div style="font-weight:700;margin-bottom:8px;">試場記錄表主標題（全學期共用）</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+              <input id="metaHeaderTitle" class="inp" style="flex:1;min-width:220px;" placeholder="主標題，例：115學年度第1學期試場記錄表" />
+              <button id="btnSaveHeader" class="btn btn-blue btn-sm">💾 儲存主標題</button>
             </div>
 
-            <div style="font-weight:700;margin-bottom:8px;">考試類別清單（自動連動列印勾選與作息表）</div>
-            <div id="catListWrap" class="tag-list"></div>
+            <div style="font-weight:700;margin-bottom:6px;">考試類別與專屬副標題（各自綁定、互不干擾）</div>
+            <p class="muted" style="margin-bottom:8px;">
+              每個考試類別可各自設定「作息表」與「試場表副標題」（必填）。列印時會自動依該日考試類別帶入對應副標題。
+            </p>
+            <div id="catListWrap" class="cat-rows"></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="inpNewCat" class="inp" style="flex:1;min-width:140px;" placeholder="新增類別，例：模擬考" />
+              <input id="inpNewCat" class="inp" style="width:130px;" placeholder="新增類別，例：模擬考" />
               <select id="selNewCatSched" class="sel">
-                <option value="exam">套用：定期考作息</option>
-                <option value="regular">套用：一般上課作息</option>
+                <option value="exam">定期考作息</option>
+                <option value="regular">一般上課作息</option>
               </select>
+              <input id="inpNewCatSub" class="inp" style="flex:1;min-width:140px;" placeholder="綁定副標題，例：(模擬考)" />
               <button id="btnAddCat" class="btn btn-green btn-sm">➕ 新增類別</button>
             </div>
           </div>
@@ -942,37 +959,56 @@
     btn.onclick = () => switchToTab(btn.dataset.tab);
   });
 
-  // 列印前強制檢查表頭副標題是否已填寫且已儲存
-  function ensureSubtitleBeforePrint() {
-    const hSub = document.getElementById('metaHeaderSubtitle');
-    const inputSub = (hSub ? hSub.value : '').trim();
-    const savedSub = (getExamMeta().headerSubtitle || '').trim();
+  // 列印前強制檢查對應「考試類別」的綁定副標題是否已填寫且已儲存
+  function ensureSubtitleBeforePrint(targetDate) {
+    const meta = getExamMeta();
+    const plans = state.termData.dayPlans || {};
+    let catsToCheck = [];
 
-    if (!inputSub) {
-      switchToTab('tabPlan');
-      checkSubtitleStatus();
-      toast('⚠️ 尚未填寫表頭「副標題」（例：(第2次定期考)），請填寫並儲存後再列印！');
-      if (hSub) {
-        hSub.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(() => hSub.focus(), 200);
-      }
-      return false;
+    if (targetDate && plans[targetDate] && plans[targetDate].category) {
+      catsToCheck = [plans[targetDate].category];
+    } else if (targetDate && state.planDate === targetDate && document.getElementById('planCategory').value) {
+      catsToCheck = [document.getElementById('planCategory').value];
+    } else {
+      // 頂部總列印鈕：檢查所有已存在於考程表的類別（若尚無考程表則檢查全部類別）
+      const usedSet = new Set();
+      Object.values(plans).forEach(p => { if (p && p.category) usedSet.add(p.category); });
+      catsToCheck = usedSet.size ? Array.from(usedSet) : meta.categories.map(c => c.name);
     }
-    if (!savedSub || inputSub !== savedSub) {
-      switchToTab('tabPlan');
-      toast('⚠️ 表頭「副標題」尚未儲存，請先按下「💾 儲存表頭」後再列印！');
-      const btnSave = document.getElementById('btnSaveHeader');
-      if (btnSave) {
-        btnSave.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(() => btnSave.focus(), 200);
+
+    for (const catName of catsToCheck) {
+      const idx = meta.categories.findIndex(c => c.name === catName);
+      if (idx === -1) continue;
+      const inp = document.querySelector(`.cat-sub-inp[data-cat-idx="${idx}"]`);
+      const inputSub = (inp ? inp.value : meta.categories[idx].subtitle || '').trim();
+      const savedSub = String(meta.categories[idx].subtitle || '').trim();
+
+      if (!inputSub) {
+        switchToTab('tabPlan');
+        if (inp) {
+          inp.classList.add('warn-border');
+          inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => inp.focus(), 200);
+        }
+        toast(`⚠️ 考試類別「${catName}」尚未填寫綁定副標題，請填寫並儲存後再列印！`);
+        return false;
       }
-      return false;
+      if (!savedSub || inputSub !== savedSub) {
+        switchToTab('tabPlan');
+        const saveBtn = document.querySelector(`[data-save-cat-sub="${idx}"]`);
+        if (saveBtn) {
+          saveBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => saveBtn.focus(), 200);
+        }
+        toast(`⚠️ 考試類別「${catName}」的副標題尚未儲存，請先按「💾 儲存」後再列印！`);
+        return false;
+      }
     }
     return true;
   }
 
   document.getElementById('btnTopPrint').onclick = e => {
-    if (!ensureSubtitleBeforePrint()) {
+    if (!ensureSubtitleBeforePrint('')) {
       e.preventDefault();
     }
   };
@@ -1586,37 +1622,59 @@
   // =========================================================
   // TAB 2: 考程與試場表設定
   // =========================================================
-  function checkSubtitleStatus() {
-    const hSub = document.getElementById('metaHeaderSubtitle');
-    const warn = document.getElementById('subtitleWarn');
-    const isEmpty = !hSub.value.trim();
-    hSub.classList.toggle('warn-border', isEmpty);
-    warn.style.display = isEmpty ? 'block' : 'none';
-    return !isEmpty;
-  }
-  document.getElementById('metaHeaderSubtitle').addEventListener('input', checkSubtitleStatus);
-
   function renderExamMetaUI() {
     const meta = getExamMeta();
     const hTitle = document.getElementById('metaHeaderTitle');
-    const hSub = document.getElementById('metaHeaderSubtitle');
     if (document.activeElement !== hTitle) hTitle.value = meta.headerTitle;
-    if (document.activeElement !== hSub) hSub.value = meta.headerSubtitle;
-    checkSubtitleStatus();
 
-    // Categories
+    // Categories (each category has its own bound subtitle)
     const catWrap = document.getElementById('catListWrap');
-    catWrap.innerHTML = meta.categories.map((c, idx) => `
-      <span class="tag-chip">
-        <span>${escapeHtml(c.name)}</span>
-        <span style="font-size:0.75rem;color:${c.scheduleType === 'exam' ? '#93c5fd' : '#fcd34d'};">(${c.scheduleType === 'exam' ? '定期考作息' : '一般作息'})</span>
-        <button class="tag-del" data-del-cat="${idx}" title="刪除此類別">&times;</button>
-      </span>
-    `).join('');
+    catWrap.innerHTML = meta.categories.map((c, idx) => {
+      const subVal = String(c.subtitle || '').trim();
+      const warnCls = subVal ? '' : ' warn-border';
+      return `
+        <div class="cat-row-item">
+          <span class="cat-row-name">${escapeHtml(c.name)}</span>
+          <span class="cat-row-sched" style="color:${c.scheduleType === 'exam' ? '#93c5fd' : '#fcd34d'};">${c.scheduleType === 'exam' ? '定期考作息' : '一般作息'}</span>
+          <input type="text" class="inp cat-sub-inp${warnCls}" data-cat-idx="${idx}" value="${escapeHtml(subVal)}" placeholder="副標題（必填），例：(第2次定期考)" />
+          <button type="button" class="btn btn-blue btn-sm" data-save-cat-sub="${idx}">💾 儲存</button>
+          <button type="button" class="tag-del" data-del-cat="${idx}" title="刪除此類別">&times;</button>
+        </div>
+      `;
+    }).join('');
+
+    const saveCatSubtitle = (idx) => {
+      const inp = catWrap.querySelector(`.cat-sub-inp[data-cat-idx="${idx}"]`);
+      if (!inp) return;
+      const val = inp.value.trim();
+      if (!val) {
+        inp.classList.add('warn-border');
+        toast('⚠️ 副標題不可為空，請填寫後再儲存');
+        inp.focus();
+        return;
+      }
+      const m = getExamMeta();
+      if (!m.categories[idx]) return;
+      m.categories[idx].subtitle = val;
+      writeExamMeta(m);
+      toast(`✅ 已儲存「${m.categories[idx].name}」的副標題：${val}`);
+    };
+
+    catWrap.querySelectorAll('.cat-sub-inp').forEach(inp => {
+      inp.oninput = () => inp.classList.toggle('warn-border', !inp.value.trim());
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') saveCatSubtitle(Number(inp.dataset.catIdx));
+      });
+    });
+    catWrap.querySelectorAll('[data-save-cat-sub]').forEach(btn => {
+      btn.onclick = () => saveCatSubtitle(Number(btn.dataset.saveCatSub));
+    });
     catWrap.querySelectorAll('[data-del-cat]').forEach(btn => {
       btn.onclick = () => {
         const m = getExamMeta();
         if (m.categories.length <= 1) { toast('至少須保留 1 個考試類別'); return; }
+        const target = m.categories[Number(btn.dataset.delCat)];
+        if (!confirm(`確定要刪除考試類別「${target.name}」嗎？`)) return;
         m.categories.splice(Number(btn.dataset.delCat), 1);
         writeExamMeta(m);
         toast('已刪除考試類別');
@@ -1643,44 +1701,44 @@
     // Plan category dropdown（含「-- 請選擇考試類別 --」，不自動預選）
     const catSel = document.getElementById('planCategory');
     const curVal = catSel.value;
-    catSel.innerHTML = '<option value="">-- 請選擇考試類別 --</option>' + meta.categories.map(c =>
-      `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}（${c.scheduleType === 'exam' ? '定期考作息' : '一般作息'}）</option>`
-    ).join('');
+    catSel.innerHTML = '<option value="">-- 請選擇考試類別 --</option>' + meta.categories.map(c => {
+      const subTag = c.subtitle ? `・${c.subtitle}` : '・未設副標題';
+      return `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}（${c.scheduleType === 'exam' ? '定期考作息' : '一般作息'}${escapeHtml(subTag)}）</option>`;
+    }).join('');
     if (curVal && meta.categories.some(c => c.name === curVal)) catSel.value = curVal;
     else catSel.value = '';
   }
 
   document.getElementById('btnSaveHeader').onclick = () => {
     const titleVal = document.getElementById('metaHeaderTitle').value.trim();
-    const subVal = document.getElementById('metaHeaderSubtitle').value.trim();
     if (!titleVal) {
       toast('⚠️ 請填寫主標題');
       document.getElementById('metaHeaderTitle').focus();
       return;
     }
-    if (!subVal) {
-      checkSubtitleStatus();
-      toast('⚠️ 請填寫副標題（例：(第2次定期考)）');
-      document.getElementById('metaHeaderSubtitle').focus();
-      return;
-    }
     const m = getExamMeta();
     m.headerTitle = titleVal;
-    m.headerSubtitle = subVal;
     writeExamMeta(m);
-    toast('✅ 已儲存試場記錄表表頭');
+    toast('✅ 已儲存試場記錄表主標題');
   };
 
   document.getElementById('btnAddCat').onclick = () => {
     const name = document.getElementById('inpNewCat').value.trim();
     const schedType = document.getElementById('selNewCatSched').value;
-    if (!name) { toast('請輸入考試類別名稱'); return; }
+    const subtitle = document.getElementById('inpNewCatSub').value.trim();
+    if (!name) { toast('⚠️ 請輸入考試類別名稱'); return; }
+    if (!subtitle) {
+      toast('⚠️ 請輸入此考試類別的綁定副標題（例：(模擬考)）');
+      document.getElementById('inpNewCatSub').focus();
+      return;
+    }
     const m = getExamMeta();
     if (m.categories.some(c => c.name === name)) { toast('此類別已存在'); return; }
-    m.categories.push({ name, scheduleType: schedType });
+    m.categories.push({ name, scheduleType: schedType, subtitle });
     document.getElementById('inpNewCat').value = '';
+    document.getElementById('inpNewCatSub').value = '';
     writeExamMeta(m);
-    toast(`已新增考試類別：${name}`);
+    toast(`✅ 已新增考試類別：${name}（${subtitle}）`);
   };
 
   document.getElementById('btnAddSubj').onclick = () => {
@@ -1928,7 +1986,7 @@
   };
 
   document.getElementById('btnGoPrintDate').onclick = () => {
-    if (!ensureSubtitleBeforePrint()) return;
+    if (!ensureSubtitleBeforePrint(state.planDate)) return;
     if (state.planDirty) {
       if (!confirm('此日考程表有尚未儲存的異動，確定要直接前往列印（將會使用舊資料）嗎？\n建議先按「取消」並點擊「💾 儲存此日考程表」。')) {
         return;
@@ -1975,7 +2033,7 @@
           <td style="font-size:0.84rem;color:#cbd5e1;">${escapeHtml(summaryParts.join('、') || '（未排科目）')}</td>
           <td>
             <button class="btn btn-blue btn-sm" data-edit-plan="${d}">編輯</button>
-            <a class="btn btn-green btn-sm btn-print-saved" href="print_labels.html?date=${encodeURIComponent(d)}" target="_blank">列印</a>
+            <a class="btn btn-green btn-sm btn-print-saved" data-print-date="${d}" href="print_labels.html?date=${encodeURIComponent(d)}" target="_blank">列印</a>
             <button class="btn btn-red btn-sm" data-del-plan="${d}">刪除</button>
           </td>
         </tr>
@@ -1984,7 +2042,7 @@
 
     tbody.querySelectorAll('.btn-print-saved').forEach(a => {
       a.onclick = e => {
-        if (!ensureSubtitleBeforePrint()) e.preventDefault();
+        if (!ensureSubtitleBeforePrint(a.dataset.printDate)) e.preventDefault();
       };
     });
     tbody.querySelectorAll('[data-edit-plan]').forEach(btn => {
