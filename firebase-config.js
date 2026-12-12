@@ -546,6 +546,241 @@ window.ExamCore = (function () {
     return { studentCounts, totalStudents, classCount };
   }
 
+
+  /**
+   * 取得指定日期在原班課表下，該老師某節的實際責任班級名稱
+   * （若該年級有考試則套用位移；若無考試則於原班看自習，依然算有課）
+   */
+  function getDutyLabelForOrigClass(origClass, grade, shift, classCounts, hasExam) {
+    const N = Number((classCounts && (classCounts[grade] || classCounts[String(grade)])) || 22);
+    if (!hasExam) {
+      return `${origClass} 班（原班自習）`;
+    }
+    const origNum = Number(String(origClass).slice(1));
+    const targetNum = (((origNum - 1 + (Number(shift) || 0)) % N) + N) % N + 1;
+    const targetClass = `${grade}${String(targetNum).padStart(2, '0')}`;
+    return `${targetClass} 班`;
+  }
+
+  /**
+   * 檢查新增代課是否造成同節衝堂（包含無考科年級原班自習看班亦算有課）
+   */
+  function checkSubstituteConflicts({
+    dateStr,
+    period,
+    origTeacher,
+    newTeacher,
+    schedule,
+    classCounts,
+    dayPlans,
+    substitutes,
+    examMeta
+  }) {
+    const origT = String(origTeacher || '').trim();
+    const newT = String(newTeacher || '').trim();
+    if (!dateStr || !origT || !newT) {
+      return { hasConflict: false, conflicts: [], affectedPeriods: [] };
+    }
+
+    const day = getDayNameFromDate(dateStr);
+    const daySched = (schedule && schedule[day]) || {};
+    const counts = classCounts || DEFAULT_CLASS_COUNTS;
+    const byTeacher = (substitutes && substitutes.byTeacher) || {};
+    const periodsToCheck = period === 'ALL' ? [1, 2, 3, 4, 5, 6, 7] : [Number(period)];
+    const conflicts = [];
+    const affectedPeriods = [];
+
+    if (origT === newT) {
+      conflicts.push({
+        period: period === 'ALL' ? 'ALL' : Number(period),
+        reason: `請假老師與代監考老師不可為同一人（${origT}）。`
+      });
+      return { hasConflict: true, conflicts, affectedPeriods };
+    }
+
+    periodsToCheck.forEach(p => {
+      const pSched = daySched[String(p)] || daySched[p] || {};
+      const rule = getEffectivePeriodRule({ dateStr, period: p, liveOverride: null, dayPlans, examMeta });
+
+      // 找出請假老師在本節原本有課的班級
+      const origClasses = Object.keys(pSched).filter(cls => pSched[cls] && pSched[cls].t === origT);
+      if (!origClasses.length) return; // 請假老師本節原本就沒課，不會指派給代課老師
+
+      affectedPeriods.push(p);
+      const origCls = origClasses[0];
+      const origGrade = Number(origCls[0]);
+      const targetDuty = getDutyLabelForOrigClass(origCls, origGrade, rule.shift, counts, !!rule.examGrades[origGrade]);
+
+      const subMapP = byTeacher[String(p)] || byTeacher[p] || {};
+      const subMapAll = byTeacher['ALL'] || {};
+
+      // 1. 檢查代監考老師自己該節是否已經請假
+      if (subMapP[newT] || subMapAll[newT]) {
+        conflicts.push({
+          period: p,
+          reason: `第 ${p} 節衝突：「${newT}」已登錄請假（由 ${subMapP[newT] || subMapAll[newT]} 代課），不可再安排代理 ${origT}（${targetDuty}）。`
+        });
+      }
+
+      // 2. 檢查代監考老師在原課表該節是否已有課（含非考試年級原班自習）
+      const newOwnClasses = Object.keys(pSched).filter(cls => pSched[cls] && pSched[cls].t === newT);
+      if (newOwnClasses.length) {
+        const ownCls = newOwnClasses[0];
+        const ownEntry = pSched[ownCls];
+        const ownGrade = Number(ownCls[0]);
+        const ownDuty = getDutyLabelForOrigClass(ownCls, ownGrade, rule.shift, counts, !!rule.examGrades[ownGrade]);
+        conflicts.push({
+          period: p,
+          reason: `第 ${p} 節衝堂：「${newT}」原本有課（原 ${ownCls} ${ownEntry.s || ''} → 須負責 ${ownDuty}），不可同時代理 ${origT}（${targetDuty}）。`
+        });
+      }
+
+      // 3. 檢查代監考老師該節是否已被指派代理其他老師
+      const alreadySubFor = new Set();
+      [subMapP, subMapAll].forEach(m => {
+        Object.keys(m).forEach(otherOrig => {
+          if (otherOrig !== origT && m[otherOrig] === newT) {
+            // 確認 otherOrig 在本節真的有課
+            const otherHasClass = Object.keys(pSched).some(cls => pSched[cls] && pSched[cls].t === otherOrig);
+            if (otherHasClass) alreadySubFor.add(otherOrig);
+          }
+        });
+      });
+      alreadySubFor.forEach(otherOrig => {
+        const otherCls = Object.keys(pSched).find(cls => pSched[cls] && pSched[cls].t === otherOrig);
+        const otherGrade = Number(otherCls[0]);
+        const otherDuty = getDutyLabelForOrigClass(otherCls, otherGrade, rule.shift, counts, !!rule.examGrades[otherGrade]);
+        conflicts.push({
+          period: p,
+          reason: `第 ${p} 節重複代課：「${newT}」已被指派代理 ${otherOrig}（${otherDuty}），不可同時代理 ${origT}（${targetDuty}）。`
+        });
+      });
+    });
+
+    return {
+      hasConflict: conflicts.length > 0,
+      conflicts,
+      affectedPeriods
+    };
+  }
+
+  /**
+   * 篩選指定日期與節次「完全空堂、可代理監考」的全校教師名單
+   * （排除任何年級原課表有課、已請假、或已被指派代課的老師）
+   */
+  function getFreeTeachersForPeriod({
+    dateStr,
+    period,
+    origTeacher,
+    schedule,
+    teachers,
+    substitutes
+  }) {
+    if (!dateStr || !Array.isArray(teachers) || !teachers.length) {
+      return { relevantPeriods: [], freeTeachers: [] };
+    }
+    const day = getDayNameFromDate(dateStr);
+    const daySched = (schedule && schedule[day]) || {};
+    const byTeacher = (substitutes && substitutes.byTeacher) || {};
+    const origT = String(origTeacher || '').trim();
+
+    let relevantPeriods = [];
+    if (period === 'ALL') {
+      if (!origT) return { relevantPeriods: [], freeTeachers: [] };
+      for (let p = 1; p <= 7; p++) {
+        const pSched = daySched[String(p)] || daySched[p] || {};
+        if (Object.keys(pSched).some(cls => pSched[cls] && pSched[cls].t === origT)) {
+          relevantPeriods.push(p);
+        }
+      }
+    } else {
+      relevantPeriods = [Number(period)];
+    }
+
+    if (!relevantPeriods.length) {
+      return { relevantPeriods: [], freeTeachers: [] };
+    }
+
+    const busySet = new Set();
+    if (origT) busySet.add(origT);
+
+    relevantPeriods.forEach(p => {
+      const pSched = daySched[String(p)] || daySched[p] || {};
+      const subMapP = byTeacher[String(p)] || byTeacher[p] || {};
+      const subMapAll = byTeacher['ALL'] || {};
+
+      // 原課表該節所有年級有課的老師皆視為忙碌（含非考試年級原班自習）
+      Object.values(pSched).forEach(entry => {
+        if (entry && entry.t) busySet.add(entry.t);
+      });
+
+      // 已請假或已被指派代課者皆視為不可用
+      [subMapP, subMapAll].forEach(m => {
+        Object.keys(m).forEach(k => {
+          busySet.add(k);
+          if (k !== origT && m[k]) {
+            const hasCls = Object.keys(pSched).some(cls => pSched[cls] && pSched[cls].t === k);
+            if (hasCls) busySet.add(m[k]);
+          }
+        });
+      });
+    });
+
+    const freeTeachers = teachers.filter(t => !busySet.has(t));
+    return { relevantPeriods, freeTeachers };
+  }
+
+  /**
+   * 掃描指定日期全天（1～7 節）是否存在任何「同一老師同節負責 2 個以上班級」的衝堂
+   */
+  function detectAllDayConflicts({
+    dateStr,
+    schedule,
+    classCounts,
+    dayPlans,
+    substitutes,
+    examMeta
+  }) {
+    if (!dateStr) return [];
+    const day = getDayNameFromDate(dateStr);
+    const daySched = (schedule && schedule[day]) || {};
+    const counts = classCounts || DEFAULT_CLASS_COUNTS;
+    const byTeacher = (substitutes && substitutes.byTeacher) || {};
+    const result = [];
+
+    for (let p = 1; p <= 7; p++) {
+      const pSched = daySched[String(p)] || daySched[p] || {};
+      const rule = getEffectivePeriodRule({ dateStr, period: p, liveOverride: null, dayPlans, examMeta });
+      const subMapP = byTeacher[String(p)] || byTeacher[p] || {};
+      const subMapAll = byTeacher['ALL'] || {};
+      const teacherDuties = {};
+
+      Object.keys(pSched).sort().forEach(origCls => {
+        const entry = pSched[origCls];
+        if (!entry || !entry.t) return;
+        const origT = entry.t;
+        const effectiveT = subMapP[origT] || subMapAll[origT] || origT;
+        const grade = Number(origCls[0]);
+        const hasExam = !!rule.examGrades[grade];
+        const dutyLabel = getDutyLabelForOrigClass(origCls, grade, rule.shift, counts, hasExam);
+        if (!teacherDuties[effectiveT]) teacherDuties[effectiveT] = [];
+        teacherDuties[effectiveT].push(dutyLabel);
+      });
+
+      Object.keys(teacherDuties).forEach(t => {
+        if (teacherDuties[t].length > 1) {
+          result.push({
+            period: p,
+            teacher: t,
+            duties: teacherDuties[t]
+          });
+        }
+      });
+    }
+
+    return result;
+  }
+
   return {
     DEFAULT_ADVANCE_MINUTES,
     DEFAULT_SCHEDULES,
@@ -573,6 +808,9 @@ window.ExamCore = (function () {
     getExtensionLabel,
     parseSTCCsv,
     parseExtensionsCsv,
-    parseStudentCountsFromJson
+    parseStudentCountsFromJson,
+    checkSubstituteConflicts,
+    getFreeTeachersForPeriod,
+    detectAllDayConflicts
   };
 })();
