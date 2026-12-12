@@ -43,11 +43,10 @@ window.ExamCore = (function () {
 
   const DEFAULT_EXAM_META = {
     headerTitle: '115學年度第1學期試場記錄表',
-    headerSubtitle: '(第2次定期考)',
     categories: [
-      { name: '定期評量', scheduleType: 'exam' },
-      { name: '學藝競試', scheduleType: 'regular' },
-      { name: '暑期輔導', scheduleType: 'regular' }
+      { name: '定期評量', scheduleType: 'exam', subtitle: '(第2次定期考)' },
+      { name: '學藝競試', scheduleType: 'regular', subtitle: '(週考)' },
+      { name: '暑期輔導', scheduleType: 'regular', subtitle: '(暑期輔導測驗)' }
     ],
     subjects: [
       '國文', '英語', '英語聽力', '數學', '自然',
@@ -115,11 +114,22 @@ window.ExamCore = (function () {
    */
   function getMergedExamMeta(rawMeta) {
     const m = rawMeta || {};
+    const defaultSubMap = {};
+    DEFAULT_EXAM_META.categories.forEach(dc => { defaultSubMap[dc.name] = dc.subtitle; });
+
     const categories = Array.isArray(m.categories) && m.categories.length
-      ? m.categories.map(c => ({
-          name: String(c.name || '').trim(),
-          scheduleType: c.scheduleType === 'regular' ? 'regular' : 'exam'
-        })).filter(c => c.name)
+      ? m.categories.map(c => {
+          const name = String(c.name || '').trim();
+          const hasSub = c.subtitle !== undefined && c.subtitle !== null;
+          const subtitle = hasSub
+            ? String(c.subtitle).trim()
+            : (defaultSubMap[name] !== undefined ? defaultSubMap[name] : '');
+          return {
+            name,
+            scheduleType: c.scheduleType === 'regular' ? 'regular' : 'exam',
+            subtitle
+          };
+        }).filter(c => c.name)
       : clone(DEFAULT_EXAM_META.categories);
 
     const subjects = Array.isArray(m.subjects) && m.subjects.length
@@ -133,11 +143,21 @@ window.ExamCore = (function () {
 
     return {
       headerTitle: (m.headerTitle || DEFAULT_EXAM_META.headerTitle).trim(),
-      headerSubtitle: (m.headerSubtitle !== undefined ? m.headerSubtitle : DEFAULT_EXAM_META.headerSubtitle).trim(),
       categories,
       subjects,
       bellSchedules
     };
+  }
+
+  /**
+   * 依「考試類別」取得其綁定的副標題
+   */
+  function getCategorySubtitle(categoryName, rawExamMeta) {
+    const meta = getMergedExamMeta(rawExamMeta);
+    const target = String(categoryName || '').trim();
+    if (!target) return '';
+    const found = meta.categories.find(c => c.name === target);
+    return found ? String(found.subtitle || '').trim() : '';
   }
 
   function normalizeScheduleList(list, fallback) {
@@ -795,6 +815,7 @@ window.ExamCore = (function () {
     getCurrentTimeStr,
     normalizeAdvanceMinutes,
     getMergedExamMeta,
+    getCategorySubtitle,
     formatSlotTimeRange,
     getScheduleForDate,
     getSwitchTimeStr,
