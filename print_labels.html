@@ -68,6 +68,14 @@
     background: #1e293b; border: 1px solid #475569; border-radius: 999px;
     padding: 5px 12px; font-size: 0.85rem; color: #cbd5e1;
   }
+  .paper-badge {
+    border-radius: 999px; padding: 5px 13px; font-size: 0.88rem; font-weight: 800;
+    border: 2px solid transparent; white-space: nowrap;
+  }
+  .paper-7 { background: #fbcfe8; color: #831843; border-color: #f472b6; }
+  .paper-8 { background: #bbf7d0; color: #14532d; border-color: #4ade80; }
+  .paper-9 { background: #fef08a; color: #713f12; border-color: #facc15; }
+  .paper-ALL { background: #e2e8f0; color: #1e293b; border-color: #94a3b8; }
 
   /* 預覽容器 */
   .preview-wrap {
@@ -370,6 +378,7 @@
       <span>🖨️ 試場記錄表批次列印系統（A4 橫向左右各 1 張・純黑字・大 QR Code）</span>
     </div>
     <span id="summaryPill" class="status-pill">載入資料中...</span>
+    <span id="paperBadge" class="paper-badge paper-7">📌 請確認放入【粉紅紙】</span>
     <button id="btnPrint" class="btn btn-green">🖨️ 開始列印 / 另存 PDF</button>
     <a href="dashboard.html" class="btn btn-blue">📊 返回管理後台</a>
   </div>
@@ -381,7 +390,6 @@
     <div class="ctrl">
       <label for="selDate">考試日期：</label>
       <select id="selDate" class="sel"></select>
-      <input id="inpCustomDate" type="date" class="inp" title="或手動指定日期" />
     </div>
     <div class="ctrl">
       <label for="selPeriod">節次：</label>
@@ -515,8 +523,21 @@
       }
     }
 
+    if (!plans[state.selectedDate]) {
+      state.selectedDate = dates.length ? (dates.find(d => d >= Core.getTodayDateStr()) || dates[dates.length - 1]) : '';
+    }
     sel.value = plans[state.selectedDate] ? state.selectedDate : '';
-    document.getElementById('inpCustomDate').value = state.selectedDate;
+  }
+
+  function updatePaperBadge() {
+    const el = document.getElementById('paperBadge');
+    if (!el) return;
+    const g = String(state.selectedGrade);
+    el.className = `paper-badge paper-${g}`;
+    if (g === '7') el.textContent = '📌 請確認放入【粉紅紙】';
+    else if (g === '8') el.textContent = '📌 請確認放入【淺綠紙】';
+    else if (g === '9') el.textContent = '📌 請確認放入【淺黃紙】';
+    else el.textContent = '📌 全校全部年級（請確認紙色）';
   }
 
   function populatePeriodSelect() {
@@ -804,17 +825,7 @@
     bindTermData(e.target.value);
   };
   document.getElementById('selDate').onchange = e => {
-    if (e.target.value) {
-      state.selectedDate = e.target.value;
-      document.getElementById('inpCustomDate').value = e.target.value;
-      populatePeriodSelect();
-      renderAll();
-    }
-  };
-  document.getElementById('inpCustomDate').onchange = e => {
-    state.selectedDate = e.target.value;
-    const plans = state.termData.dayPlans || {};
-    document.getElementById('selDate').value = plans[state.selectedDate] ? state.selectedDate : '';
+    state.selectedDate = e.target.value || '';
     populatePeriodSelect();
     renderAll();
   };
@@ -824,8 +835,10 @@
   };
   document.getElementById('selGrade').onchange = e => {
     state.selectedGrade = e.target.value;
+    updatePaperBadge();
     renderAll();
   };
+  updatePaperBadge();
   document.getElementById('chkShowMetaTag').onchange = e => {
     state.showMetaTag = e.target.checked;
     renderAll();
