@@ -1,3 +1,1745 @@
+
+Gemini
+新對話
+媒體庫
+已排定
+學生
+
+顯示更多
+新增筆記本
+領考卷
+python互動式教學網頁
+學生成績查詢系統
+所有筆記本
+航班最佳座位推薦
+飯店生日驚喜攻略
+製作網站入口首頁圖片
+2010年Tiida 5D雨刷尺寸與規格
+帳號檢核系統
+Canva教育版申訴範本與說明
+豐東國中新生入學答客問網站規劃
+教育機構資安通報填寫指南
+軟體自購計畫亮點撰寫
+GAS 與 GitHub Pages 整合問題
+新增匯出名單與全選功能
+照片刮痕修復與品質選擇
+試算表姓名查詢系統設計
+試算表格式轉換與座位編號確認
+GitHub 刪除 Repository 教學
+提取手寫板功能程式碼
+教甄計時器
+NotebookLM 提示詞優化建議
+教師公開授課系統-1
+圖片修改與新增內容指示
+PaGamO 操作手冊設計
+個人資料保護互動教學網頁設計
+和 Gemini 的對話
+1.預設為 順號排列
+
+2.不需要多放一個 「（不指定科目／仍印記錄表）」 選項
+
+還有其他討論細節嗎?
+
+核心規格都已經定案，沒有需要大改的盲點了。最後只剩 3 個實作上的防呆細節 順手幫你處理好，確認沒問題就能直接開工：
+
+一次印「當日全部節次」時的自動換頁
+
+若在列印頁選「12/1 ＋ 全部節次 ＋ 僅七年級」，系統會依節次依序輸出（第二節 701～722 → 第四節 701～722 → 第六節 701～722），並且不同節次之間強制換新的一張 A4（避免上一節最後一班與下一節第一班印在同一張紙上），方便裁完直接按節次分疊。
+
+未排考程日期的相容退回機制
+
+如果當天尚未在後台建立考程表（例如平時演練或臨時補測），iPad 掃描站與即時看板會自動退回預設值（位移 +1、全年級開啟、一般上課作息），不會出現空白或報錯。
+
+完整保留既有資料與設定
+
+延用既有的 pickup-7e884 Firebase 連線設定，以及已匯入的 STC_配課表.csv、教師分機表、代課名單與「考前固定提前 M 分鐘」控制列，更新覆蓋後不需重傳課表或分機。
+
+接下來預計會同步更新這 4 個檔案並打包給你直接覆蓋上傳 GitHub Pages：
+
+firebase-config.js（雙作息範本、預備時間往前扣計算、考程矩陣與 all.xlsx 整合邏輯）
+
+dashboard.html（all.xlsx 匯入與 74 班人數手動微調、表頭／類別／科目管理、考程矩陣與作息時間編輯）
+
+print_labels.html（全面升級為 A4 一頁 2 張純黑字試場記錄表列印頁，內嵌 QR Code 與順號排版）
+
+index.html（連動雙作息時間、預備時間提前切換與考程表有無考試判定）   
+S__77217795.jpg
++ 1
+
+沒有其他要補充的話，跟我說一聲 「開始製作」，我就直接產出整套更新檔案！
+
+「開始製作」
+
+整套整合版系統（v10）已製作並打包完成，直接下載解壓縮覆蓋上傳至 GitHub Pages 即可啟用，既有的 pickup-7e884 Firebase 連線設定、已匯入的 STC 課表與分機表都會完整保留：
+
+完整更新壓縮包（v10，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v10
+ ZIP 
+個別檔案下載：
+
+firebase-config.js（雙作息核心、預備時間往前扣計算、考程矩陣與 all.xlsx 統計邏輯）：
+
+「JS」圖示
+exam_pickup_system/firebase-config
+ JS 
+dashboard.html（考程與試場表設定、雙作息編輯、all.xlsx 匯入＋74 班人數手動微調、燈號牆與歷史紀錄）：
+
+「HTML」圖示
+exam_pickup_system/dashboard
+ HTML 
+print_labels.html（全面升級為 A4 一頁 2 張純黑字試場記錄表列印頁，內嵌 QR Code）：
+
+「HTML」圖示
+exam_pickup_system/print_labels
+ HTML 
+index.html（iPad 掃描站，連動雙作息與考程科目，保留直播彈幕與代領機制）：
+
+「HTML」圖示
+exam_pickup_system/index
+ HTML 
+README.txt（部署與段考前操作說明）：
+
+「TXT」圖示
+exam_pickup_system/README
+ TXT 
+本次 v10 更新重點
+檔案	更新與整合內容
+print_labels.html	
+
+試場記錄表批次列印頁 | • A4 直向一頁 2 張（純黑字）：上下各 1 張（各 148.5 mm），中央附虛線裁切線，所有文字、框線與 QR Code 皆輸出純黑色（#000）。
+
+
+• 動態帶入每班資料：自動填入表頭與副標題、班級（如 七年 01 班）、3 碼高容錯 QR Code、該節監考老師（含代課自動替換）、考試類別自動打勾（☑）、考試科目與應到人數。
+
+
+• 分年級色紙分批＋順號排列：支援依「日期 → 節次（單節或當日全部有考節次）→ 年級（七粉紅／八淺綠／九淺黃）」篩選與指定班級補印；印全部節次時，不同節次之間自動強制換新 A4 頁。 |
+| dashboard.html
+
+
+教務處看板與後台 | • 考程與試場表設定（分頁 2）：可手動編輯試場表表頭與副標題，自由新增／刪除「考試類別」與「考試科目」；內建雙作息時間表（定期考作息 08:00 預備 / 08:05 測驗；一般上課作息 08:20 測驗），每一節時間皆可手動修改。
+
+
+• 單日考程矩陣：選定日期、考試類別與全校位移（+1 / -1 / 0）後，逐節填入七／八／九年級科目（留空自動判定為無考試，支援「同科全填」快捷鈕），並可直接一鍵跳轉列印該日試場記錄表。
+
+
+• 全校各班應到人數（分頁 4）：內建 SheetJS，上傳 all.xlsx 後純在瀏覽器本機統計 74 班人數（個資不上傳雲端），下方同時提供 74 班數字框可隨時手動微調儲存。 |
+| firebase-config.js & index.html
+
+
+核心與 iPad 掃描站 | • 預備時間往前扣自動切節：定期考類別自動套用定期考作息，由預備時間（08:00、09:00…）往前扣提前領卷分鐘數；學藝競試、暑期輔導則由原上課時間（08:20、09:15…）往前扣。
+
+
+• 掃描連動考程科目：iPad 掃描試場記錄表右上角 QR Code 時，確認視窗會同步顯示該節考試科目與應到人數；若該年級該節未排考科則跳出橘底提醒，並完整保留既有的雙效合一直播彈幕與必填姓名代領功能。 |
+
+上線後建議操作順序
+將壓縮包內 4 個程式檔覆蓋上傳至 GitHub Pages，重新整理 dashboard.html（手機／iPad Safari 建議強制重整一次清快取）。
+
+到 「⚙️ 學期、課表與人數設定」 上傳 all.xlsx，確認下方 74 班人數已自動帶出。
+
+到 「📅 考程與試場表設定」 確認表頭（如 115學年度第1學期試場記錄表 (第2次定期考)），並輸入本次段考日期的各節考科與位移規則後按儲存。
+
+點擊右上角 「🖨️ 列印試場記錄表」，選擇日期、節次與年級預覽排版；實印一張對折測試 iPad 掃描沒問題，就能直接整批送印各年級色紙！
+
+實際測試列印版面時，若發現學校印表機邊界造成上下微偏、或想調整 QR Code 與特定欄位字體大小，截圖給我我再幫你微調尺寸。
+
+請修改A4 一頁 2 張的排版方向：學校的紙本格式是A4 橫向「左右各 1 張」
+
+已將 print_labels.html 改為 A4 橫向「左右各 1 張」（297 × 210 mm，單張 A5 直式 148.5 × 210 mm），並同步打包為 v11 壓縮檔：
+
+單獨更新檔（直接覆蓋 print_labels.html 即可）：
+
+「HTML」圖示
+exam_pickup_system/print_labels
+ HTML 
+完整系統壓縮包（v11，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v11
+ ZIP 
+本次版面調整重點
+頁面方向與尺寸：@page 改為 A4 landscape（297 × 210 mm），每頁採左右並排各 1 張（寬 148.5 mm × 高 210 mm），中央保留細虛線裁切參考線。
+
+順號左右排列：第 1 頁為「左 701｜右 702」、第 2 頁為「左 703｜右 704」，不同節次之間同樣維持強制換頁。
+
+A5 直式比例最佳化：
+
+標題與「日期／節次／測驗時間」分列呈現，避免在 148.5 mm 寬度下重疊。
+
+QR Code 放大至 26 × 26 mm（純黑高容錯並保留四周白邊），簽名欄、違規事件與缺席座號同步拉高書寫空間。
+
+如果你先前已上傳過 v10 的其他檔案，這次只需單獨覆蓋 print_labels.html 至 GitHub Pages 即可生效；列印時在瀏覽器列印對話框確認紙張方向為「橫向」、邊界設為「無（預設 0）」即可對齊滿版。
+
+1.「請務必簽名」請以直書方式呈現
+
+2.「違規事件」的版面配置過小，讓老師可書寫的面積太小了，希望面積要大一些。
+
+3.qr-code圖片下方不需要出現班級數字，讓qr-code圖片能大一點
+
+4.我上傳我希望的版面配置圖片給你參考
+
+已依照你提供的參考版面完成 print_labels.html 的排版調整，並打包為 v12 壓縮檔：   
+希望的版面.png
+
+單獨更新檔（直接覆蓋 print_labels.html 即可）：
+
+「HTML」圖示
+exam_pickup_system/print_labels
+ HTML 
+完整系統壓縮包（v12，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v12
+ ZIP 
+本次版面微調重點
+「請務必簽名」改為直書均分：將最左欄寬度縮窄至 9%，以五字垂直均勻展開（請／務／必／簽／名），騰出更多水平寬度給中間欄位。
+
+大幅擴充「違規事件」書寫面積：
+
+中段表格總高度由 60 mm 增加至 85 mm，中間欄寬度由 42% 擴大至 50%，並壓縮下方「應到／實到／實收張數」與注意事項列高以釋放空間。
+
+移除「監考老師簽名」與「違規事件」之間的虛線，上方保留約 24 mm 簽名區，下方「違規事件：」擁有約 54 mm × 64 mm 的寬敞書寫空間。
+
+QR Code 移除下方數字並放大：拿掉條碼下方的 701 班級數字，將 QR Code 由 26 × 26 mm 放大至 38 × 38 mm（解析度同步提高至 240 × 240），填滿右上格且 iPad 掃描更輕鬆。
+
+比照參考圖調整字級與對齊：班級放大至 25 pt、監考老師 16 pt、考試科目置中放大至 27 pt（超過 3 字如「英語聽力」自動微調為 18.5 pt 防擁擠）；「考試類別：」改為與第一個核取方塊同列對齊，並移除類別與科目間的虛線。   
+螢幕擷取畫面 2026-12-11 173927.png
++ 1
+
+覆蓋 print_labels.html 後重新整理預覽看看，若還有個別欄位高度或字體大小想再微調，直接跟我說即可！
+
+我上傳我希望的版面配置給你參考
+
+先討論
+
+https://lh3.googleusercontent.com/gg/AATV_T5hAOq2qjHBRvhQSWhNZpz9EiI7sRmDNiXh75fTLDZxNTdNDkl7ERZl1ns0PYYjaP-FDmGMIcPNdeN23keLQqkJUN2z9sLgmyiqLXS0hNAGGNX-LW8BxixMKeCIAEDaeutaVSwAv7-zz5TTcOBpJme2PVlWzRDaVbaYTtHhvEQmurH5cf5_H-7mcz7kFC3g4AbXRh8JU1x0AqW_Xyjbo0XwUbYFQ47U_hKsAKx6SEiHb2E2ui5mfnHVhMWnwB5yE5gO8BEjSkmhvXqcTnbp30wPrwYHWsvzHRJSgGQkKeSK0wjrI7FafirERgF8OtCjxrCsoPDR6SOim3wSxJPi7rgG=s1600?authuser=2
+比對你上傳的 試場記錄表1.pdf 後，我們完全看清楚真正讓「違規事件」書寫區變寬敞的關鍵結構了——原本我們把「應到／實到／實收張數」放在中間欄下方，佔掉了中間欄將近一半的高度；而你的原稿是把這幾項全部移到「右側欄下半部」，讓中間欄從上到下一整格貫通。   
+試場記錄表1.pdf
+
+以下整理依照 試場記錄表1.pdf 重新調整的版面配置方案，確認後我就直接改版 print_labels.html：
+
+一、 格線與區塊配置調整（還原原稿比例）
+區域位置	調整後配置說明
+表頭	維持置中單行 115學年度第1學期試場記錄表 (第2次定期考)（純黑字）。
+左上 1・2 列	維持 七年 01 班（約 25 pt 粗黑字）與 監考老師：○○○（約 16 pt）。
+右上 1・2 列	合併兩列放置 大尺寸純黑 QR Code（約 38 × 38 mm），下方不印班級數字。
+中段左側欄（直書）	「請 務 必 簽 名」直書欄一路貫穿至注意事項上方（與中間欄等高），不再只停在半腰。
+中段中間欄（超高整格）	「監考老師簽名：」與「違規事件：」合併為一整格貫穿中下段（佔整張表約 50% 寬度、63% 高度），上方簽名、下方「違規事件：」擁有完整無阻隔的大面積書寫空間。
+中段右側欄（上下兩格）	
+• 上半格：考試類別：（自動勾選 ☑ 定期評量 等項目）＋ 考試科目：（超大置中科目名稱）。
+
+
+• 下半格：原本放在中間下方的 4 行全部移到此處直排：
+
+
+應到： 34 人
+
+
+實到：    人
+
+
+實收張數： 張
+
+
+缺席座號：
+
+最底部全寬列	維持 3 點注意事項（純黑字），整張採 A4 橫向左右各 1 張 順號列印。
+二、 動手修改前確認 2 個小細節
+表頭右下方「日期／節次／時間」小字（如 12/11(五) 第二節 09:05～09:50）：試場記錄表1.pdf 原稿中沒有這行小字；你希望 保留這行小字（方便分發試卷與監考老師核對節次、防拿錯節），還是 完全拿掉 以貼近原稿？
+
+純黑列印維持不變：所有文字、勾選框、格線與 QR Code 都會維持 純黑色（#000） 輸出（僅參考 PDF 裡的紅字示意變動欄位），這樣理解沒問題嗎？
+
+確認這 2 點後，我就立刻產出新版 print_labels.html 給你！
+
+請問可不可以修改成我希望的排版調整呢?
+
+可以，已依照你上傳的 試場記錄表1.pdf 完成 print_labels.html 的格線與比例重構，並打包為 v13 版本（全部維持純黑字與 A4 橫向左右各 1 張排版）：
+
+單獨更新檔（直接覆蓋 print_labels.html 即可）：
+
+「HTML」圖示
+exam_pickup_system/print_labels
+ HTML 
+完整系統壓縮包（v13，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v13
+ ZIP 
+本次依照 試場記錄表1.pdf 調整的版面結構
+「請務必簽名」直書貫通左欄：五字垂直均勻排列，從「監考老師」下方一路延伸至最底部的注意事項列上方，與中間欄等高。
+
+「監考老師簽名」與「違規事件」合併為一整格超高欄位：移除中間欄原本的橫向分隔，並將「應到／實到／實收張數」移至右欄下半格，讓中間欄（寬度約 50%、高度約 124 mm）整格貫通，「違規事件：」下方擁有約 86 mm × 67 mm 的寬敞書寫面積。
+
+右欄上下分格還原原稿配置：
+
+上半格：考試類別：（自動勾選 ☑ 定期評量 等項目）＋ 考試科目：（置中大字，如 英語、國文）。
+
+下半格：直排整合 應到： 34 人、實到：   人、實收張數：  張、缺席座號：。
+
+大尺寸純黑 QR Code（移除下方班級數字）：右上格合併兩列放置 38 × 38 mm 高容錯純黑 QR Code，不印下方班級代碼。
+
+表頭與日期節次小字開關：表頭維持單行置中（如 115學年度第1學期試場記錄表(第2次定期考)），並在列印工具列新增「顯示日期節次小字」勾選框（預設勾選顯示 12/11(五) 第二節 09:05～09:50 方便核對節次，取消勾選即與原稿版面完全一致）。   
+試場記錄表1.pdf
+
+覆蓋 print_labels.html 後重新整理預覽確認看看，若印表機實際印出後需要微調邊距或字體大小，隨時跟我說。
+
+為什麼按下🖨️ 開始列印 / 另存 PDF按鍵後，整個版面會往左邊靠一點呢?中央分隔線並沒有在紙張的正中央呢?請修正
+
+實際量測你上傳的預覽截圖，左右兩張表本身寬度對稱，但整個 297 × 210 mm 區塊在列印預覽時被瀏覽器自動縮放成約 96% 並向左上角貼齊，導致右側多出一條約 11.6 mm 的空白、中央虛線也因此向左偏移約 6 mm。   
+螢幕擷取畫面 2026-12-11 180620.png
+
+造成偏移的兩個原因
+固定像素／毫米微幅超界觸發瀏覽器自動縮放：原本各列高度加總（含內距與框線）略為超過 210 mm，加上 @media print 寫死了 html, body { width: 297mm; height: 210mm; }，Chrome／Edge 列印引擎為了防止裁切，會自動把整頁縮小約 4% 並靠左對齊。
+
+左右欄採固定 148.5mm 而非 50% / 50%：只要印表機或瀏覽器套用任何細微縮放或邊界，固定寬度就無法維持在紙張正中央。
+
+已修正內容（v14）
+列印改為滿版 100% 與 50% 50% 格線：@media print 內移除 html, body 的固定寬高，將 .a4-page 改為 width: 100%; height: 209mm; display: grid; grid-template-columns: 50% 50%;，確保中央虛線無論在另存 PDF 或實體印表機上都嚴格落在紙張正中央。
+
+微調各列高度預留安全緩衝：將表格總高收斂在 200 mm 以內（低於 209 mm），避免再觸發瀏覽器自動縮放。
+
+單獨更新檔（直接覆蓋 print_labels.html 即可）：
+
+「HTML」圖示
+exam_pickup_system/print_labels
+ HTML 
+完整系統壓縮包（v14，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v14
+ ZIP 
+覆蓋 print_labels.html 後重新整理按列印預覽，確認列印視窗中「縮放比例」為 預設（100%）、「邊界」為 無，中央虛線就會精準對齊在紙張正中央。
+
+1.「應到： 人」、「實到： 人」、「實收張數： 張」、「缺席座號：」每一行文字都要空一個下一個段落
+
+2.提供希望版面1的圖片給你參考
+
+已依照你提供的參考版面調整 print_labels.html 右下格的行距與字體比例，並打包為 v15 版本：   
+螢幕擷取畫面 2026-12-11 180958.png
++ 1
+
+單獨更新檔（直接覆蓋 print_labels.html 即可）：
+
+「HTML」圖示
+exam_pickup_system/print_labels
+ HTML 
+完整系統壓縮包（v15，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v15
+ ZIP 
+本次調整重點
+四行等距展開（每行間隔一個空段落）：在右下格加入 counts-stack 垂直均分容器（高度 45 mm），讓 「應到： 人」→「實到： 人」→「實收張數： 張」→「缺席座號：」 四行之間各自留出約一行高的空白段落，視覺比例與你提供的參考圖一致。
+
+微調字級更清晰：該格標籤字體略微放大至 12 pt、應到人數數字放大至 13.5 pt，並保持整體頁高不變，不會影響上一版修正好的 A4 橫向正中央對齊。   
+希望版版1.png
+
+覆蓋 print_labels.html 後重新整理預覽確認看看，若還有其他細節需要微調，隨時跟我說即可。
+
+1.移除領卷確認視窗。
+
+2.放大橫向跑馬彈幕：
+
+字體放大至 300%、加粗邊框與內距，並將滑動時間放慢至 5.2 秒，讓老師一眼就能看清楚內容。
+已完成 index.html 的兩項修改並打包為 v16 版本：
+
+單獨更新檔（直接覆蓋 index.html 即可）：
+
+「HTML」圖示
+exam_pickup_system/index
+ HTML 
+完整系統壓縮包（v16，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v16
+ ZIP 
+本次修改重點
+移除領卷成功後的確認視窗：按下「✅ 本人確認領取」或「✅ 確認代領」後，不再停留顯示 1.5 秒的綠色「領卷成功／代領登記成功」視窗，而是立即關閉彈窗並回到鏡頭畫面（仍保留 3 秒同班號防重複掃描冷卻），直接由上方特大號跑馬彈幕與右側氣泡回饋結果。   
+螢幕擷取畫面 2026-12-12 010002.png
++ 1
+
+橫向跑馬彈幕放大至 300% 並放慢流速：
+
+字體由原本 1.15rem 放大至 clamp(2.6rem, 5.2vw, 3.45rem)（約 300%），並加強外框至 3.5px、內距擴大為 16px 38px 與外發光陰影，在 iPad 上遠看也能一眼看清班級與老師姓名。
+
+滑動時間由 4.4s 放慢至 5.2s，DOM 自動清除時間同步延長至 5.5s，確保整段文字完整滑出畫面後才消失。
+
+將 index.html 覆蓋上傳至 GitHub Pages 後重新整理 iPad 頁面即可實測效果。
+
+當按下「幫同事代領」按鈕，移除「本人確認領取」、「🤝 幫同事代領」等文字區塊
+
+已完成 index.html 的調整並打包為 v17 版本，直接覆蓋上傳至 GitHub Pages 即可生效：
+
+單獨更新檔（直接覆蓋 index.html 即可）：
+
+「HTML」圖示
+exam_pickup_system/index
+ HTML 
+完整系統壓縮包（v17，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v17
+ ZIP 
+本次修改內容
+按下 「🤝 幫同事代領」 後，立即隱藏上方的 「✅ 本人確認領取」 與 「🤝 幫同事代領」 按鈕區塊（並移除多餘的分隔線），畫面只保留班級／監考老師資訊與代領姓名輸入框、「❌ 取消」、「✅ 確認代領」，避免視覺干擾或誤觸。
+
+若在代領輸入畫面按下 「❌ 取消」，會自動關閉輸入框並恢復顯示「本人確認領取」與「幫同事代領」按鈕。
+
+1.要自動檢查副標題是否有填寫。
+
+2.「定期考作息（含預備時間）」、「一般上課作息（學藝競試／暑輔）」不要自動預選，須由管理者選取。
+
+3.「考試日期：」多加一個點選日期的圖示，讓使用者知道點選，另外去除星期六與星期日的日期，「考試類別：」、「當日全校位移：」不要自動預選，須由管理者選取。
+
+先討論
+
+這 3 項防呆與介面調整都完全可行，而且能解決截圖中一個原本藏得很深的盲點（例如 2026/12/12 是星期六，因為先前程式將週末預設回傳週一，畫面才顯示 (週一)）。以下逐項整理實作方案與需要確認的細節：   
+螢幕擷取畫面 2026-12-12 001820.png
+
+一、 自動檢查「副標題」是否有填寫
+目前後台表頭的副標題若留空仍可直接儲存。建議加入雙重檢查：   
+螢幕擷取畫面 2026-12-12 001925.png
+
+即時狀態提示：只要副標題輸入框為空，框線自動亮橘／紅邊並在下方顯示 ⚠️ 尚未填寫副標題（例：(第2次定期考)），填入文字後即消失。
+
+儲存與列印前攔截：按下 「💾 儲存表頭」 時若副標題為空，直接跳出提醒並將游標移回副標題欄位，不允許存入空白副標題；按下 「🖨️ 前往列印此日試場記錄表」 時也可順便檢查一次，避免忘記改期別就直接送印。
+
+二、 雙作息按鈕不要自動預選（須由管理者手動選取）
+目前進入「📅 考程與試場表設定」時，系統會預設高亮選中「定期考作息（含預備時間）」並展開表格。修改方式如下：   
+螢幕擷取畫面 2026-12-12 001845.png
+
+初始未選狀態：進入頁面時，「定期考作息（含預備時間）」 與 「一般上課作息（學藝競試／暑輔）」 兩顆按鈕皆維持未選取的外框樣式。
+
+點選後才展開編輯：下方作息時間表預設收合，顯示提示文字「👆 請先點選上方任一套作息表以檢視或修改各節時間」，待管理者點擊其中一顆按鈕後，才顯示對應的 7 節時間表與「💾 儲存／↺ 恢復預設」按鈕。
+
+不影響實際考試運作：這僅限後台編輯防誤改，段考當天 iPad 與即時看板仍會依當日考程表設定的「考試類別」自動套用對應作息。
+
+三、 單日考程表：明顯日期圖示、去除週六日、類別與位移不預選
+截圖中原生日曆圖示在深色底色下幾乎看不見，且「考試類別」與「當日全校位移」都自動預選了第一項。規劃調整如下：   
+螢幕擷取畫面 2026-12-12 001820.png
+
+明顯的點選日期圖示
+
+在「考試日期：」欄位套用深色主題樣式（讓圖示轉白），並在欄位旁新增一顆清楚的 「📅 選擇日期」 按鈕（點擊輸入框或按鈕都會直接開啟月曆）。
+
+去除星期六與星期日（提供兩種方案選擇）
+
+瀏覽器原生的 <input type="date"> 無法把週六、週日從月曆格子中隱藏，因此建議從以下兩種做法二選一：
+
+方案 A（推薦・純平日五欄月曆彈窗）：點擊「📅 選擇日期」時，直接彈出只含 週一～週五（5 欄） 的專屬深色月曆，畫面裡完全沒有星期六與星期日，徹底杜絕誤點。
+
+方案 B（原生月曆＋自動阻擋）：維持瀏覽器原本月曆，但若選到週六或週日，立即清空並跳出警告「考試日期僅限週一至週五，請重新選擇」。
+
+「考試類別：」與「當日全校位移：」不自動預選
+
+兩者下拉選單預設新增 -- 請選擇考試類別 --、-- 請選擇全校位移 -- 作為初始空白項目。
+
+針對尚未建立考程的新日期，兩者皆維持未選取狀態；按下 「💾 儲存此日考程表」 時若任一項未選（含未選日期），系統自動阻擋儲存並提醒補選。
+
+若是從下方「4. 本學期已設定考程日期清單」點 「編輯」 已存過的日期，則會正常帶回該日原本儲存的類別與位移。
+
+動手修改 dashboard.html 前，請幫忙確認這 2 個偏好：
+
+去除星期六、日的方式：你偏好 方案 A（自製純週一～週五 5 欄月曆彈窗，完全看不到週末），還是 方案 B（原生月曆＋選到週末跳警告阻擋）？
+
+進入頁面時的「考試日期：」：要一併改成 預設空白（由管理者點「📅 選擇日期」選取），還是自動帶入最近一個平日？
+
+1.方案 A（推薦・純平日五欄月曆彈窗）
+
+2.進入頁面時的「考試日期：」：一併改成 預設空白（由管理者點「📅 選擇日期」選取）
+
+還有細節要討論嗎
+
+核心規格都已經對齊，沒有大問題了。動手改寫 dashboard.html 之前，只剩最後 2 個操作順手度細節 確認一下：
+
+尚未選取「考試日期／考試類別」前，下方 7 節考程表格的顯示方式
+
+建議在「考試日期」或「考試類別」還是空白時，下方 7 節科目表先收合並顯示提示文字（「請先選擇考試日期與考試類別」），等管理者選完日期與類別後再立即展開對應作息時間的 7 節表格。
+
+這樣可避免「先填完一堆科目，最後才去選日期結果切換日期時表格被清空」的防呆死角；同時在純平日五欄月曆上，我也會順手用小藍點標記已經存過考程的日期，方便辨識。
+
+分頁 3「🔄 代課／調監考管理」的日期欄位是否一併套用同款五欄月曆
+
+代課管理頁目前也是使用瀏覽器原生日期欄（同樣會有週末且深色圖示不明顯），要不要一起升級成同一顆 「📅 選擇日期」純平日五欄月曆彈窗，讓整個後台操作體驗一致？
+
+確認這 2 點（或直接說「都照建議，開始製作」），我就立刻產出更新後的 dashboard.html（v18）！
+
+1.建議在「考試日期」或「考試類別」還是空白時，下方 7 節科目表先收合並顯示提示文字（「請先選擇考試日期與考試類別」）
+
+2.分頁 3「🔄 代課／調監考管理」的日期欄位一併套用同款五欄月曆
+
+3.請檢查這套系統還有沒有其他的UI/UX可以改善的地方
+
+確認收下這兩項定案（未選日期／類別時收合 7 節考程表並顯示提示、代課管理頁同步改用純平日五欄月曆）。
+
+針對整套系統（dashboard.html、print_labels.html、index.html）實際檢視過一遍後，整理出以下 8 個最值得改善的 UI/UX 細節，都是學校教務處現場最容易遇到的痛點：
+
+一、 管理後台（dashboard.html）
+即時燈號牆增加「快速搜尋班級／老師」＋「電腦端補登同事代領」
+
+目前 74 班卡片全部展開，接到老師電話詢問或想找特定班級時只能肉眼找；加一個即時搜尋框（輸入班號或姓名直接篩選）會快很多。
+
+目前在電腦看板點選未領班級卡片，只能「標記為本人已領取」，無法手動補登「同事代領」；建議在彈窗補上代領姓名輸入與按鈕，方便 iPad 臨時異常時由電腦代登。   
+exam_pickup_system/dashboard.html
+
+「74 班應到人數」改為可收合折疊面板
+
+目前 74 個數字輸入框全部直接展開在分頁 4，導致畫面拉得很長，滑到底下的「直播彈幕開關」與「PIN 碼設定」要滾動很久；改成預設收合（只顯示「已設定 74 班・全校共 2,253 人」與「展開手動微調」按鈕），整體版面會清爽許多。
+
+
+exam_pickup_system/dashboard.html
+代課管理頁增加「即時換算班級預覽」
+
+在分頁 3 選好日期、節次與請假原任課老師後，在按鈕旁即時顯示一行提示（例如：原任課 705 國文 → 依當日(+1)實際監考 706 班），讓教務處當下就能核對有沒有選錯老師或節次，同時幫「刪除代課」補上確認視窗防誤刪。
+
+「前往列印」前的未儲存防呆
+
+在分頁 2 編輯考程表時，若剛改完科目卻忘記按「💾 儲存此日考程表」就直接點右上角「🖨️ 前往列印此日試場記錄表」，列印頁會抓到舊資料；建議偵測到有未儲存異動時先跳出提醒。
+
+二、 試場記錄表列印頁（print_labels.html）
+加入「色紙放紙提醒徽章」與精簡日期欄位
+
+切換七／八／九年級時，在「🖨️ 開始列印」旁同步亮出對應色塊提醒（如粉紅底 📌 請確認放入【粉紅紙】、淺綠底、淺黃底），減少分批印製放錯色紙的機率。
+
+工具列目前同時放了「已設定考程日期下拉選單」與一個「原生日期輸入框」，但後者容易選到沒排考程的日期或週末導致畫面空白；建議只保留「已設定考程日期」下拉選單，介面更乾淨。   
+exam_pickup_system/print_labels.html
+
+三、 iPad 領卷掃描站（index.html）
+代領姓名輸入框加入「一鍵清除（✕）」按鈕
+
+系統會在 60 秒內自動預填上一位剛領卷老師的姓名；若下一秒換另一位同事要幫人代領，在 iPad 上全選刪除比較麻煩，輸入框右側加一顆 ✕ 清空鈕會順手很多。
+
+「🔍 查我監考哪班」查詢結果可直接點擊簽收
+
+目前查到「請拿 706 班考卷」後只能看、不能點；若改成點擊該張結果卡片就能直接打開 706 班的領卷確認視窗，遇到 QR Code 破損或反光掃不到時，查完直接點一下就能完成領卷。
+
+網路斷線醒目橫幅警告
+
+目前頂部只有一顆小圓點顯示 Firebase 連線狀態，若教務處 Wi-Fi 突然斷線，老師不容易察覺；建議斷線超過 3 秒時在畫面上方跳出醒目紅底提示「⚠️ 網路已中斷，暫停領卷並請通知教務處」，恢復連線後自動消失。
+
+
+exam_pickup_system/index.html
+以上 8 項改善中，哪些是你希望連同前面確認的項目（副標題必填檢查、雙作息不預選、純平日五欄月曆、未選日期類別收合考程表）一起整合進 v18 製作的？只要回覆編號（或說「全部一起做」），我就直接動手更新打包！
+
+1.當輸入錯誤密碼，系統毫無提示，請改善
+
+2.「全部一起做」
+
+已完成 v18 全面升級與錯誤修復，整套檔案已打包完成，直接解壓縮覆蓋上傳至 GitHub Pages 即可啟用：
+
+完整更新壓縮包（v18，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v18
+ ZIP 
+本次異動的個別檔案：
+
+dashboard.html（管理後台與監控看板）：
+
+「HTML」圖示
+exam_pickup_system/dashboard
+ HTML 
+print_labels.html（試場記錄表列印頁）：
+
+「HTML」圖示
+exam_pickup_system/print_labels
+ HTML 
+index.html（iPad 領卷掃描站）：
+
+「HTML」圖示
+exam_pickup_system/index
+ HTML 
+一、 管理後台（dashboard.html）更新內容
+修正 PIN 碼錯誤無提示問題：先前是因為 Toast 層級（z-index: 200）被登入遮罩（z-index: 999）擋住；現已將錯誤提示直接做在登入框內（紅底紅框顯示 ❌ 密碼錯誤，請重新輸入！、輸入框紅邊＋震動回饋並自動清空重填），並將全域 Toast 層級提高至 1200。
+
+副標題必填自動檢查：副標題為空時輸入框自動亮橘框並在下方顯示警告，按下「💾 儲存表頭」或「🖨️ 前往列印此日試場記錄表」時若副標題留空皆會自動攔截並跳回填寫。
+
+雙作息時間表預設不預選：進入頁面時「定期考作息」與「一般上課作息」皆未選取、下方時間表收合顯示提示，須由管理者點選其中一套後才展開編輯。
+
+純平日五欄月曆彈窗（完全去除週六、週日）：
+
+單日考程表與代課管理頁同步升級為明確的 「📅 選擇日期」 按鈕，點開後僅顯示 週一～週五 5 欄月曆（無星期六、日），並以藍點標記已設考程、橘點標記已設代課。
+
+單日考程表的 考試日期 預設空白，考試類別 與 當日全校位移 皆改為 -- 請選擇 --（不自動預選）；尚未選妥日期與類別前，下方 7 節科目表先收合顯示提示。
+
+編輯考程表若有未儲存的異動，點選「🖨️ 前往列印」前會跳出未儲存提醒防呆。
+
+即時燈號牆升級：新增 班號／教師姓名即時搜尋框（含一鍵清除鈕）；點擊未領班級卡片的彈窗同步加入 「🤝 補登同事代領」 欄位，方便電腦端直接代登。
+
+代課管理頁升級：輸入請假原任課老師後，下方立即顯示 換算班級預覽（自動依該日位移算出實際監考班級），刪除代課紀錄前亦加上確認視窗防誤刪。
+
+74 班人數改為可收合折疊面板：分頁 4 預設僅顯示統計徽章與「🔽 展開手動微調 74 班人數」按鈕，讓下方設定區更好操作。
+
+二、 試場記錄表列印頁（print_labels.html）更新內容
+色紙放紙提醒徽章：在「🖨️ 開始列印」旁依所選年級即時亮出對應色塊提醒（七年級粉紅底 📌 請確認放入【粉紅紙】、八年級淺綠底、九年級淺黃底）。
+
+精簡日期選擇器：移除多餘的原生日期輸入框，只保留「已設定考程日期」下拉選單，避免誤選無考程日期或週末。
+
+三、 iPad 領卷掃描站（index.html）更新內容
+代領姓名輸入框加入「✕」一鍵清除鈕：在 60 秒自動預填上一位老師姓名後，若換另一位同事代領，點一下右側 ✕ 即可立刻清空重填。
+
+「🔍 查我監考哪班」結果卡片可直接點擊簽收：查到班級後點一下卡片即直接開啟該班領卷確認視窗，條碼反光或破損時更順手。
+
+網路斷線醒目橫幅：若 Wi-Fi 或 Firebase 連線中斷超過 3 秒，頂部自動彈出紅底警示條 ⚠️ 網路已中斷，暫停領卷並請通知教務處，恢復連線後自動消失。
+
+覆蓋上傳後，電腦與 iPad Safari 建議強制重新整理一次清快取，即可直接體驗 v18 完整版！
+
+如果管理者一時疏失，沒有察覺到同節課已經有老師上原班的課，卻又排同節課老師去代課其他班級的同節課，造成衝堂，一個老師要上兩個班級同節課的不合理現象，要如何解決呢?
+
+截圖中的情況非常典型：在 2026-12-14 (週一) 設定「全天」由 蔣坤良 老師代 雷曉華 老師的課，但兩人在第一節剛好都有課，導致試場記錄表同時在 七年 05 班 與 七年 06 班 印出 監考老師：蔣坤良。   
+螢幕擷取畫面 2026-12-13 023213.png
++ 1
+
+要徹底杜絕這種人為疏失，建議在現有系統中加入 「四道衝堂防呆機制」，從「挑人 → 存檔 → 清單 → 列印」全程把關：
+
+一、 新增代課時：即時衝堂偵測與自動阻擋（最核心）
+在 dashboard.html 的「🔄 代課／調監考管理」輸入日期、節次（含「全天」）、請假老師與代監考老師時，系統立即逐節檢查以下 3 種衝突：
+
+與原課表衝堂：代監考老師在該節原本就有任課監考（例如截圖中蔣坤良第一節原本就要監考 705 班，又被排去代雷曉華的 706 班）。   
+螢幕擷取畫面 2026-12-13 023213.png
++ 1
+
+重複代課衝堂：同一節課中，該位老師已經被指派去代 A 老師的課，又再被指派去代 B 老師。
+
+「全天」隱性衝堂：當節次選「全天」時，系統自動把請假老師當天有課的每一節（1～7 節）逐一比對代監考老師的課表，只要有任何一節重疊就立刻揪出。
+
+處理方式：一旦偵測到衝突，預覽區立刻亮出紅底衝堂警告（明確列出：「⚠️ 第 1 節衝堂：蔣坤良原須監考 705 班，不可同時代理 706 班」），並直接鎖定／阻擋「➕ 新增代課」按鈕，不讓不合理的資料寫入系統。
+
+二、 源頭防錯：「本節空堂老師」自動篩選
+實務上教務處在找代監考時，光靠記憶很難知道哪位老師哪一節沒課。可以在代課頁升級成：
+
+選好「日期 ＋ 節次（單節）＋ 請假老師」後，系統自動從全校 178 位老師中，剔除「該節原本有課」與「已被排去代課」的人，直接提供 「✅ 本節空堂可代監考老師」 建議清單（或點選下拉選單時只顯示空堂老師），從源頭就不會選到會衝堂的人。
+
+若選「全天」，系統也可直接列出請假老師當天有課的各節次，並標出各節分別有哪些空堂老師，方便分節指派不同人代課。
+
+三、 代課清單與列印頁「雙重終端健檢」
+萬一先排好代課、事後才調整考程表，或先前已經存了舊的衝堂資料，在最後兩關再做一次全域掃描：
+
+代課清單自動標紅：在「🔄 代課／調監考管理」下方的已存清單中，若某筆紀錄存在衝堂，直接標上紅底標籤 ⚠️ 第 1 節衝堂（705、706），一眼就能抓出並修正。
+
+列印試場記錄表前攔截（print_labels.html）：產生預覽與按下「🖨️ 開始列印 / 另存 PDF」前，自動掃描同一日期、同一節次的所有試場記錄表；只要發現同一位老師出現在 2 個以上班級，頂部立刻亮出紅色警告條列出衝突班級與老師姓名，避免把錯誤的試場記錄表印出去。   
+螢幕擷取畫面 2026-12-13 023113.png
+
+如果要把這套「衝堂防呆機制」整合進系統（v19），實作前請幫我確認 2 個學校實務規則：
+
+「無考試年級」的任課老師算不算衝堂？
+
+例如某節只有九年級考試、七八年級不上考科（在原班自習）；原本在七年級有課的老師，依學校規定是 仍須在原班看自習（算有課、不可調去代監考），還是 視為空堂可調派？
+
+偵測到衝堂時的處理力道：你希望系統 嚴格阻擋（完全不准新增），還是 紅框強烈警告，但仍保留「確認仍要強制新增」 的例外按鈕？
+
+1.某節只有九年級考試、七八年級不上考科（在原班自習）；原本在七年級有課的老師，依學校規定是 仍須在原班看自習（算有課、不可調去代監考）
+
+2.偵測到衝堂時的處理力道：系統嚴格阻擋，但仍保留「確認仍要強制新增」 的例外按鈕
+
+3. 即時領卷燈號牆的班級領卷狀態，如果該班有代課老師，依舊出現原班老師姓名，沒有出現代課老師姓名
+
+已完成 v19 衝堂防呆機制與看板顯示強化，整套檔案已打包完成，直接解壓縮覆蓋上傳至 GitHub Pages 即可啟用：
+
+完整更新壓縮包（v19，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v19
+ ZIP 
+本次異動的個別檔案：
+
+firebase-config.js（新增衝堂偵測、空堂老師篩選與全天衝堂掃描核心）：
+
+「JS」圖示
+exam_pickup_system/firebase-config
+ JS 
+dashboard.html（代課頁衝堂嚴格阻擋＋強制例外鈕＋空堂快選、燈號牆代監考標記與衝堂警示）：
+
+「HTML」圖示
+exam_pickup_system/dashboard
+ HTML 
+print_labels.html（列印前終端衝堂警告條與列印確認攔截）：
+
+「HTML」圖示
+exam_pickup_system/print_labels
+ HTML 
+一、 關於第 3 點：為何剛才燈號牆 706 班仍顯示原班老師「雷曉華」？
+這不是資料沒同步，而是測試當下的系統日期不同所造成：
+
+你的代課紀錄（雷曉華 → 蔣坤良）設定在 2026-12-14 (週一)，但截圖當下的電腦時間是 2026-12-13 (週日)。   
+螢幕擷取畫面 2026-12-13 023213.png
++ 1
+
+系統在「即時監控」模式下，週日會暫時先借用週一課表來顯示班級名單，但代課名單仍會嚴格比對當天日期（2026-12-13），因此不會提前把 12/14 的代課套用到 12/13 上；等到 12/14 當天開啟看板，706 班就會自動顯示代課老師姓名。
+
+本次一併強化的看板顯示：
+
+頂部時間徽章在週末時會明確標示為 2026-12-13 週日（課表暫映週一），避免誤以為正在看週一當天的代課狀態。
+
+當該日期確實有代課生效時，班級卡片除了直接顯示代課老師姓名外，下方還會加上醒目的橘色標籤 🔄 代監考（原 雷曉華），並同步套用代課老師的處室／分機。
+
+二、 v19 新增「四道衝堂防呆機制」重點
+全校有課即視為忙碌（含非考試年級原班自習）：只要某位老師在 STC_配課表.csv 該節有任何年級的課（即使該年級該節無考科、須在原班看自習），系統皆判定為忙碌不可調派。
+
+代課頁即時偵測＋嚴格阻擋＋例外強制鈕（dashboard.html）：
+
+選擇日期、節次（單節或全天）、請假老師與代監考老師後，系統即時檢查「與原課表衝堂」、「重複代理其他老師」與「代監考老師自己已請假」三種衝突。
+
+一旦衝堂，立即亮出紅底詳細說明並鎖定停用「➕ 新增代課」按鈕；若確有特殊例外需要覆寫，可點選紅框內的 ⚠️ 確認仍要強制新增（需再經一次二次確認視窗才會寫入）。
+
+「✅ 空堂可代監考老師」一鍵快選（dashboard.html）：
+
+選好日期與節次（或選「全天」並輸入請假老師）後，系統自動篩選出該時段完全沒課且未被排代課的全校老師，直接點擊姓名標籤即可填入，從源頭避免衝堂。
+
+清單標紅＋燈號牆警示＋列印前攔截（dashboard.html、print_labels.html）：
+
+已存的代課清單若存在衝堂，會自動在該列標出紅底標籤（如 ⚠️ 第1節衝堂（705 班、706 班））。
+
+即時領卷燈號牆上方與試場記錄表列印頁（print_labels.html）都會自動掃描並亮出紅色衝堂橫幅；在列印頁若仍有衝堂就按下「🖨️ 開始列印 / 另存 PDF」，系統也會再跳出確認視窗攔截提醒。
+
+覆蓋上傳至 GitHub Pages 後重新整理頁面，即可到「🔄 代課／調監考管理」點選 2026-12-14 看到剛才那筆衝堂標記與空堂快選功能！
+
+當按下「列印試場記錄表」時要檢查是否有填寫副標題，要填寫成可以
+
+已完成 v20 更新，全面補齊所有列印入口的「副標題必填與已儲存檢查」，並順手修正了上一版 dashboard.html 代課預覽的程式小錯誤：
+
+完整更新壓縮包（v20，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v20
+ ZIP 
+本次異動的個別檔案：
+
+dashboard.html（補齊所有列印入口的副標題檢查＋修正代課預覽）：
+
+「HTML」圖示
+exam_pickup_system/dashboard
+ HTML 
+print_labels.html（列印頁端雙重檢查副標題並攔截列印）：
+
+「HTML」圖示
+exam_pickup_system/print_labels
+ HTML 
+本次修正重點
+後台所有列印入口全面攔截（dashboard.html）：
+
+包含頂部導覽列的 「🖨️ 列印試場記錄表」、單日考程表右上角的 「🖨️ 前往列印此日試場記錄表」，以及已設定考程清單裡的 「列印」 按鈕，點擊時都會統一檢查副標題。
+
+若副標題為空白，系統會阻擋跳轉、自動切換至 「📅 考程與試場表設定」 並將游標捲動定位到副標題輸入框，同時跳出提醒；若已輸入但尚未按下 「💾 儲存表頭」，也會提醒先儲存後再前往列印。
+
+列印頁本身雙重把關（print_labels.html）：
+
+即使直接從網址或書籤開啟列印頁，只要雲端表頭副標題為空，畫面上方會立即顯示橘底警告條，且按下 「🖨️ 開始列印 / 另存 PDF」 時會直接攔截並提示先回後台填寫並儲存副標題後才可列印。
+
+順手修復 v19 代課管理小錯誤（dashboard.html）：修正 refreshSubAssist 遞迴呼叫與強制代課提示字串換行問題，確保代課衝堂偵測與空堂教師快選穩定運作。
+
+將 dashboard.html 與 print_labels.html 覆蓋上傳至 GitHub Pages 後重新整理即可生效。
+
+當副標題設為週考，會導致類別：定期評量的試場紀錄表列印也會出現週考，副標題的儲存標頭能跟考試類別綁一起呢?
+
+完全可以，把「副標題」從原本全校共用的一格，改為綁定在每一個「考試類別」上，就能徹底解決改了週考卻影響到定期評量表頭的問題。   
+螢幕擷取畫面 2026-12-13 031913.png
+
+調整後的綁定架構
+主標題維持共用、副標題改歸各「考試類別」獨立管理（dashboard.html）
+
+「試場記錄表預設表頭」區只保留全學期共用的 主標題（如 115學年度第1學期試場記錄表）。   
+螢幕擷取畫面 2026-12-13 031913.png
+
+下方的 考試類別清單 升級為表格式／卡片式管理，每個類別各自綁定 作息表 ＋ 專屬副標題：
+
+考試類別	綁定作息表	綁定副標題（可各自隨時修改）
+定期評量	定期考作息	(第2次定期考)
+學藝競試	一般上課作息	(週考)
+暑期輔導	一般上課作息	(暑期輔導測驗)
+新增自訂類別（例如 模擬考）時，可直接一併輸入該類別的作息與副標題。
+
+列印頁自動依該日類別帶入副標題（print_labels.html）
+
+列印時系統會讀取該考試日期所屬的 考試類別，自動套用該類別綁定的副標題（選定期評量的日期就印 (第2次定期考)，選學藝競試的日期就印 (週考)），彼此完全不會互相蓋掉。
+
+原本的 「列印前副標題必填檢查」 同步升級為：檢查該日所屬考試類別（或全部已使用類別）的副標題是否為空，若留空才阻擋列印並跳回對應類別填寫。
+
+動手製作 v21 前，先確認這 1 個小細節：
+
+同一個學期裡（例如 10 月第 1 次定期考、12 月第 2 次定期考），未來需要回頭重印「舊日期」的試場記錄表嗎？
+
+方案 A（最單純・純綁定考試類別）：副標題只存於「考試類別」上，每次段考前把「定期評量」的副標題從 (第1次定期考) 改成 (第2次定期考) 即可。
+
+方案 B（綁定考試類別 ＋ 單日考程表自動記錄）：選「考試類別」時自動帶入該類別的預設副標題，並於「單日考程表」存檔時一併記下該日副標題（需要時也能針對特定日期微調），以後回頭重印 10 月舊日期依然會印出 (第1次定期考)。
+
+確認偏好 方案 A 或 方案 B 後，我就直接更新並打包 v21 給你！
+
+方案 A（最單純・純綁定考試類別）
+
+已依照 方案 A（副標題純綁定考試類別） 完成 v21 更新並打包完成，直接解壓縮覆蓋上傳至 GitHub Pages 即可啟用：
+
+完整更新壓縮包（v21，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v21
+ ZIP 
+本次異動的個別檔案：
+
+firebase-config.js（新增各考試類別專屬副標題結構與 getCategorySubtitle() 查詢模組）：
+
+「JS」圖示
+exam_pickup_system/firebase-config
+ JS 
+dashboard.html（主標題與類別副標題分離、各類別行內編輯與列印前對應檢查）：
+
+「HTML」圖示
+exam_pickup_system/dashboard
+ HTML 
+print_labels.html（依該日考試類別自動帶入對應副標題並把關列印）：[file-tag: code-generated-file-a622eb00-4691-4ad2-92eb-5972d1887d1]
+
+本次 v21 更新重點
+主標題共用、副標題改歸各「考試類別」獨立綁定（dashboard.html、firebase-config.js）
+
+上方「試場記錄表主標題」僅保留全學期共用的主標題（例：115學年度第1學期試場記錄表）。
+
+下方「考試類別與專屬副標題」改為逐列管理，每個類別各自綁定作息表＋專屬副標題（預設：定期評量 → (第2次定期考)、學藝競試 → (週考)、暑期輔導 → (暑期輔導測驗)），彼此完全互不干擾；新增自訂類別時亦可直接設定專屬副標題。
+
+列印頁自動依該日類別帶入副標題（print_labels.html）
+
+列印試場記錄表時，系統依該考試日期設定的「考試類別」自動抓取對應副標題（選定期評量日期就印定期評量的副標題，選學藝競試日期就印週考副標題），不會再發生改了週考卻蓋掉定期評量的情況。
+
+列印前精準檢查對應類別副標題（dashboard.html、print_labels.html）
+
+點擊後台任一列印按鈕（或直接在列印頁按列印）時，系統會檢查該日所屬考試類別（總列印鈕則檢查所有已排程類別）的綁定副標題是否已填寫且已按「💾 儲存」；若有缺漏或未存檔，會自動捲動並定位到該類別的副標題輸入框提醒補齊。
+
+將 firebase-config.js、dashboard.html 與 print_labels.html 覆蓋上傳至 GitHub Pages 後重新整理頁面即可生效。
+
+定期評量有(第1次定期考)、(第2次定期考)、(第3次定期考)，改成下拉選單，讓管理者親自選取，系統不會預設選取
+
+已將 「定期評量」 的副標題改為下拉選單（不預設選取），並打包為 v22 版本：
+
+完整更新壓縮包（v22，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v22
+ ZIP 
+本次異動的個別檔案：
+
+dashboard.html（定期評量改為下拉選單＋未選取攔截提示）：
+
+「HTML」圖示
+exam_pickup_system/dashboard
+ HTML 
+firebase-config.js（移除定期評量預設副標題、新增 REGULAR_EXAM_SUBTITLES 選項清單）：
+
+「JS」圖示
+exam_pickup_system/firebase-config
+/**
+ * 臺中市立豐東國民中學 — 定期考領卷防呆與試場記錄表整合系統 (v10)
+ * 共用設定檔與核心運算模組 (firebase-config.js)
+ */
+
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCEANezlDba2MpyVy59bL_gtFyMNuXzKUU",
+  authDomain: "pickup-7e884.firebaseapp.com",
+  databaseURL: "https://pickup-7e884-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "pickup-7e884",
+  storageBucket: "pickup-7e884.firebasestorage.app",
+  messagingSenderId: "994121111601",
+  appId: "1:994121111601:web:98df36730e9cb8f2249d10"
+};
+
+window.ExamCore = (function () {
+  const DEFAULT_ADVANCE_MINUTES = 35;
+
+  // 兩套預設作息時間表（定期考作息含預備時間；一般上課作息無預備時間）
+  const DEFAULT_SCHEDULES = {
+    exam: [
+      { period: 1, label: '第一節', prepStart: '08:00', prepEnd: '08:05', examStart: '08:05', examEnd: '08:50' },
+      { period: 2, label: '第二節', prepStart: '09:00', prepEnd: '09:05', examStart: '09:05', examEnd: '09:50' },
+      { period: 3, label: '第三節', prepStart: '10:00', prepEnd: '10:05', examStart: '10:05', examEnd: '10:50' },
+      { period: 4, label: '第四節', prepStart: '11:00', prepEnd: '11:05', examStart: '11:05', examEnd: '11:50' },
+      { period: 5, label: '第五節', prepStart: '13:05', prepEnd: '13:10', examStart: '13:10', examEnd: '13:55' },
+      { period: 6, label: '第六節', prepStart: '14:05', prepEnd: '14:10', examStart: '14:10', examEnd: '14:55' },
+      { period: 7, label: '第七節', prepStart: '15:05', prepEnd: '15:10', examStart: '15:10', examEnd: '15:55' }
+    ],
+    regular: [
+      { period: 1, label: '第一節', prepStart: '08:20', prepEnd: '08:20', examStart: '08:20', examEnd: '09:05' },
+      { period: 2, label: '第二節', prepStart: '09:15', prepEnd: '09:15', examStart: '09:15', examEnd: '10:00' },
+      { period: 3, label: '第三節', prepStart: '10:10', prepEnd: '10:10', examStart: '10:10', examEnd: '10:55' },
+      { period: 4, label: '第四節', prepStart: '11:05', prepEnd: '11:05', examStart: '11:05', examEnd: '11:50' },
+      { period: 5, label: '第五節', prepStart: '13:15', prepEnd: '13:15', examStart: '13:15', examEnd: '14:00' },
+      { period: 6, label: '第六節', prepStart: '14:10', prepEnd: '14:10', examStart: '14:10', examEnd: '14:55' },
+      { period: 7, label: '第七節', prepStart: '15:10', prepEnd: '15:10', examStart: '15:10', examEnd: '15:55' }
+    ]
+  };
+
+  // 向後相容常數
+  const BELL_SCHEDULE = DEFAULT_SCHEDULES.regular;
+
+  const REGULAR_EXAM_SUBTITLES = ['(第1次定期考)', '(第2次定期考)', '(第3次定期考)'];
+
+  const DEFAULT_EXAM_META = {
+    headerTitle: '115學年度第1學期試場記錄表',
+    categories: [
+      { name: '定期評量', scheduleType: 'exam', subtitle: '' },
+      { name: '學藝競試', scheduleType: 'regular', subtitle: '(週考)' },
+      { name: '暑期輔導', scheduleType: 'regular', subtitle: '(暑期輔導測驗)' }
+    ],
+    subjects: [
+      '國文', '英語', '英語聽力', '數學', '自然',
+      '社會', '地理', '歷史', '公民', '健教', '寫作'
+    ]
+  };
+
+  const DAYS = ['週一', '週二', '週三', '週四', '週五'];
+  const PERIOD_MAP = {
+    '第一節': 1, '第二節': 2, '第三節': 3, '第四節': 4,
+    '第五節': 5, '第六節': 6, '第七節': 7
+  };
+  const GRADE_MAP = { '七年級': 7, '八年級': 8, '九年級': 9 };
+  const GRADE_ZH = { 7: '七年', 8: '八年', 9: '九年' };
+  const DEFAULT_CLASS_COUNTS = { 7: 22, 8: 24, 9: 28 };
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function isFirebaseConfigured() {
+    const cfg = window.FIREBASE_CONFIG;
+    return !!(cfg && cfg.databaseURL && !cfg.databaseURL.includes('YOUR_PROJECT_ID'));
+  }
+
+  let db = null;
+  function initFirebase() {
+    if (!isFirebaseConfigured()) return null;
+    if (typeof firebase === 'undefined') return null;
+    if (!firebase.apps.length) {
+      firebase.initializeApp(window.FIREBASE_CONFIG);
+    }
+    db = firebase.database();
+    return db;
+  }
+
+  function getTodayDateStr(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getDayNameFromDate(dateStr) {
+    const parts = String(dateStr || '').split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return '週一';
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    const idx = d.getDay();
+    if (idx >= 1 && idx <= 5) return DAYS[idx - 1];
+    return '週一';
+  }
+
+  function getCurrentTimeStr(d = new Date()) {
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  function normalizeAdvanceMinutes(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return DEFAULT_ADVANCE_MINUTES;
+    return Math.min(50, Math.max(5, Math.round(n)));
+  }
+
+  /**
+   * 合併預設與自訂的 examMeta
+   */
+  function getMergedExamMeta(rawMeta) {
+    const m = rawMeta || {};
+    const defaultSubMap = {};
+    DEFAULT_EXAM_META.categories.forEach(dc => { defaultSubMap[dc.name] = dc.subtitle; });
+
+    const categories = Array.isArray(m.categories) && m.categories.length
+      ? m.categories.map(c => {
+          const name = String(c.name || '').trim();
+          const hasSub = c.subtitle !== undefined && c.subtitle !== null;
+          const subtitle = hasSub
+            ? String(c.subtitle).trim()
+            : (defaultSubMap[name] !== undefined ? defaultSubMap[name] : '');
+          return {
+            name,
+            scheduleType: c.scheduleType === 'regular' ? 'regular' : 'exam',
+            subtitle
+          };
+        }).filter(c => c.name)
+      : clone(DEFAULT_EXAM_META.categories);
+
+    const subjects = Array.isArray(m.subjects) && m.subjects.length
+      ? m.subjects.map(s => String(s || '').trim()).filter(Boolean)
+      : clone(DEFAULT_EXAM_META.subjects);
+
+    const bellSchedules = {
+      exam: normalizeScheduleList(m.bellSchedules && m.bellSchedules.exam, DEFAULT_SCHEDULES.exam),
+      regular: normalizeScheduleList(m.bellSchedules && m.bellSchedules.regular, DEFAULT_SCHEDULES.regular)
+    };
+
+    return {
+      headerTitle: (m.headerTitle || DEFAULT_EXAM_META.headerTitle).trim(),
+      categories,
+      subjects,
+      bellSchedules
+    };
+  }
+
+  /**
+   * 依「考試類別」取得其綁定的副標題
+   */
+  function getCategorySubtitle(categoryName, rawExamMeta) {
+    const meta = getMergedExamMeta(rawExamMeta);
+    const target = String(categoryName || '').trim();
+    if (!target) return '';
+    const found = meta.categories.find(c => c.name === target);
+    return found ? String(found.subtitle || '').trim() : '';
+  }
+
+  function normalizeScheduleList(list, fallback) {
+    const base = clone(fallback);
+    if (!Array.isArray(list) || !list.length) return base;
+    return base.map((def, idx) => {
+      const item = list.find(x => Number(x && x.period) === def.period) || list[idx] || {};
+      const examStart = isValidHHMM(item.examStart) ? item.examStart : def.examStart;
+      const examEnd = isValidHHMM(item.examEnd) ? item.examEnd : def.examEnd;
+      const prepStart = isValidHHMM(item.prepStart) ? item.prepStart : (def.prepStart || examStart);
+      const prepEnd = isValidHHMM(item.prepEnd) ? item.prepEnd : (def.prepEnd || examStart);
+      return {
+        period: def.period,
+        label: def.label,
+        prepStart,
+        prepEnd,
+        examStart,
+        examEnd
+      };
+    });
+  }
+
+  function isValidHHMM(s) {
+    return typeof s === 'string' && /^\d{2}:\d{2}$/.test(s.trim());
+  }
+
+  function formatSlotTimeRange(slot) {
+    if (!slot) return '';
+    return `${slot.examStart}～${slot.examEnd}`;
+  }
+
+  /**
+   * 取得指定日期應套用的作息類別 ('exam' | 'regular') 與作息表
+   */
+  function getScheduleForDate(dateStr, dayPlans, rawExamMeta) {
+    const meta = getMergedExamMeta(rawExamMeta);
+    const plan = dayPlans && dayPlans[dateStr];
+    let scheduleType = 'regular';
+    let categoryName = '';
+
+    if (plan) {
+      categoryName = plan.category || '';
+      if (categoryName) {
+        const found = meta.categories.find(c => c.name === categoryName);
+        if (found) {
+          scheduleType = found.scheduleType;
+        } else if (plan.scheduleType === 'exam' || plan.scheduleType === 'regular') {
+          scheduleType = plan.scheduleType;
+        }
+      } else if (plan.scheduleType === 'exam' || plan.scheduleType === 'regular') {
+        scheduleType = plan.scheduleType;
+      } else if (plan.periods) {
+        scheduleType = 'exam';
+      }
+    }
+
+    const baseList = meta.bellSchedules[scheduleType] || DEFAULT_SCHEDULES.regular;
+    // 若該日期有單日客製化時間，套用之
+    const customTimes = plan && plan.customTimes;
+    const schedule = baseList.map(slot => {
+      const ov = customTimes && (customTimes[String(slot.period)] || customTimes[slot.period]);
+      if (!ov) return Object.assign({}, slot);
+      return Object.assign({}, slot, {
+        prepStart: isValidHHMM(ov.prepStart) ? ov.prepStart : slot.prepStart,
+        prepEnd: isValidHHMM(ov.prepEnd) ? ov.prepEnd : slot.prepEnd,
+        examStart: isValidHHMM(ov.examStart) ? ov.examStart : slot.examStart,
+        examEnd: isValidHHMM(ov.examEnd) ? ov.examEnd : slot.examEnd
+      });
+    });
+
+    return {
+      scheduleType,
+      scheduleLabel: scheduleType === 'exam' ? '定期考作息' : '一般上課作息',
+      categoryName,
+      schedule
+    };
+  }
+
+  /**
+   * 計算該節自動切換領卷的時間點（定期考由預備時間 prepStart 往前扣，一般作息由 examStart 往前扣）
+   */
+  function getSwitchTimeStr(slot, advanceMinutes = DEFAULT_ADVANCE_MINUTES) {
+    const adv = normalizeAdvanceMinutes(advanceMinutes);
+    const baseTime = (slot && (slot.prepStart || slot.examStart)) || '08:00';
+    const [h, m] = baseTime.split(':').map(Number);
+    const total = Math.max(0, h * 60 + m - adv);
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  }
+
+  function getAutoPeriod(d = new Date(), advanceMinutes = DEFAULT_ADVANCE_MINUTES, scheduleList = null) {
+    const adv = normalizeAdvanceMinutes(advanceMinutes);
+    const slots = (Array.isArray(scheduleList) && scheduleList.length) ? scheduleList : DEFAULT_SCHEDULES.regular;
+    const curMin = d.getHours() * 60 + d.getMinutes();
+    let active = 1;
+    for (const slot of slots) {
+      const baseTime = slot.prepStart || slot.examStart;
+      const [h, m] = baseTime.split(':').map(Number);
+      const switchMin = h * 60 + m - adv;
+      if (curMin >= switchMin) {
+        active = slot.period;
+      }
+    }
+    return active;
+  }
+
+  function formatShift(shift) {
+    const s = Number(shift) || 0;
+    if (s === 0) return '0（原班）';
+    return s > 0 ? `+${s} 班` : `${s} 班`;
+  }
+
+  function formatClassTitle(code) {
+    const s = String(code || '').trim();
+    if (!/^[789]\d{2}$/.test(s)) return s;
+    const g = Number(s[0]);
+    const num = s.slice(1);
+    return `${GRADE_ZH[g] || g + '年'} ${num} 班`;
+  }
+
+  function getAllClassCodes(classCounts) {
+    const counts = classCounts || DEFAULT_CLASS_COUNTS;
+    const list = [];
+    [7, 8, 9].forEach(g => {
+      const n = Number(counts[g] || counts[String(g)] || 0);
+      for (let i = 1; i <= n; i++) {
+        list.push(`${g}${String(i).padStart(2, '0')}`);
+      }
+    });
+    return list;
+  }
+
+  function isValidClassCode(code, classCounts) {
+    if (!/^[789]\d{2}$/.test(String(code))) return false;
+    const g = Number(code[0]);
+    const num = Number(code.slice(1));
+    const counts = classCounts || DEFAULT_CLASS_COUNTS;
+    const maxN = Number(counts[g] || counts[String(g)] || 0);
+    return num >= 1 && num <= maxN;
+  }
+
+  /**
+   * 根據目標考卷袋班級、位移規則與請假代課表，計算實際監考老師
+   */
+  function resolveInvigilator({
+    targetClass,
+    day,
+    period,
+    shift,
+    schedule,
+    classCounts,
+    substitutes
+  }) {
+    const code = String(targetClass).trim();
+    const counts = classCounts || DEFAULT_CLASS_COUNTS;
+    if (!isValidClassCode(code, counts)) {
+      return { error: `查無此班級代碼：${code}` };
+    }
+    const grade = Number(code[0]);
+    const cNum = Number(code.slice(1));
+    const N = Number(counts[grade] || counts[String(grade)] || 22);
+    const delta = Number(shift) || 0;
+
+    // 循環反推原課表班級
+    const origNum = (((cNum - 1 - delta) % N) + N) % N + 1;
+    const origClass = `${grade}${String(origNum).padStart(2, '0')}`;
+
+    const dayData = (schedule && schedule[day]) || {};
+    const periodData = dayData[String(period)] || dayData[period] || {};
+    const base = periodData[origClass] || null;
+
+    const origTeacher = base ? base.t : '（課表無資料）';
+    const subject = base ? base.s : '';
+
+    // 檢查「依請假老師自動換算」代課
+    const subByTeacherPeriod = substitutes && substitutes.byTeacher &&
+      (substitutes.byTeacher[String(period)] || substitutes.byTeacher[period]);
+    const subByTeacherAll = substitutes && substitutes.byTeacher && substitutes.byTeacher['ALL'];
+
+    const replacedBy = (subByTeacherPeriod && subByTeacherPeriod[origTeacher]) ||
+                       (subByTeacherAll && subByTeacherAll[origTeacher]);
+
+    if (replacedBy) {
+      return {
+        targetClass: code,
+        grade,
+        origClass,
+        origTeacher,
+        subject,
+        invigilator: replacedBy,
+        isSub: true,
+        subNote: `原 ${origClass} ${subject}（${origTeacher} 請假）`
+      };
+    }
+
+    return {
+      targetClass: code,
+      grade,
+      origClass,
+      origTeacher,
+      subject,
+      invigilator: origTeacher,
+      isSub: false,
+      subNote: base ? `原 ${origClass} ${subject} 任課` : '此節尚無匯入課表'
+    };
+  }
+
+  /**
+   * 取得當前生效的節次規則（位移量 + 考試年級 + 各年級考試科目 + 類別）
+   * 優先順序：即時手動微調(liveOverride) > 考程表設定(dayPlans[dateStr]) > 預設(+1, 全年級)
+   */
+  function getEffectivePeriodRule({ dateStr, period, liveOverride, dayPlans, examMeta }) {
+    const schedInfo = getScheduleForDate(dateStr, dayPlans, examMeta);
+    const dayPlan = dayPlans && dayPlans[dateStr];
+
+    let shift = 1;
+    let examGrades = { 7: true, 8: true, 9: true };
+    let subjects = { 7: '', 8: '', 9: '' };
+    let source = 'default';
+
+    if (dayPlan) {
+      source = 'plan';
+      if (dayPlan.shift !== undefined) shift = Number(dayPlan.shift);
+
+      if (dayPlan.periods) {
+        const pObj = dayPlan.periods[String(period)] || dayPlan.periods[period] || {};
+        const s7 = String(pObj['7'] || pObj[7] || '').trim();
+        const s8 = String(pObj['8'] || pObj[8] || '').trim();
+        const s9 = String(pObj['9'] || pObj[9] || '').trim();
+        subjects = { 7: s7, 8: s8, 9: s9 };
+        examGrades = { 7: !!s7, 8: !!s8, 9: !!s9 };
+      } else if (dayPlan.examGrades !== undefined) {
+        examGrades = Object.assign({ 7: true, 8: true, 9: true }, dayPlan.examGrades);
+      } else {
+        const pPlan = dayPlan[String(period)] || dayPlan[period];
+        if (pPlan) {
+          if (pPlan.shift !== undefined) shift = Number(pPlan.shift);
+          if (pPlan.examGrades) examGrades = Object.assign({ 7: true, 8: true, 9: true }, pPlan.examGrades);
+        }
+      }
+    }
+
+    if (liveOverride && liveOverride.date === dateStr && Number(liveOverride.period) === Number(period)) {
+      if (liveOverride.shift !== undefined) shift = Number(liveOverride.shift);
+      if (liveOverride.examGrades) examGrades = Object.assign({}, examGrades, liveOverride.examGrades);
+      source = 'live';
+    }
+
+    return {
+      shift,
+      examGrades,
+      subjects,
+      category: schedInfo.categoryName || (dayPlan && dayPlan.category) || '',
+      scheduleType: schedInfo.scheduleType,
+      scheduleLabel: schedInfo.scheduleLabel,
+      schedule: schedInfo.schedule,
+      source
+    };
+  }
+
+  /**
+   * 取得教師辦公室／分機顯示文字（例如：圖書館/5503）
+   */
+  function getExtensionLabel(teacherName, extensions) {
+    if (!teacherName || !extensions) return '';
+    const info = extensions[String(teacherName).trim()];
+    if (!info) return '';
+    if (typeof info === 'string') return info;
+    const loc = (info.loc || '').trim();
+    const ext = (info.ext || '').trim();
+    if (loc && ext) return `${loc}/${ext}`;
+    return loc || ext || '';
+  }
+
+  /**
+   * 解析 STC_配課表.csv 文字內容
+   */
+  function parseSTCCsv(csvText) {
+    const cleanText = csvText.replace(/^\uFEFF/, '');
+    const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) throw new Error('CSV 內容為空或格式不正確');
+
+    const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
+    const idxWeek = headers.indexOf('週次');
+    const idxPeriod = headers.indexOf('節次');
+    const idxGrade = headers.indexOf('年級');
+    const idxClass = headers.indexOf('班級');
+    const idxTeacher = headers.indexOf('教師姓名');
+    const idxSubject = headers.indexOf('校訂課程名稱');
+
+    if ([idxWeek, idxPeriod, idxGrade, idxClass, idxTeacher].some(i => i === -1)) {
+      throw new Error('找不到必要欄位（需包含：週次、節次、年級、班級、教師姓名）');
+    }
+
+    const schedule = {};
+    const classCounts = { 7: 0, 8: 0, 9: 0 };
+    const teacherSet = new Set();
+    let count = 0;
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+      if (cols.length < 5) continue;
+
+      const week = cols[idxWeek];
+      const period = PERIOD_MAP[cols[idxPeriod]] || parseInt(cols[idxPeriod], 10);
+      const grade = GRADE_MAP[cols[idxGrade]] || parseInt(cols[idxGrade], 10);
+      const classMatch = cols[idxClass].match(/\d+/);
+      const teacher = cols[idxTeacher];
+      const subject = idxSubject !== -1 ? (cols[idxSubject] || '') : '';
+
+      if (!week || !period || !grade || !classMatch || !teacher) continue;
+      const cNum = parseInt(classMatch[0], 10);
+      const classCode = `${grade}${String(cNum).padStart(2, '0')}`;
+
+      if (!schedule[week]) schedule[week] = {};
+      if (!schedule[week][period]) schedule[week][period] = {};
+      schedule[week][period][classCode] = { t: teacher, s: subject };
+
+      if (cNum > (classCounts[grade] || 0)) classCounts[grade] = cNum;
+      teacherSet.add(teacher);
+      count++;
+    }
+
+    return {
+      schedule,
+      classCounts,
+      teachers: Array.from(teacherSet).sort((a, b) => a.localeCompare(b, 'zh-Hant')),
+      rowCount: count
+    };
+  }
+
+  /**
+   * 解析 分機.csv 文字內容（欄位：處室/大樓、分機、姓名）
+   */
+  function parseExtensionsCsv(csvText) {
+    const cleanText = csvText.replace(/^\uFEFF/, '');
+    const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) throw new Error('分機 CSV 內容為空或格式不正確');
+
+    const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
+    const idxLoc = headers.findIndex(h => h.includes('處室') || h.includes('大樓') || h.includes('辦公室') || h.includes('地點'));
+    const idxExt = headers.findIndex(h => h.includes('分機'));
+    const idxName = headers.findIndex(h => h.includes('姓名'));
+
+    if (idxLoc === -1 || idxExt === -1 || idxName === -1) {
+      throw new Error('找不到必要欄位（需包含：處室/大樓、分機、姓名）');
+    }
+
+    const extensions = {};
+    let count = 0;
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+      if (cols.length < 3) continue;
+      const loc = cols[idxLoc] || '';
+      const ext = cols[idxExt] || '';
+      const name = cols[idxName] || '';
+      if (!name) continue;
+      const safeName = name.replace(/[.#$\[\]\/]/g, '');
+      if (!safeName) continue;
+      extensions[safeName] = { loc, ext };
+      count++;
+    }
+
+    return { extensions, count };
+  }
+
+  /**
+   * 從 SheetJS 解析出的學生資料列統計各班在籍人數（純本機統計，不保留個資）
+   * 支援欄位：年級、班級、姓名、（選填）就學狀態
+   */
+  function parseStudentCountsFromJson(rows) {
+    if (!Array.isArray(rows) || !rows.length) {
+      throw new Error('檔案中找不到學生資料列');
+    }
+    const studentCounts = {};
+    let totalStudents = 0;
+
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') continue;
+      const rawGrade = row['年級'] ?? row['年段'];
+      const rawClass = row['班級'] ?? row['班別'];
+      const rawName = row['姓名'] ?? row['學生姓名'];
+      const rawStatus = row['就學狀態'];
+
+      const nameStr = String(rawName || '').trim();
+      if (!nameStr) continue;
+      if (rawStatus !== undefined && rawStatus !== null && String(rawStatus).trim() !== '') {
+        const st = String(rawStatus).trim();
+        if (st.includes('轉出') || st.includes('休學') || st.includes('退學')) continue;
+      }
+
+      let g = GRADE_MAP[String(rawGrade || '').trim()] || parseInt(String(rawGrade || '').replace(/\D/g, ''), 10);
+      let c = parseInt(String(rawClass || '').replace(/\D/g, ''), 10);
+      if (![7, 8, 9].includes(g) || !Number.isFinite(c) || c < 1 || c > 99) continue;
+
+      const code = `${g}${String(c).padStart(2, '0')}`;
+      studentCounts[code] = (studentCounts[code] || 0) + 1;
+      totalStudents++;
+    }
+
+    const classCount = Object.keys(studentCounts).length;
+    if (!classCount) {
+      throw new Error('無法辨識班級人數，請確認檔案包含「年級」、「班級」、「姓名」欄位');
+    }
+
+    return { studentCounts, totalStudents, classCount };
+  }
+
+
+  /**
+   * 取得指定日期在原班課表下，該老師某節的實際責任班級名稱
+   * （若該年級有考試則套用位移；若無考試則於原班看自習，依然算有課）
+   */
+  function getDutyLabelForOrigClass(origClass, grade, shift, classCounts, hasExam) {
+    const N = Number((classCounts && (classCounts[grade] || classCounts[String(grade)])) || 22);
+    if (!hasExam) {
+      return `${origClass} 班（原班自習）`;
+    }
+    const origNum = Number(String(origClass).slice(1));
+    const targetNum = (((origNum - 1 + (Number(shift) || 0)) % N) + N) % N + 1;
+    const targetClass = `${grade}${String(targetNum).padStart(2, '0')}`;
+    return `${targetClass} 班`;
+  }
+
+  /**
+   * 檢查新增代課是否造成同節衝堂（包含無考科年級原班自習看班亦算有課）
+   */
+  function checkSubstituteConflicts({
+    dateStr,
+    period,
+    origTeacher,
+    newTeacher,
+    schedule,
+    classCounts,
+    dayPlans,
+    substitutes,
+    examMeta
+  }) {
+    const origT = String(origTeacher || '').trim();
+    const newT = String(newTeacher || '').trim();
+    if (!dateStr || !origT || !newT) {
+      return { hasConflict: false, conflicts: [], affectedPeriods: [] };
+    }
+
+    const day = getDayNameFromDate(dateStr);
+    const daySched = (schedule && schedule[day]) || {};
+    const counts = classCounts || DEFAULT_CLASS_COUNTS;
+    const byTeacher = (substitutes && substitutes.byTeacher) || {};
+    const periodsToCheck = period === 'ALL' ? [1, 2, 3, 4, 5, 6, 7] : [Number(period)];
+    const conflicts = [];
+    const affectedPeriods = [];
+
+    if (origT === newT) {
+      conflicts.push({
+        period: period === 'ALL' ? 'ALL' : Number(period),
+        reason: `請假老師與代監考老師不可為同一人（${origT}）。`
+      });
+      return { hasConflict: true, conflicts, affectedPeriods };
+    }
+
+    periodsToCheck.forEach(p => {
+      const pSched = daySched[String(p)] || daySched[p] || {};
+      const rule = getEffectivePeriodRule({ dateStr, period: p, liveOverride: null, dayPlans, examMeta });
+
+      // 找出請假老師在本節原本有課的班級
+      const origClasses = Object.keys(pSched).filter(cls => pSched[cls] && pSched[cls].t === origT);
+      if (!origClasses.length) return; // 請假老師本節原本就沒課，不會指派給代課老師
+
+      affectedPeriods.push(p);
+      const origCls = origClasses[0];
+      const origGrade = Number(origCls[0]);
+      const targetDuty = getDutyLabelForOrigClass(origCls, origGrade, rule.shift, counts, !!rule.examGrades[origGrade]);
+
+      const subMapP = byTeacher[String(p)] || byTeacher[p] || {};
+      const subMapAll = byTeacher['ALL'] || {};
+
+      // 1. 檢查代監考老師自己該節是否已經請假
+      if (subMapP[newT] || subMapAll[newT]) {
+        conflicts.push({
+          period: p,
+          reason: `第 ${p} 節衝突：「${newT}」已登錄請假（由 ${subMapP[newT] || subMapAll[newT]} 代課），不可再安排代理 ${origT}（${targetDuty}）。`
+        });
+      }
+
+      // 2. 檢查代監考老師在原課表該節是否已有課（含非考試年級原班自習）
+      const newOwnClasses = Object.keys(pSched).filter(cls => pSched[cls] && pSched[cls].t === newT);
+      if (newOwnClasses.length) {
+        const ownCls = newOwnClasses[0];
+        const ownEntry = pSched[ownCls];
+        const ownGrade = Number(ownCls[0]);
+        const ownDuty = getDutyLabelForOrigClass(ownCls, ownGrade, rule.shift, counts, !!rule.examGrades[ownGrade]);
+        conflicts.push({
+          period: p,
+          reason: `第 ${p} 節衝堂：「${newT}」原本有課（原 ${ownCls} ${ownEntry.s || ''} → 須負責 ${ownDuty}），不可同時代理 ${origT}（${targetDuty}）。`
+        });
+      }
+
+      // 3. 檢查代監考老師該節是否已被指派代理其他老師
+      const alreadySubFor = new Set();
+      [subMapP, subMapAll].forEach(m => {
+        Object.keys(m).forEach(otherOrig => {
+          if (otherOrig !== origT && m[otherOrig] === newT) {
+            // 確認 otherOrig 在本節真的有課
+            const otherHasClass = Object.keys(pSched).some(cls => pSched[cls] && pSched[cls].t === otherOrig);
+            if (otherHasClass) alreadySubFor.add(otherOrig);
+          }
+        });
+      });
+      alreadySubFor.forEach(otherOrig => {
+        const otherCls = Object.keys(pSched).find(cls => pSched[cls] && pSched[cls].t === otherOrig);
+        const otherGrade = Number(otherCls[0]);
+        const otherDuty = getDutyLabelForOrigClass(otherCls, otherGrade, rule.shift, counts, !!rule.examGrades[otherGrade]);
+        conflicts.push({
+          period: p,
+          reason: `第 ${p} 節重複代課：「${newT}」已被指派代理 ${otherOrig}（${otherDuty}），不可同時代理 ${origT}（${targetDuty}）。`
+        });
+      });
+    });
+
+    return {
+      hasConflict: conflicts.length > 0,
+      conflicts,
+      affectedPeriods
+    };
+  }
+
+  /**
+   * 篩選指定日期與節次「完全空堂、可代理監考」的全校教師名單
+   * （排除任何年級原課表有課、已請假、或已被指派代課的老師）
+   */
+  function getFreeTeachersForPeriod({
+    dateStr,
+    period,
+    origTeacher,
+    schedule,
+    teachers,
+    substitutes
+  }) {
+    if (!dateStr || !Array.isArray(teachers) || !teachers.length) {
+      return { relevantPeriods: [], freeTeachers: [] };
+    }
+    const day = getDayNameFromDate(dateStr);
+    const daySched = (schedule && schedule[day]) || {};
+    const byTeacher = (substitutes && substitutes.byTeacher) || {};
+    const origT = String(origTeacher || '').trim();
+
+    let relevantPeriods = [];
+    if (period === 'ALL') {
+      if (!origT) return { relevantPeriods: [], freeTeachers: [] };
+      for (let p = 1; p <= 7; p++) {
+        const pSched = daySched[String(p)] || daySched[p] || {};
+        if (Object.keys(pSched).some(cls => pSched[cls] && pSched[cls].t === origT)) {
+          relevantPeriods.push(p);
+        }
+      }
+    } else {
+      relevantPeriods = [Number(period)];
+    }
+
+    if (!relevantPeriods.length) {
+      return { relevantPeriods: [], freeTeachers: [] };
+    }
+
+    const busySet = new Set();
+    if (origT) busySet.add(origT);
+
+    relevantPeriods.forEach(p => {
+      const pSched = daySched[String(p)] || daySched[p] || {};
+      const subMapP = byTeacher[String(p)] || byTeacher[p] || {};
+      const subMapAll = byTeacher['ALL'] || {};
+
+      // 原課表該節所有年級有課的老師皆視為忙碌（含非考試年級原班自習）
+      Object.values(pSched).forEach(entry => {
+        if (entry && entry.t) busySet.add(entry.t);
+      });
+
+      // 已請假或已被指派代課者皆視為不可用
+      [subMapP, subMapAll].forEach(m => {
+        Object.keys(m).forEach(k => {
+          busySet.add(k);
+          if (k !== origT && m[k]) {
+            const hasCls = Object.keys(pSched).some(cls => pSched[cls] && pSched[cls].t === k);
+            if (hasCls) busySet.add(m[k]);
+          }
+        });
+      });
+    });
+
+    const freeTeachers = teachers.filter(t => !busySet.has(t));
+    return { relevantPeriods, freeTeachers };
+  }
+
+  /**
+   * 掃描指定日期全天（1～7 節）是否存在任何「同一老師同節負責 2 個以上班級」的衝堂
+   */
+  function detectAllDayConflicts({
+    dateStr,
+    schedule,
+    classCounts,
+    dayPlans,
+    substitutes,
+    examMeta
+  }) {
+    if (!dateStr) return [];
+    const day = getDayNameFromDate(dateStr);
+    const daySched = (schedule && schedule[day]) || {};
+    const counts = classCounts || DEFAULT_CLASS_COUNTS;
+    const byTeacher = (substitutes && substitutes.byTeacher) || {};
+    const result = [];
+
+    for (let p = 1; p <= 7; p++) {
+      const pSched = daySched[String(p)] || daySched[p] || {};
+      const rule = getEffectivePeriodRule({ dateStr, period: p, liveOverride: null, dayPlans, examMeta });
+      const subMapP = byTeacher[String(p)] || byTeacher[p] || {};
+      const subMapAll = byTeacher['ALL'] || {};
+      const teacherDuties = {};
+
+      Object.keys(pSched).sort().forEach(origCls => {
+        const entry = pSched[origCls];
+        if (!entry || !entry.t) return;
+        const origT = entry.t;
+        const effectiveT = subMapP[origT] || subMapAll[origT] || origT;
+        const grade = Number(origCls[0]);
+        const hasExam = !!rule.examGrades[grade];
+        const dutyLabel = getDutyLabelForOrigClass(origCls, grade, rule.shift, counts, hasExam);
+        if (!teacherDuties[effectiveT]) teacherDuties[effectiveT] = [];
+        teacherDuties[effectiveT].push(dutyLabel);
+      });
+
+      Object.keys(teacherDuties).forEach(t => {
+        if (teacherDuties[t].length > 1) {
+          result.push({
+            period: p,
+            teacher: t,
+            duties: teacherDuties[t]
+          });
+        }
+      });
+    }
+
+    return result;
+  }
+
+  return {
+    DEFAULT_ADVANCE_MINUTES,
+    DEFAULT_SCHEDULES,
+    REGULAR_EXAM_SUBTITLES,
+    DEFAULT_EXAM_META,
+    BELL_SCHEDULE,
+    DAYS,
+    DEFAULT_CLASS_COUNTS,
+    isFirebaseConfigured,
+    initFirebase,
+    getTodayDateStr,
+    getDayNameFromDate,
+    getCurrentTimeStr,
+    normalizeAdvanceMinutes,
+    getMergedExamMeta,
+    getCategorySubtitle,
+    formatSlotTimeRange,
+    getScheduleForDate,
+    getSwitchTimeStr,
+    getAutoPeriod,
+    formatShift,
+    formatClassTitle,
+    getAllClassCodes,
+    isValidClassCode,
+    resolveInvigilator,
+    getEffectivePeriodRule,
+    getExtensionLabel,
+    parseSTCCsv,
+    parseExtensionsCsv,
+    parseStudentCountsFromJson,
+    checkSubstituteConflicts,
+    getFreeTeachersForPeriod,
+    detectAllDayConflicts
+  };
+})();
+本次修改重點
+定期評量下拉選單（不預選）：在後台「1. 試場記錄表表頭、考試類別與考試科目管理」中，「定期評量」 該列由原本文字輸入框改為下拉選單，內含 -- 請選擇定期考次數 --、(第1次定期考)、(第2次定期考)、(第3次定期考)。   
+螢幕擷取畫面 2026-12-13 034409.png
+
+系統預設為空白：firebase-config.js 已移除原本預設的 (第2次定期考)，新學期或尚未儲存時一律停留在 -- 請選擇定期考次數 -- 並亮橘框提示，須由管理者親自點選並按 「💾 儲存」 才會生效。
+
+列印前防呆連動：若管理者尚未選取定期考次數（或選完忘記按儲存）就點擊任一列印按鈕，系統會自動阻擋並跳回「定期評量」選單提醒補選；其他類別（如學藝競試、暑期輔導或自訂類別）則維持自由輸入框不受影響。
+
+將 dashboard.html 與 firebase-config.js 覆蓋上傳至 GitHub Pages 後重新整理頁面即可生效。
+
+管理者不小心把定期評量下拉選單刪除，居然日後就不能再重新恢復使用，要如何解決呢
+
+目前版本（v22）的「定期評量」之所以一刪掉就回不來，是因為系統將所有考試類別一視同仁附上 × 刪除鈕，且只有在類別名稱完全符合「定期評量」時才會渲染下拉選單；一旦誤刪存入雲端，後台既沒有還原按鈕，手動重建時又必須精準輸入相同名稱與副標題才能觸發。   
+exam_pickup_system/dashboard.html
+
+建議透過 「源頭鎖定 ＋ 一鍵還原 ＋ 自動識別」 三層防呆徹底解決（包含救回你現在已經誤刪的狀態）：
+
+一、 源頭鎖定：保護「定期評量」不可刪除
+移除刪除鈕：將「定期評量」設為系統核心類別，該列右側不顯示 × 刪除鈕，改顯示 🔒 系統預設，程式邏輯端亦同步禁止刪除，從根本杜絕誤刪。
+
+作息與選單固定綁定：保留其「定期考作息」與「-- 請選擇定期考次數 --（第 1～3 次定期考）」下拉選單，不會再因手滑消失。   
+exam_pickup_system/dashboard.html
++ 1
+
+二、 事後救援：新增「↺ 補回預設類別」一鍵還原鈕
+針對目前已經不小心刪除的情況，在「考試類別與專屬副標題」區塊加入一顆 「↺ 恢復預設類別」 按鈕（平時若有缺漏任何預設類別就會亮出提示）。
+
+點擊後會自動將遺失的「定期評量」補回清單最上方（且維持未預選狀態，需由管理者親自選取次數），完全不會覆蓋或清空你自行新增的其他類別與已排好的考程表。
+
+三、 補齊手動重建防呆
+若未來透過下方「➕ 新增類別」輸入 定期評量，系統會自動識別其為下拉選單類別，不強制要求先在文字框手打副標題，新增後即直接套用第 1～3 次定期考下拉選單。
+
+動手更新 v23 前，請確認這 1 個細節：
+
+鎖定不可刪除的範圍：你希望只鎖定 「定期評量」（學藝競試、暑期輔導維持可自由刪除），還是 三個預設類別（定期評量、學藝競試、暑期輔導）全部鎖定？
+
+確認後我就直接修改 dashboard.html 並打包 v23 給你，覆蓋上傳後按一下還原鈕就能立刻救回！
+
+鎖定不可刪除的範圍：只鎖定 「定期評量」
+
+已完成 v23 更新，只鎖定「定期評量」不可刪除並補上還原機制，直接覆蓋上傳 dashboard.html 至 GitHub Pages 即可立即救回先前誤刪的「定期評量」下拉選單：
+
+單獨更新檔（直接覆蓋 dashboard.html 即可）：
+
+「HTML」圖示
+exam_pickup_system/dashboard
+ HTML 
+完整系統壓縮包（v23，含全部 5 個檔案）：
+
+「ZIP」圖示
+exam_pickup_system-v23
+ ZIP 
+本次修改重點
+鎖定「定期評量」不可刪除：該列右側移除 × 刪除按鈕，改顯示 🔒 預設 徽章，並於程式刪除邏輯中加上防呆攔截；「學藝競試」、「暑期輔導」與其他自訂類別維持可自由刪除。
+
+一鍵救回已誤刪的「定期評量」：
+
+當系統偵測到「定期評量」已不在清單中時，該區塊會自動跳出橘底提示條與 ↺ 立即補回「定期評量」 按鈕，點一下即可將「定期評量」補回清單最上方（維持未預選狀態，不影響現有其他類別與已排考程）。
+
+區塊右上角同步常駐 ↺ 恢復預設類別 按鈕，隨時可補回遺失的預設類別且不會覆蓋既有設定。
+
+手動重建自動識別：即使未來在下方新增欄位手動輸入 定期評量，系統也會自動將其建立為「定期考作息＋第 1～3 次定期考下拉選單」的核心類別，無須手打副標題。
+
+覆蓋上傳 dashboard.html 後重新整理管理後台，進入「📅 考程與試場表設定」點選橘底提示條的 「↺ 立即補回『定期評量』」，再選取本次定期考次數並按儲存即可恢復正常。
+
+
+
+
+
+
+
+Gemini 是 AI，有時可能會出錯。
+
+Securing system assessment categories against accidental deletion
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -299,6 +2041,16 @@
   .cat-sub-inp {
     flex: 1; min-width: 150px; padding: 5px 9px !important; font-size: 0.88rem !important;
   }
+  .cat-lock-badge {
+    font-size: 0.76rem; font-weight: 700; color: #94a3b8;
+    background: #1e293b; border: 1px solid #334155; border-radius: 6px;
+    padding: 3px 7px; white-space: nowrap; user-select: none;
+  }
+  .restore-cat-banner {
+    display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    background: rgba(120, 53, 15, 0.55); border: 1.5px solid #f59e0b; border-radius: 10px;
+    padding: 9px 12px; margin-bottom: 10px; font-size: 0.86rem; color: #fef3c7; font-weight: 700;
+  }
   .tag-chip {
     display: inline-flex; align-items: center; gap: 6px;
     background: var(--panel2); border: 1px solid #3b5280;
@@ -498,10 +2250,17 @@
               <button id="btnSaveHeader" class="btn btn-blue btn-sm">💾 儲存主標題</button>
             </div>
 
-            <div style="font-weight:700;margin-bottom:6px;">考試類別與專屬副標題（各自綁定、互不干擾）</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+              <span style="font-weight:700;">考試類別與專屬副標題（各自綁定、互不干擾）</span>
+              <button type="button" id="btnRestoreDefaultCats" class="btn btn-outline btn-sm" title="補回遺失的預設類別，不會覆蓋現有類別與考程">↺ 恢復預設類別</button>
+            </div>
             <p class="muted" style="margin-bottom:8px;">
-              每個考試類別可各自設定「作息表」與「試場表副標題」（必填）。列印時會自動依該日考試類別帶入對應副標題。
+              每個考試類別可各自設定「作息表」與「試場表副標題」（必填）。「定期評量」為系統核心類別已鎖定防誤刪。
             </p>
+            <div id="missingRegularBanner" class="restore-cat-banner">
+              <span>⚠️ 偵測到系統核心類別「定期評量」已遺失！</span>
+              <button type="button" id="btnRestoreRegularQuick" class="btn btn-orange btn-sm">↺ 立即補回「定期評量」</button>
+            </div>
             <div id="catListWrap" class="cat-rows"></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <input id="inpNewCat" class="inp" style="width:130px;" placeholder="新增類別，例：模擬考" />
@@ -1641,16 +3400,25 @@
             ${regularOpts.map(opt => `<option value="${escapeHtml(opt)}" ${opt === matchedRegular ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
           </select>`
         : `<input type="text" class="inp cat-sub-inp${warnCls}" data-cat-idx="${idx}" value="${escapeHtml(subVal)}" placeholder="副標題（必填），例：(週考)" />`;
+      const delOrLockHtml = isRegularExam
+        ? `<span class="cat-lock-badge" title="系統核心類別不可刪除">🔒 預設</span>`
+        : `<button type="button" class="tag-del" data-del-cat="${idx}" title="刪除此類別">&times;</button>`;
       return `
         <div class="cat-row-item">
           <span class="cat-row-name">${escapeHtml(c.name)}</span>
           <span class="cat-row-sched" style="color:${c.scheduleType === 'exam' ? '#93c5fd' : '#fcd34d'};">${c.scheduleType === 'exam' ? '定期考作息' : '一般作息'}</span>
           ${subControlHtml}
           <button type="button" class="btn btn-blue btn-sm" data-save-cat-sub="${idx}">💾 儲存</button>
-          <button type="button" class="tag-del" data-del-cat="${idx}" title="刪除此類別">&times;</button>
+          ${delOrLockHtml}
         </div>
       `;
     }).join('');
+
+    const missingBanner = document.getElementById('missingRegularBanner');
+    if (missingBanner) {
+      const hasRegular = meta.categories.some(c => c.name === '定期評量');
+      missingBanner.style.display = hasRegular ? 'none' : 'flex';
+    }
 
     const saveCatSubtitle = (idx) => {
       const inp = catWrap.querySelector(`.cat-sub-inp[data-cat-idx="${idx}"]`);
@@ -1685,6 +3453,11 @@
         const m = getExamMeta();
         if (m.categories.length <= 1) { toast('至少須保留 1 個考試類別'); return; }
         const target = m.categories[Number(btn.dataset.delCat)];
+        if (!target) return;
+        if (target.name === '定期評量') {
+          toast('🔒 「定期評量」為系統核心類別，不可刪除');
+          return;
+        }
         if (!confirm(`確定要刪除考試類別「${target.name}」嗎？`)) return;
         m.categories.splice(Number(btn.dataset.delCat), 1);
         writeExamMeta(m);
@@ -1733,23 +3506,60 @@
     toast('✅ 已儲存試場記錄表主標題');
   };
 
+  function restoreDefaultCategories(onlyRegular) {
+    const m = getExamMeta();
+    const defaults = Core.DEFAULT_EXAM_META.categories || [];
+    const added = [];
+    defaults.forEach(def => {
+      if (onlyRegular && def.name !== '定期評量') return;
+      if (!m.categories.some(c => c.name === def.name)) {
+        const entry = { name: def.name, scheduleType: def.scheduleType, subtitle: def.subtitle || '' };
+        if (def.name === '定期評量') m.categories.unshift(entry);
+        else m.categories.push(entry);
+        added.push(def.name);
+      }
+    });
+    if (!added.length) {
+      toast('✅ 所有預設考試類別皆已存在，無須補回');
+      return;
+    }
+    writeExamMeta(m);
+    toast(`✅ 已補回預設類別：${added.join('、')}（未覆蓋現有設定）`);
+  }
+
+  document.getElementById('btnRestoreDefaultCats').onclick = () => restoreDefaultCategories(false);
+  document.getElementById('btnRestoreRegularQuick').onclick = () => restoreDefaultCategories(true);
+
   document.getElementById('btnAddCat').onclick = () => {
     const name = document.getElementById('inpNewCat').value.trim();
     const schedType = document.getElementById('selNewCatSched').value;
-    const subtitle = document.getElementById('inpNewCatSub').value.trim();
+    const rawSub = document.getElementById('inpNewCatSub').value.trim();
     if (!name) { toast('⚠️ 請輸入考試類別名稱'); return; }
-    if (!subtitle) {
+
+    const m = getExamMeta();
+    if (m.categories.some(c => c.name === name)) { toast('此類別已存在'); return; }
+
+    if (name === '定期評量') {
+      const regularOpts = Core.REGULAR_EXAM_SUBTITLES || ['(第1次定期考)', '(第2次定期考)', '(第3次定期考)'];
+      const validSub = regularOpts.includes(rawSub) ? rawSub : '';
+      m.categories.unshift({ name: '定期評量', scheduleType: 'exam', subtitle: validSub });
+      document.getElementById('inpNewCat').value = '';
+      document.getElementById('inpNewCatSub').value = '';
+      writeExamMeta(m);
+      toast('✅ 已重建「定期評量」下拉選單類別（請選取定期考次數並儲存）');
+      return;
+    }
+
+    if (!rawSub) {
       toast('⚠️ 請輸入此考試類別的綁定副標題（例：(模擬考)）');
       document.getElementById('inpNewCatSub').focus();
       return;
     }
-    const m = getExamMeta();
-    if (m.categories.some(c => c.name === name)) { toast('此類別已存在'); return; }
-    m.categories.push({ name, scheduleType: schedType, subtitle });
+    m.categories.push({ name, scheduleType: schedType, subtitle: rawSub });
     document.getElementById('inpNewCat').value = '';
     document.getElementById('inpNewCatSub').value = '';
     writeExamMeta(m);
-    toast(`✅ 已新增考試類別：${name}（${subtitle}）`);
+    toast(`✅ 已新增考試類別：${name}（${rawSub}）`);
   };
 
   document.getElementById('btnAddSubj').onclick = () => {
@@ -2531,3 +4341,5 @@
 </script>
 </body>
 </html>
+exam_pickup_system/dashboard.html
+目前顯示的是「exam_pickup_system/dashboard.html」。
