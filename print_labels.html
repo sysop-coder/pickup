@@ -76,6 +76,16 @@
   .paper-8 { background: #bbf7d0; color: #14532d; border-color: #4ade80; }
   .paper-9 { background: #fef08a; color: #713f12; border-color: #facc15; }
   .paper-ALL { background: #e2e8f0; color: #1e293b; border-color: #94a3b8; }
+  .conflict-banner {
+    display: none; background: #7f1d1d; color: #fecaca; border-bottom: 2px solid #ef4444;
+    padding: 10px 18px; font-size: 0.92rem; font-weight: 800; line-height: 1.6;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  }
+  .subtitle-banner {
+    display: none; background: #78350f; color: #fef3c7; border-bottom: 2px solid #f59e0b;
+    padding: 10px 18px; font-size: 0.92rem; font-weight: 800; line-height: 1.6;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  }
 
   /* 預覽容器 */
   .preview-wrap {
@@ -342,7 +352,7 @@
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    .toolbar { display: none !important; }
+    .toolbar, .conflict-banner, .subtitle-banner { display: none !important; }
     .preview-wrap {
       width: 100% !important;
       padding: 0 !important;
@@ -419,6 +429,8 @@
     <button id="btnRefresh" class="btn">🔄 重新產生預覽</button>
   </div>
 </div>
+<div id="subtitleBanner" class="subtitle-banner"></div>
+<div id="conflictBanner" class="conflict-banner"></div>
 
 <div id="previewWrap" class="preview-wrap">
   <div class="empty-state">
@@ -445,7 +457,8 @@
     selectedPeriod: 'ALL',
     selectedGrade: '7',
     filterClassesText: '',
-    showMetaTag: true
+    showMetaTag: true,
+    activeConflicts: []
   };
 
   const urlParams = new URLSearchParams(window.location.search);
@@ -668,6 +681,26 @@
     const summaryPill = document.getElementById('summaryPill');
     const dateStr = state.selectedDate;
 
+    const conflictBanner = document.getElementById('conflictBanner');
+    const subtitleBanner = document.getElementById('subtitleBanner');
+    state.activeConflicts = [];
+    if (conflictBanner) conflictBanner.style.display = 'none';
+
+    const curExamMeta = getExamMeta();
+    const curDayPlan = dateStr ? ((state.termData.dayPlans || {})[dateStr] || null) : null;
+    const effSubtitle = (curDayPlan && curDayPlan.headerSubtitle !== undefined)
+      ? String(curDayPlan.headerSubtitle || '').trim()
+      : String(curExamMeta.headerSubtitle || '').trim();
+    state.hasValidSubtitle = !!effSubtitle;
+    if (subtitleBanner) {
+      if (!state.hasValidSubtitle) {
+        subtitleBanner.style.display = 'block';
+        subtitleBanner.innerHTML = '⚠️ <strong>尚未填寫試場記錄表「副標題」（例：(第2次定期考)）</strong>：請先返回管理後台「📅 考程與試場表設定」填寫並儲存表頭後，才能進行列印。';
+      } else {
+        subtitleBanner.style.display = 'none';
+      }
+    }
+
     if (!dateStr) {
       wrap.innerHTML = `<div class="empty-state"><h2>請先選擇考試日期</h2><p>請先到管理後台「📅 考程與試場表設定」建立考程表，或於上方選擇日期。</p></div>`;
       summaryPill.textContent = '尚未選擇日期';
@@ -801,6 +834,23 @@
       }
     });
 
+    // 終端衝堂健檢：檢查本次所選日期與節次是否有同一老師同時負責 2 班以上（含非考試年級原班自習）
+    const dayConflicts = Core.detectAllDayConflicts({
+      dateStr,
+      schedule: state.termData.schedule,
+      classCounts,
+      dayPlans: state.termData.dayPlans,
+      substitutes: daySubs,
+      examMeta
+    }).filter(c => targetPeriods.includes(Number(c.period)));
+
+    state.activeConflicts = dayConflicts;
+    if (dayConflicts.length && conflictBanner) {
+      conflictBanner.style.display = 'block';
+      conflictBanner.innerHTML = '⚠️ <strong>列印前警告：偵測到同節衝堂（同一位老師同時負責 2 個以上班級），建議先回管理後台「🔄 代課／調監考管理」修正再列印：</strong><br/>' +
+        dayConflicts.map(c => `• 第 ${c.period} 節「${escapeHtml(c.teacher)}」同時負責：${escapeHtml(c.duties.join('、'))}`).join('<br/>');
+    }
+
     wrap.innerHTML = pagesHtml;
     summaryPill.textContent = `共 ${totalSheets} 張記錄表（${pageCount} 張 A4 橫向）`;
 
@@ -853,7 +903,19 @@
     state.filterClassesText = document.getElementById('inpFilterClasses').value;
     renderAll();
   };
-  document.getElementById('btnPrint').onclick = () => window.print();
+  document.getElementById('btnPrint').onclick = () => {
+    if (!state.hasValidSubtitle) {
+      alert('⚠️ 尚未填寫試場記錄表「副標題」（例：(第2次定期考)）！\n\n請先返回管理後台「📅 考程與試場表設定」填寫並儲存表頭後，再進行列印。');
+      return;
+    }
+    if (state.activeConflicts && state.activeConflicts.length) {
+      const lines = state.activeConflicts.map(c => `• 第 ${c.period} 節「${c.teacher}」同時負責：${c.duties.join('、')}`).join('\n');
+      if (!confirm(`⚠️ 偵測到監考衝堂，仍確定要繼續列印嗎？\n\n${lines}\n\n建議先按「取消」並回管理後台「代課管理」修正。`)) {
+        return;
+      }
+    }
+    window.print();
+  };
 
   // 初始化連線
   if (db) {
