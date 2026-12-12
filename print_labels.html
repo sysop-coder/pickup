@@ -688,14 +688,16 @@
 
     const curExamMeta = getExamMeta();
     const curDayPlan = dateStr ? ((state.termData.dayPlans || {})[dateStr] || null) : null;
-    const effSubtitle = (curDayPlan && curDayPlan.headerSubtitle !== undefined)
-      ? String(curDayPlan.headerSubtitle || '').trim()
-      : String(curExamMeta.headerSubtitle || '').trim();
+    const curCatName = (curDayPlan && curDayPlan.category)
+      ? curDayPlan.category
+      : (curExamMeta.categories[0] ? curExamMeta.categories[0].name : '定期評量');
+    const effSubtitle = Core.getCategorySubtitle(curCatName, curExamMeta);
+    state.activeCategoryName = curCatName;
     state.hasValidSubtitle = !!effSubtitle;
     if (subtitleBanner) {
-      if (!state.hasValidSubtitle) {
+      if (dateStr && !state.hasValidSubtitle) {
         subtitleBanner.style.display = 'block';
-        subtitleBanner.innerHTML = '⚠️ <strong>尚未填寫試場記錄表「副標題」（例：(第2次定期考)）</strong>：請先返回管理後台「📅 考程與試場表設定」填寫並儲存表頭後，才能進行列印。';
+        subtitleBanner.innerHTML = `⚠️ <strong>考試類別「${escapeHtml(curCatName)}」尚未填寫綁定副標題</strong>：請先返回管理後台「📅 考程與試場表設定」填寫並儲存該類別副標題後，才能進行列印。`;
       } else {
         subtitleBanner.style.display = 'none';
       }
@@ -763,11 +765,11 @@
             substitutes: daySubs
           });
 
-          const headerTitle = (dayPlan && dayPlan.headerTitle) ? dayPlan.headerTitle : examMeta.headerTitle;
-          const headerSubtitle = (dayPlan && dayPlan.headerSubtitle !== undefined) ? dayPlan.headerSubtitle : examMeta.headerSubtitle;
           const selectedCategory = (dayPlan && dayPlan.category)
             ? dayPlan.category
             : (examMeta.categories[0] ? examMeta.categories[0].name : '定期評量');
+          const headerTitle = (dayPlan && dayPlan.headerTitle) ? dayPlan.headerTitle : examMeta.headerTitle;
+          const headerSubtitle = Core.getCategorySubtitle(selectedCategory, examMeta);
 
           const shortDate = formatShortDate(dateStr);
           const timeStr = slot.examStart && slot.examEnd ? `${slot.examStart}～${slot.examEnd}` : '';
@@ -905,7 +907,7 @@
   };
   document.getElementById('btnPrint').onclick = () => {
     if (!state.hasValidSubtitle) {
-      alert('⚠️ 尚未填寫試場記錄表「副標題」（例：(第2次定期考)）！\n\n請先返回管理後台「📅 考程與試場表設定」填寫並儲存表頭後，再進行列印。');
+      alert(`⚠️ 考試類別「${state.activeCategoryName || ''}」尚未填寫綁定副標題！\n\n請先返回管理後台「📅 考程與試場表設定」填寫並儲存該類別副標題後，再進行列印。`);
       return;
     }
     if (state.activeConflicts && state.activeConflicts.length) {
