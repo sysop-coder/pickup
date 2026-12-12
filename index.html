@@ -181,12 +181,42 @@
     width: 100%; background: #0b1120; color: #fff; border: 1px solid #475569;
     border-radius: 12px; padding: 12px 14px; font-size: 1.08rem; font-family: inherit;
   }
+  .input-clear-wrap {
+    position: relative; width: 100%;
+  }
+  .input-clear-wrap .search-input {
+    padding-right: 44px;
+  }
+  .btn-clear-inp {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    width: 30px; height: 30px; border-radius: 50%; border: none;
+    background: #334155; color: #f8fafc; font-size: 1rem; font-weight: 900;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .btn-clear-inp:active { background: #475569; }
   .lookup-result {
-    max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+    max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
   }
   .lookup-card {
     background: #0b1120; border: 1px solid var(--border); border-radius: 12px;
     padding: 12px 14px; line-height: 1.55;
+  }
+  .lookup-card.clickable {
+    cursor: pointer; transition: border-color 0.15s, background 0.15s;
+  }
+  .lookup-card.clickable:hover, .lookup-card.clickable:active {
+    border-color: #3b82f6; background: #13223d;
+  }
+  .lookup-cta {
+    margin-top: 6px; font-size: 0.86rem; font-weight: 800; color: #60a5fa;
+    display: flex; align-items: center; justify-content: flex-end;
+  }
+  /* 網路斷線醒目橫幅 */
+  #offlineBanner {
+    position: fixed; top: 46px; left: 0; right: 0; z-index: 90;
+    background: #b91c1c; color: #ffffff; border-bottom: 2px solid #fca5a5;
+    padding: 10px 16px; text-align: center; font-weight: 900; font-size: 0.98rem;
+    display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.55);
   }
 
   /* 直播雙效合一彈幕層（pointer-events: none 不干擾觸控） */
@@ -242,6 +272,7 @@
   <span id="topStatus" class="top-status">連線中...</span>
   <a id="btnAdminLink" href="dashboard.html" class="pill" title="前往教務處管理後台">🔐 管理後台</a>
 </div>
+<div id="offlineBanner">⚠️ 網路已中斷，暫停領卷並請通知教務處</div>
 
 <div class="camera-stage">
   <video id="video" playsinline muted autoplay></video>
@@ -432,9 +463,31 @@
     });
   }
 
+  let offlineTimer = null;
+  let hasEverConnected = false;
+  function updateOfflineBanner(isOnline) {
+    const banner = document.getElementById('offlineBanner');
+    if (isOnline) {
+      hasEverConnected = true;
+      clearTimeout(offlineTimer);
+      offlineTimer = null;
+      if (banner) banner.style.display = 'none';
+    } else {
+      const delay = hasEverConnected ? 3000 : 5000;
+      clearTimeout(offlineTimer);
+      offlineTimer = setTimeout(() => {
+        if (banner) banner.style.display = 'block';
+      }, delay);
+    }
+  }
+  window.addEventListener('offline', () => updateOfflineBanner(false));
+  window.addEventListener('online', () => { if (!db) updateOfflineBanner(true); });
+
   if (db) {
     db.ref('.info/connected').on('value', snap => {
-      document.getElementById('connDot').classList.toggle('online', !!snap.val());
+      const isOnline = !!snap.val();
+      document.getElementById('connDot').classList.toggle('online', isOnline);
+      updateOfflineBanner(isOnline);
     });
     db.ref('config').on('value', snap => {
       const val = snap.val() || {};
@@ -640,10 +693,15 @@
       `;
     } else {
       html += `
-        <button id="btnConfirmSelf" class="big-btn btn-green">✅ 本人確認領取</button>
-        <button id="btnShowProxy" class="big-btn btn-blue">🤝 幫同事代領</button>
-        <div id="proxyBox" style="display:none;flex-direction:column;gap:10px;border-top:1px solid #334155;padding-top:12px;">
-          <input id="proxyNameInput" class="search-input" list="teacherDatalist" placeholder="請輸入代領老師姓名（必填）" />
+        <div id="primaryActions" style="display:flex;flex-direction:column;gap:12px;">
+          <button id="btnConfirmSelf" class="big-btn btn-green">✅ 本人確認領取</button>
+          <button id="btnShowProxy" class="big-btn btn-blue">🤝 幫同事代領</button>
+        </div>
+        <div id="proxyBox" style="display:none;flex-direction:column;gap:10px;">
+          <div class="input-clear-wrap">
+            <input id="proxyNameInput" class="search-input" list="teacherDatalist" placeholder="請輸入代領老師姓名（必填）" />
+            <button type="button" id="btnClearProxyName" class="btn-clear-inp" title="清除姓名" aria-label="清除姓名">✕</button>
+          </div>
           <div style="display:flex;gap:8px;">
             <button id="btnProxyCancel" class="big-btn btn-gray" style="padding:12px;">❌ 取消</button>
             <button id="btnProxyConfirm" class="big-btn btn-blue" style="padding:12px;" disabled>✅ 確認代領</button>
@@ -691,9 +749,11 @@
       };
 
       document.getElementById('btnShowProxy').onclick = () => {
+        const primary = document.getElementById('primaryActions');
         const box = document.getElementById('proxyBox');
         const inp = document.getElementById('proxyNameInput');
         const btnOk = document.getElementById('btnProxyConfirm');
+        if (primary) primary.style.display = 'none';
         box.style.display = 'flex';
         // 60s auto-prefill
         if (state.lastSelfPickup && (Date.now() - state.lastSelfPickup.ts) <= 60000) {
@@ -707,6 +767,14 @@
 
       const inpProxy = document.getElementById('proxyNameInput');
       const btnOkProxy = document.getElementById('btnProxyConfirm');
+      const btnClrProxy = document.getElementById('btnClearProxyName');
+      if (btnClrProxy) {
+        btnClrProxy.onclick = () => {
+          inpProxy.value = '';
+          btnOkProxy.disabled = true;
+          inpProxy.focus();
+        };
+      }
       const submitProxy = () => {
         const picker = inpProxy.value.trim();
         if (!picker) return;
@@ -728,7 +796,9 @@
       inpProxy.addEventListener('keydown', e => { if (e.key === 'Enter' && inpProxy.value.trim()) submitProxy(); });
       btnOkProxy.onclick = submitProxy;
       document.getElementById('btnProxyCancel').onclick = () => {
+        const primary = document.getElementById('primaryActions');
         document.getElementById('proxyBox').style.display = 'none';
+        if (primary) primary.style.display = 'flex';
       };
     }
   }
@@ -840,14 +910,23 @@
     }
 
     out.innerHTML = matches.map(m => `
-      <div class="lookup-card">
+      <div class="lookup-card clickable" data-pickup-code="${m.code}">
         <div style="font-size:1.25rem;font-weight:900;color:#fde047;">請拿 ${m.code} 班考卷 ${m.subj ? `（${escapeHtml(m.subj)}）` : ''}</div>
         <div>監考老師：<strong>${escapeHtml(m.res.invigilator)}</strong>（${escapeHtml(m.res.subNote)}）</div>
         <div style="margin-top:4px;color:${m.chk ? '#4ade80' : '#fca5a5'};font-weight:700;">
           ${m.chk ? (m.chk.status === 'proxy' ? `已由 ${escapeHtml(m.chk.pickedBy)} 老師代領（${m.chk.timeStr}）` : `已於 ${m.chk.timeStr} 本人領取`) : '尚未領出'}
         </div>
+        <div class="lookup-cta">👆 點擊此卡直接開啟 ${m.code} 班簽收視窗 →</div>
       </div>
     `).join('');
+
+    out.querySelectorAll('[data-pickup-code]').forEach(card => {
+      card.onclick = () => {
+        const targetCode = card.dataset.pickupCode;
+        document.getElementById('modalLookup').classList.remove('open');
+        openPickupModal(targetCode);
+      };
+    });
   };
 })();
 </script>
