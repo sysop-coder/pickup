@@ -149,6 +149,13 @@
   }
   .res-teacher { font-size: 2.05rem; font-weight: 900; text-align: center; color: #fff; }
   .res-subnote { text-align: center; color: #cbd5e1; font-size: 0.94rem; }
+  .sub-badge {
+    align-self: center; background: #78350f; color: #fde68a; border: 1.5px solid #f59e0b;
+    border-radius: 999px; padding: 4px 14px; font-size: 0.92rem; font-weight: 800;
+  }
+  .sub-badge.swap {
+    background: #312e81; color: #e0e7ff; border-color: #818cf8;
+  }
   .warn-banner {
     background: #7f1d1d; border: 1px solid #ef4444; color: #fecaca;
     border-radius: 12px; padding: 10px 14px; font-weight: 800; text-align: center; font-size: 0.95rem;
@@ -384,6 +391,7 @@
     facingMode: 'environment',
     torchOn: false,
     speechOn: true,
+    isOnline: true,
     scanning: false,
     modalOpen: false,
     cooldownMap: {},
@@ -465,18 +473,39 @@
 
   let offlineTimer = null;
   let hasEverConnected = false;
+  function syncModalOfflineLock() {
+    const blocked = !!(db && !state.isOnline);
+    ['btnConfirmSelf', 'btnShowProxy', 'btnCancelPickup', 'btnProxyConfirm'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        if (id === 'btnProxyConfirm') {
+          const inp = document.getElementById('proxyNameInput');
+          el.disabled = blocked || !(inp && inp.value.trim());
+        } else {
+          el.disabled = blocked;
+        }
+      }
+    });
+    const offWarn = document.getElementById('mpOfflineWarn');
+    if (offWarn) offWarn.style.display = blocked ? 'block' : 'none';
+  }
+
   function updateOfflineBanner(isOnline) {
     const banner = document.getElementById('offlineBanner');
     if (isOnline) {
       hasEverConnected = true;
+      state.isOnline = true;
       clearTimeout(offlineTimer);
       offlineTimer = null;
       if (banner) banner.style.display = 'none';
+      syncModalOfflineLock();
     } else {
       const delay = hasEverConnected ? 3000 : 5000;
       clearTimeout(offlineTimer);
       offlineTimer = setTimeout(() => {
+        state.isOnline = false;
         if (banner) banner.style.display = 'block';
+        syncModalOfflineLock();
       }, delay);
     }
   }
@@ -664,6 +693,10 @@
       speakText(`${digitsSpoken}班，本節該年級無考試`);
     } else if (existing) {
       speakText(`注意！${digitsSpoken}班考卷已經領出`);
+    } else if (res.isSwap) {
+      speakText(`${digitsSpoken}班，調監考，${res.invigilator}老師`);
+    } else if (res.isSub) {
+      speakText(`${digitsSpoken}班，代監考，${res.invigilator}老師`);
     } else {
       speakText(`${digitsSpoken}班，${res.invigilator}老師`);
     }
@@ -676,11 +709,15 @@
         ${examSubj ? `<span class="res-subj">${escapeHtml(examSubj)}</span>` : ''}
       </div>
       <div class="res-teacher">${escapeHtml(res.invigilator)} 老師</div>
+      ${res.isSwap
+        ? `<div class="sub-badge swap">🔁 調監考（與 ${escapeHtml(res.origTeacher)} 互調）</div>`
+        : (res.isSub ? `<div class="sub-badge">🔄 正式代監考（原 ${escapeHtml(res.origTeacher)} 請假）</div>` : '')}
       <div class="res-subnote">${escapeHtml(res.subNote)}${sCnt ? ' ・ ' + sCnt : ''}</div>
+      <div id="mpOfflineWarn" class="warn-banner" style="display:${db && !state.isOnline ? 'block' : 'none'};">⚠️ 網路已中斷，暫停簽收操作，請待連線恢復後再試</div>
     `;
 
     if (!gradeHasExam) {
-      html += `<div class="warn-banner warn-orange">⚠️ 提醒：本節「${res.grade}年級」未排定考試科目！</div>`;
+      html += `<div class="warn-banner warn-orange">⚠️ 提醒：本節「${res.grade}年級」未排定考試科目！請再次確認是否拿錯考卷袋。</div>`;
     }
 
     if (existing) {
@@ -723,8 +760,11 @@
       state.modalOpen = false;
     }
 
+    syncModalOfflineLock();
+
     if (existing) {
       document.getElementById('btnCancelPickup').onclick = () => {
+        if (db && !state.isOnline) { showToast('⚠️ 網路已中斷，暫停操作'); return; }
         if (db) db.ref(refPath).remove();
         state.cooldownMap[code] = Date.now() + 2500;
         document.getElementById('modalPickup').classList.remove('open');
@@ -733,6 +773,10 @@
       };
     } else {
       document.getElementById('btnConfirmSelf').onclick = () => {
+        if (db && !state.isOnline) { showToast('⚠️ 網路已中斷，暫停簽收'); return; }
+        if (!gradeHasExam && !confirm(`⚠️ 本節「${res.grade}年級」未排定考試科目！\n確定仍要強制標記 ${code} 班考卷已領取嗎？`)) {
+          return;
+        }
         const timeStr = Core.getCurrentTimeStr();
         if (db) {
           db.ref(refPath).set({
@@ -776,8 +820,12 @@
         };
       }
       const submitProxy = () => {
+        if (db && !state.isOnline) { showToast('⚠️ 網路已中斷，暫停代領簽收'); return; }
         const picker = inpProxy.value.trim();
         if (!picker) return;
+        if (!gradeHasExam && !confirm(`⚠️ 本節「${res.grade}年級」未排定考試科目！\n確定仍要由 ${picker} 老師強制代領 ${code} 班考卷嗎？`)) {
+          return;
+        }
         const timeStr = Core.getCurrentTimeStr();
         if (db) {
           db.ref(refPath).set({
@@ -792,7 +840,7 @@
         closePickupAfterConfirm();
       };
 
-      inpProxy.oninput = () => { btnOkProxy.disabled = !inpProxy.value.trim(); };
+      inpProxy.oninput = () => { btnOkProxy.disabled = (db && !state.isOnline) || !inpProxy.value.trim(); };
       inpProxy.addEventListener('keydown', e => { if (e.key === 'Enter' && inpProxy.value.trim()) submitProxy(); });
       btnOkProxy.onclick = submitProxy;
       document.getElementById('btnProxyCancel').onclick = () => {
