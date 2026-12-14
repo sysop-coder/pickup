@@ -43,6 +43,8 @@ window.ExamCore = (function () {
 
   const REGULAR_EXAM_SUBTITLES = ['(第1次定期考)', '(第2次定期考)', '(第3次定期考)'];
 
+  const LEAVE_TYPES = ['公假排代', '病假', '事假', '喪假', '產假／陪產假', '休假', '自理／其他'];
+
   const DEFAULT_EXAM_META = {
     headerTitle: '115學年度第1學期試場記錄表',
     categories: [
@@ -301,7 +303,34 @@ window.ExamCore = (function () {
   }
 
   /**
-   * 根據目標考卷袋班級、位移規則與請假代課表，計算實際監考老師
+   * 取得指定節次中某位老師的雙師互調對象（若無回傳 null）
+   */
+  function getSwapPartner(teacherName, period, substitutes) {
+    if (!teacherName || !substitutes || !substitutes.swaps) return null;
+    const pSwaps = substitutes.swaps[String(period)] || substitutes.swaps[period] || {};
+    for (const key of Object.keys(pSwaps)) {
+      const s = pSwaps[key];
+      if (!s) continue;
+      if (s.t1 === teacherName && s.t2) return { partner: s.t2, note: s.note || '', key };
+      if (s.t2 === teacherName && s.t1) return { partner: s.t1, note: s.note || '', key };
+    }
+    return null;
+  }
+
+  /**
+   * 取得指定節次的代課假別／備註
+   */
+  function getSubNoteText(teacherName, period, substitutes) {
+    if (!teacherName || !substitutes || !substitutes.notes) return '';
+    const pNotes = substitutes.notes[String(period)] || substitutes.notes[period] || {};
+    const allNotes = substitutes.notes['ALL'] || {};
+    if (pNotes[teacherName] !== undefined) return String(pNotes[teacherName] || '');
+    if (allNotes[teacherName] !== undefined) return String(allNotes[teacherName] || '');
+    return '';
+  }
+
+  /**
+   * 根據目標考卷袋班級、位移規則與請假代課／互調表，計算實際監考老師
    */
   function resolveInvigilator({
     targetClass,
@@ -333,7 +362,24 @@ window.ExamCore = (function () {
     const origTeacher = base ? base.t : '（課表無資料）';
     const subject = base ? base.s : '';
 
-    // 檢查「依請假老師自動換算」代課
+    // 1. 優先檢查「雙師互調監考 (swaps)」
+    const swapInfo = getSwapPartner(origTeacher, period, substitutes);
+    if (swapInfo && swapInfo.partner) {
+      return {
+        targetClass: code,
+        grade,
+        origClass,
+        origTeacher,
+        subject,
+        invigilator: swapInfo.partner,
+        isSub: true,
+        isSwap: true,
+        leaveNote: swapInfo.note || '互調監考',
+        subNote: `原 ${origClass} ${subject}（與 ${origTeacher} 互調監考）`
+      };
+    }
+
+    // 2. 檢查「依請假老師自動換算」代課
     const subByTeacherPeriod = substitutes && substitutes.byTeacher &&
       (substitutes.byTeacher[String(period)] || substitutes.byTeacher[period]);
     const subByTeacherAll = substitutes && substitutes.byTeacher && substitutes.byTeacher['ALL'];
@@ -342,6 +388,7 @@ window.ExamCore = (function () {
                        (subByTeacherAll && subByTeacherAll[origTeacher]);
 
     if (replacedBy) {
+      const leaveNote = getSubNoteText(origTeacher, period, substitutes);
       return {
         targetClass: code,
         grade,
@@ -350,7 +397,9 @@ window.ExamCore = (function () {
         subject,
         invigilator: replacedBy,
         isSub: true,
-        subNote: `原 ${origClass} ${subject}（${origTeacher} 請假）`
+        isSwap: false,
+        leaveNote,
+        subNote: `原 ${origClass} ${subject}（${origTeacher} 請假${leaveNote ? '・' + leaveNote : ''}）`
       };
     }
 
@@ -362,6 +411,8 @@ window.ExamCore = (function () {
       subject,
       invigilator: origTeacher,
       isSub: false,
+      isSwap: false,
+      leaveNote: '',
       subNote: base ? `原 ${origClass} ${subject} 任課` : '此節尚無匯入課表'
     };
   }
@@ -585,7 +636,7 @@ window.ExamCore = (function () {
   }
 
   /**
-   * 檢查新增代課是否造成同節衝堂（包含無考科年級原班自習看班亦算有課）
+   * 檢查新增代課是否造成同節衝堂（包含無考科年級原班自習看班、連環請假、全天被單節覆寫）
    */
   function checkSubstituteConflicts({
     dateStr,
@@ -601,7 +652,7 @@ window.ExamCore = (function () {
     const origT = String(origTeacher || '').trim();
     const newT = String(newTeacher || '').trim();
     if (!dateStr || !origT || !newT) {
-      return { hasConflict: false, conflicts: [], affectedPeriods: [] };
+      return { hasConflict: false, conflicts: [], affectedPeriods: [], origHasClassPeriods: [], overriddenPeriods: [] };
     }
 
     const day = getDayNameFromDate(dateStr);
@@ -611,36 +662,80 @@ window.ExamCore = (function () {
     const periodsToCheck = period === 'ALL' ? [1, 2, 3, 4, 5, 6, 7] : [Number(period)];
     const conflicts = [];
     const affectedPeriods = [];
+    const origHasClassPeriods = [];
+    const overriddenPeriods = [];
 
     if (origT === newT) {
       conflicts.push({
         period: period === 'ALL' ? 'ALL' : Number(period),
         reason: `請假老師與代監考老師不可為同一人（${origT}）。`
       });
-      return { hasConflict: true, conflicts, affectedPeriods };
+      return { hasConflict: true, conflicts, affectedPeriods, origHasClassPeriods, overriddenPeriods };
     }
 
     periodsToCheck.forEach(p => {
       const pSched = daySched[String(p)] || daySched[p] || {};
       const rule = getEffectivePeriodRule({ dateStr, period: p, liveOverride: null, dayPlans, examMeta });
+      const subMapP = byTeacher[String(p)] || byTeacher[p] || {};
+      const subMapAll = byTeacher['ALL'] || {};
+      // 單節代課優先覆寫全天代課，算出本節每位請假老師「真正生效的唯一代課人」
+      const effSubMap = Object.assign({}, subMapAll, subMapP);
+
+      // 0a. 檢查是否已設定雙師互調（若 origT 或 newT 已於該節互調，須先刪除互調再排代）
+      const origSwap = getSwapPartner(origT, p, substitutes);
+      if (origSwap) {
+        conflicts.push({
+          period: p,
+          reason: `第 ${p} 節互調衝突：「${origT}」已設定與「${origSwap.partner}」互調監考，請先刪除該互調紀錄再安排請假代課。`
+        });
+      }
+
+      // 0b. 檢查「連環請假」：目前請假老師 (origT) 是否已被排定在本節代理其他老師
+      Object.keys(effSubMap).forEach(otherOrig => {
+        if (otherOrig !== origT && effSubMap[otherOrig] === origT) {
+          const otherCls = Object.keys(pSched).find(cls => pSched[cls] && pSched[cls].t === otherOrig);
+          if (otherCls) {
+            const otherGrade = Number(otherCls[0]);
+            const otherDuty = getDutyLabelForOrigClass(otherCls, otherGrade, rule.shift, counts, !!rule.examGrades[otherGrade]);
+            conflicts.push({
+              period: p,
+              reason: `第 ${p} 節連環請假衝突：「${origT}」已被排定代理 ${otherOrig}（${otherDuty}），請先刪除或改派 ${otherOrig} 的代課紀錄，避免監考名單錯誤。`
+            });
+          }
+        }
+      });
 
       // 找出請假老師在本節原本有課的班級
       const origClasses = Object.keys(pSched).filter(cls => pSched[cls] && pSched[cls].t === origT);
       if (!origClasses.length) return; // 請假老師本節原本就沒課，不會指派給代課老師
+
+      origHasClassPeriods.push(p);
+
+      // 若本次設定為「全天」，但該節已存在單節代課覆寫（單節優先於全天），此節實際上不會由 newT 監考
+      if (period === 'ALL' && subMapP[origT]) {
+        overriddenPeriods.push({ period: p, sub: subMapP[origT] });
+        return;
+      }
 
       affectedPeriods.push(p);
       const origCls = origClasses[0];
       const origGrade = Number(origCls[0]);
       const targetDuty = getDutyLabelForOrigClass(origCls, origGrade, rule.shift, counts, !!rule.examGrades[origGrade]);
 
-      const subMapP = byTeacher[String(p)] || byTeacher[p] || {};
-      const subMapAll = byTeacher['ALL'] || {};
-
-      // 1. 檢查代監考老師自己該節是否已經請假
-      if (subMapP[newT] || subMapAll[newT]) {
+      // 1a. 檢查代監考老師是否已設定雙師互調
+      const newSwap = getSwapPartner(newT, p, substitutes);
+      if (newSwap) {
         conflicts.push({
           period: p,
-          reason: `第 ${p} 節衝突：「${newT}」已登錄請假（由 ${subMapP[newT] || subMapAll[newT]} 代課），不可再安排代理 ${origT}（${targetDuty}）。`
+          reason: `第 ${p} 節互調衝突：「${newT}」已設定與「${newSwap.partner}」互調監考，不可再指派代理 ${origT}（${targetDuty}）。`
+        });
+      }
+
+      // 1b. 檢查代監考老師自己該節是否已經請假
+      if (effSubMap[newT]) {
+        conflicts.push({
+          period: p,
+          reason: `第 ${p} 節衝突：「${newT}」已登錄請假（由 ${effSubMap[newT]} 代課），不可再安排代理 ${origT}（${targetDuty}）。`
         });
       }
 
@@ -657,16 +752,13 @@ window.ExamCore = (function () {
         });
       }
 
-      // 3. 檢查代監考老師該節是否已被指派代理其他老師
+      // 3. 檢查代監考老師該節是否已被指派代理其他老師（依單節覆寫全天後的實際生效指派判定）
       const alreadySubFor = new Set();
-      [subMapP, subMapAll].forEach(m => {
-        Object.keys(m).forEach(otherOrig => {
-          if (otherOrig !== origT && m[otherOrig] === newT) {
-            // 確認 otherOrig 在本節真的有課
-            const otherHasClass = Object.keys(pSched).some(cls => pSched[cls] && pSched[cls].t === otherOrig);
-            if (otherHasClass) alreadySubFor.add(otherOrig);
-          }
-        });
+      Object.keys(effSubMap).forEach(otherOrig => {
+        if (otherOrig !== origT && effSubMap[otherOrig] === newT) {
+          const otherHasClass = Object.keys(pSched).some(cls => pSched[cls] && pSched[cls].t === otherOrig);
+          if (otherHasClass) alreadySubFor.add(otherOrig);
+        }
       });
       alreadySubFor.forEach(otherOrig => {
         const otherCls = Object.keys(pSched).find(cls => pSched[cls] && pSched[cls].t === otherOrig);
@@ -682,7 +774,9 @@ window.ExamCore = (function () {
     return {
       hasConflict: conflicts.length > 0,
       conflicts,
-      affectedPeriods
+      affectedPeriods,
+      origHasClassPeriods,
+      overriddenPeriods
     };
   }
 
@@ -711,6 +805,9 @@ window.ExamCore = (function () {
       if (!origT) return { relevantPeriods: [], freeTeachers: [] };
       for (let p = 1; p <= 7; p++) {
         const pSched = daySched[String(p)] || daySched[p] || {};
+        const subMapP = byTeacher[String(p)] || byTeacher[p] || {};
+        // 已有單節代課覆寫的節次，不列入全天代課空堂篩選條件
+        if (subMapP[origT]) continue;
         if (Object.keys(pSched).some(cls => pSched[cls] && pSched[cls].t === origT)) {
           relevantPeriods.push(p);
         }
@@ -736,15 +833,14 @@ window.ExamCore = (function () {
         if (entry && entry.t) busySet.add(entry.t);
       });
 
-      // 已請假或已被指派代課者皆視為不可用
-      [subMapP, subMapAll].forEach(m => {
-        Object.keys(m).forEach(k => {
-          busySet.add(k);
-          if (k !== origT && m[k]) {
-            const hasCls = Object.keys(pSched).some(cls => pSched[cls] && pSched[cls].t === k);
-            if (hasCls) busySet.add(m[k]);
-          }
-        });
+      // 單節代課優先覆寫全天代課，已請假或本節實際被指派代課者皆視為不可用
+      const effSubMap = Object.assign({}, subMapAll, subMapP);
+      Object.keys(effSubMap).forEach(k => {
+        busySet.add(k);
+        if (k !== origT && effSubMap[k]) {
+          const hasCls = Object.keys(pSched).some(cls => pSched[cls] && pSched[cls].t === k);
+          if (hasCls) busySet.add(effSubMap[k]);
+        }
       });
     });
 
@@ -753,7 +849,7 @@ window.ExamCore = (function () {
   }
 
   /**
-   * 掃描指定日期全天（1～7 節）是否存在任何「同一老師同節負責 2 個以上班級」的衝堂
+   * 掃描指定日期全天（1～7 節）是否存在同節衝堂（同一老師負責 2 班以上，或已請假老師仍被指派監考）
    */
   function detectAllDayConflicts({
     dateStr,
@@ -761,7 +857,8 @@ window.ExamCore = (function () {
     classCounts,
     dayPlans,
     substitutes,
-    examMeta
+    examMeta,
+    liveOverride = null
   }) {
     if (!dateStr) return [];
     const day = getDayNameFromDate(dateStr);
@@ -772,16 +869,18 @@ window.ExamCore = (function () {
 
     for (let p = 1; p <= 7; p++) {
       const pSched = daySched[String(p)] || daySched[p] || {};
-      const rule = getEffectivePeriodRule({ dateStr, period: p, liveOverride: null, dayPlans, examMeta });
+      const rule = getEffectivePeriodRule({ dateStr, period: p, liveOverride, dayPlans, examMeta });
       const subMapP = byTeacher[String(p)] || byTeacher[p] || {};
       const subMapAll = byTeacher['ALL'] || {};
+      const effSubMap = Object.assign({}, subMapAll, subMapP);
       const teacherDuties = {};
 
       Object.keys(pSched).sort().forEach(origCls => {
         const entry = pSched[origCls];
         if (!entry || !entry.t) return;
         const origT = entry.t;
-        const effectiveT = subMapP[origT] || subMapAll[origT] || origT;
+        const swapInfo = getSwapPartner(origT, p, substitutes);
+        const effectiveT = (swapInfo && swapInfo.partner) || effSubMap[origT] || origT;
         const grade = Number(origCls[0]);
         const hasExam = !!rule.examGrades[grade];
         const dutyLabel = getDutyLabelForOrigClass(origCls, grade, rule.shift, counts, hasExam);
@@ -790,11 +889,15 @@ window.ExamCore = (function () {
       });
 
       Object.keys(teacherDuties).forEach(t => {
-        if (teacherDuties[t].length > 1) {
+        const isAlsoOnLeave = !!effSubMap[t];
+        if (teacherDuties[t].length > 1 || (isAlsoOnLeave && teacherDuties[t].length > 0)) {
+          const dutiesList = isAlsoOnLeave
+            ? teacherDuties[t].concat([`已登錄請假（由 ${effSubMap[t]} 代課）`])
+            : teacherDuties[t];
           result.push({
             period: p,
             teacher: t,
-            duties: teacherDuties[t]
+            duties: dutiesList
           });
         }
       });
@@ -803,10 +906,198 @@ window.ExamCore = (function () {
     return result;
   }
 
+
+  /**
+   * 檢查「雙師互調監考 (Swap)」是否合法（兩位老師皆須於該節原課表有課，且未請假、未代課、未重複互調）
+   */
+  function checkSwapConflicts({
+    dateStr,
+    period,
+    teacherA,
+    teacherB,
+    schedule,
+    classCounts,
+    dayPlans,
+    substitutes,
+    examMeta
+  }) {
+    const tA = String(teacherA || '').trim();
+    const tB = String(teacherB || '').trim();
+    const p = Number(period);
+    if (!dateStr || !p || !tA || !tB) {
+      return { hasConflict: false, conflicts: [], dutyA: null, dutyB: null };
+    }
+    const conflicts = [];
+    if (tA === tB) {
+      conflicts.push({ reason: `互調的兩位老師不可為同一人（${tA}）。` });
+      return { hasConflict: true, conflicts, dutyA: null, dutyB: null };
+    }
+
+    const day = getDayNameFromDate(dateStr);
+    const daySched = (schedule && schedule[day]) || {};
+    const pSched = daySched[String(p)] || daySched[p] || {};
+    const counts = classCounts || DEFAULT_CLASS_COUNTS;
+    const rule = getEffectivePeriodRule({ dateStr, period: p, liveOverride: null, dayPlans, examMeta });
+
+    const findDuty = (tName) => {
+      const cls = Object.keys(pSched).sort().find(c => pSched[c] && pSched[c].t === tName);
+      if (!cls) return null;
+      const grade = Number(cls[0]);
+      const hasExam = !!rule.examGrades[grade];
+      const N = Number(counts[grade] || counts[String(grade)] || 22);
+      let targetClass = cls;
+      if (hasExam) {
+        const origNum = Number(cls.slice(1));
+        const targetNum = (((origNum - 1 + rule.shift) % N) + N) % N + 1;
+        targetClass = `${grade}${String(targetNum).padStart(2, '0')}`;
+      }
+      return {
+        origClass: cls,
+        origSubject: pSched[cls].s || '',
+        targetClass,
+        grade,
+        hasExam,
+        examSubject: (rule.subjects && rule.subjects[grade]) || '',
+        label: hasExam ? `${targetClass} 班` : `${cls} 班（原班自習）`
+      };
+    };
+
+    const dutyA = findDuty(tA);
+    const dutyB = findDuty(tB);
+
+    if (!dutyA) conflicts.push({ reason: `第 ${p} 節課表中查無「${tA}」的任課班級（若為單方空堂代課，請使用「請假排代」模式）。` });
+    if (!dutyB) conflicts.push({ reason: `第 ${p} 節課表中查無「${tB}」的任課班級（若為單方空堂代課，請使用「請假排代」模式）。` });
+
+    const byTeacher = (substitutes && substitutes.byTeacher) || {};
+    const effSubMap = Object.assign({}, byTeacher['ALL'] || {}, byTeacher[String(p)] || byTeacher[p] || {});
+
+    [tA, tB].forEach(t => {
+      if (effSubMap[t]) {
+        conflicts.push({ reason: `第 ${p} 節衝突：「${t}」已登錄請假（由 ${effSubMap[t]} 代課），請先刪除該代課紀錄。` });
+      }
+      const alreadySubFor = Object.keys(effSubMap).find(orig => effSubMap[orig] === t && Object.keys(pSched).some(c => pSched[c] && pSched[c].t === orig));
+      if (alreadySubFor) {
+        conflicts.push({ reason: `第 ${p} 節衝突：「${t}」已被指派代理「${alreadySubFor}」，請先刪除該代課紀錄。` });
+      }
+      const existingSwap = getSwapPartner(t, p, substitutes);
+      if (existingSwap) {
+        conflicts.push({ reason: `第 ${p} 節衝突：「${t}」已設定與「${existingSwap.partner}」互調監考，請先刪除原互調紀錄。` });
+      }
+    });
+
+    return { hasConflict: conflicts.length > 0, conflicts, dutyA, dutyB };
+  }
+
+  /**
+   * 展開某日期全部生效的代課與互調明細（供一鍵補印異動班級、以及全學期鐘點統計 CSV 使用）
+   */
+  function expandDaySubstituteDuties({
+    dateStr,
+    schedule,
+    classCounts,
+    dayPlans,
+    substitutes,
+    examMeta
+  }) {
+    if (!dateStr || !substitutes) return [];
+    const day = getDayNameFromDate(dateStr);
+    const daySched = (schedule && schedule[day]) || {};
+    const counts = classCounts || DEFAULT_CLASS_COUNTS;
+    const byTeacher = substitutes.byTeacher || {};
+    const swaps = substitutes.swaps || {};
+    const rows = [];
+
+    for (let p = 1; p <= 7; p++) {
+      const pSched = daySched[String(p)] || daySched[p] || {};
+      const rule = getEffectivePeriodRule({ dateStr, period: p, liveOverride: null, dayPlans, examMeta });
+      const subMapP = byTeacher[String(p)] || byTeacher[p] || {};
+      const subMapAll = byTeacher['ALL'] || {};
+      const effSubMap = Object.assign({}, subMapAll, subMapP);
+      const pSwaps = swaps[String(p)] || swaps[p] || {};
+
+      // 1. 互調監考
+      Object.keys(pSwaps).forEach(key => {
+        const s = pSwaps[key];
+        if (!s || !s.t1 || !s.t2) return;
+        [[s.t1, s.t2], [s.t2, s.t1]].forEach(([origT, newT]) => {
+          Object.keys(pSched).sort().forEach(origCls => {
+            const entry = pSched[origCls];
+            if (!entry || entry.t !== origT) return;
+            const grade = Number(origCls[0]);
+            const hasExam = !!rule.examGrades[grade];
+            const N = Number(counts[grade] || counts[String(grade)] || 22);
+            let targetClass = origCls;
+            if (hasExam) {
+              const origNum = Number(origCls.slice(1));
+              const targetNum = (((origNum - 1 + rule.shift) % N) + N) % N + 1;
+              targetClass = `${grade}${String(targetNum).padStart(2, '0')}`;
+            }
+            rows.push({
+              dateStr, day, period: p,
+              kind: 'swap',
+              sourcePeriodKey: String(p),
+              sourceKey: key,
+              origTeacher: origT,
+              newTeacher: newT,
+              leaveNote: s.note || '互調監考',
+              origClass: origCls,
+              targetClass,
+              grade,
+              hasExam,
+              examSubject: hasExam ? ((rule.subjects && rule.subjects[grade]) || '') : (entry.s || '自習')
+            });
+          });
+        });
+      });
+
+      // 2. 請假排代（依單節覆寫全天後的實際生效人展開）
+      Object.keys(effSubMap).forEach(origT => {
+        const newT = effSubMap[origT];
+        if (!newT) return;
+        // 若該老師此節已設互調，互調優先（不重複計入）
+        if (getSwapPartner(origT, p, substitutes)) return;
+        const isSingle = !!subMapP[origT];
+        const sourcePeriodKey = isSingle ? String(p) : 'ALL';
+        const leaveNote = getSubNoteText(origT, p, substitutes);
+
+        Object.keys(pSched).sort().forEach(origCls => {
+          const entry = pSched[origCls];
+          if (!entry || entry.t !== origT) return;
+          const grade = Number(origCls[0]);
+          const hasExam = !!rule.examGrades[grade];
+          const N = Number(counts[grade] || counts[String(grade)] || 22);
+          let targetClass = origCls;
+          if (hasExam) {
+            const origNum = Number(origCls.slice(1));
+            const targetNum = (((origNum - 1 + rule.shift) % N) + N) % N + 1;
+            targetClass = `${grade}${String(targetNum).padStart(2, '0')}`;
+          }
+          rows.push({
+            dateStr, day, period: p,
+            kind: 'sub',
+            sourcePeriodKey,
+            sourceKey: origT,
+            origTeacher: origT,
+            newTeacher: newT,
+            leaveNote,
+            origClass: origCls,
+            targetClass,
+            grade,
+            hasExam,
+            examSubject: hasExam ? ((rule.subjects && rule.subjects[grade]) || '') : (entry.s || '自習')
+          });
+        });
+      });
+    }
+
+    return rows;
+  }
+
   return {
     DEFAULT_ADVANCE_MINUTES,
     DEFAULT_SCHEDULES,
     REGULAR_EXAM_SUBTITLES,
+    LEAVE_TYPES,
     DEFAULT_EXAM_META,
     BELL_SCHEDULE,
     DAYS,
@@ -833,8 +1124,12 @@ window.ExamCore = (function () {
     parseSTCCsv,
     parseExtensionsCsv,
     parseStudentCountsFromJson,
+    getSwapPartner,
+    getSubNoteText,
     checkSubstituteConflicts,
+    checkSwapConflicts,
     getFreeTeachersForPeriod,
-    detectAllDayConflicts
+    detectAllDayConflicts,
+    expandDaySubstituteDuties
   };
 })();
