@@ -86,6 +86,12 @@
     padding: 10px 18px; font-size: 0.92rem; font-weight: 800; line-height: 1.6;
     font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   }
+  .reprint-banner {
+    display: none; background: #1e3a8a; color: #dbeafe; border-bottom: 2px solid #60a5fa;
+    padding: 9px 18px; font-size: 0.92rem; font-weight: 800;
+    align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  }
 
   /* 預覽容器 */
   .preview-wrap {
@@ -352,7 +358,7 @@
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    .toolbar, .conflict-banner, .subtitle-banner { display: none !important; }
+    .toolbar, .conflict-banner, .subtitle-banner, .reprint-banner { display: none !important; }
     .preview-wrap {
       width: 100% !important;
       padding: 0 !important;
@@ -429,6 +435,7 @@
     <button id="btnRefresh" class="btn">🔄 重新產生預覽</button>
   </div>
 </div>
+<div id="reprintBanner" class="reprint-banner"></div>
 <div id="subtitleBanner" class="subtitle-banner"></div>
 <div id="conflictBanner" class="conflict-banner"></div>
 
@@ -457,12 +464,32 @@
     selectedPeriod: 'ALL',
     selectedGrade: '7',
     filterClassesText: '',
+    exactPairs: null, // Set of "period:classCode" when launched from 一鍵補印異動班級
     showMetaTag: true,
     activeConflicts: []
   };
 
   const urlParams = new URLSearchParams(window.location.search);
   const initialDateParam = urlParams.get('date') || '';
+  const initialPairsParam = urlParams.get('pairs') || '';
+  const initialClassesParam = urlParams.get('classes') || '';
+  const initialPeriodParam = urlParams.get('period') || '';
+
+  if (initialPairsParam) {
+    const tokens = initialPairsParam.split(/[,;\s]+/).map(s => s.trim()).filter(s => /^\d+:[789]\d{2}$/.test(s));
+    if (tokens.length) {
+      state.exactPairs = new Set(tokens);
+      state.selectedGrade = 'ALL';
+      state.selectedPeriod = 'ALL';
+      document.getElementById('selGrade').value = 'ALL';
+    }
+  } else if (initialClassesParam) {
+    state.filterClassesText = initialClassesParam;
+    document.getElementById('inpFilterClasses').value = initialClassesParam;
+    state.selectedGrade = 'ALL';
+    document.getElementById('selGrade').value = 'ALL';
+    if (initialPeriodParam) state.selectedPeriod = initialPeriodParam;
+  }
 
   function escapeHtml(str) {
     return String(str || '')
@@ -560,7 +587,7 @@
     const examMeta = getExamMeta();
     const schedInfo = Core.getScheduleForDate(dateStr, state.termData.dayPlans, examMeta);
 
-    let html = '<option value="ALL">當日全部有考節次（依節次自動換頁）</option>';
+    let html = '<option value="ALL">當日全部有考節次（依節次與年級自動換頁）</option>';
     schedInfo.schedule.forEach(slot => {
       const p = slot.period;
       let subjHint = '';
@@ -717,16 +744,39 @@
     const daySubs = (state.termData.substitutes && state.termData.substitutes[dateStr]) || {};
     const schedInfo = Core.getScheduleForDate(dateStr, state.termData.dayPlans, examMeta);
     const filterSet = parseFilterClasses(state.filterClassesText);
+    const exactPairs = state.exactPairs;
+    const isTargetedReprint = !!(filterSet || (exactPairs && exactPairs.size));
 
-    const targetPeriods = state.selectedPeriod === 'ALL'
+    const reprintBanner = document.getElementById('reprintBanner');
+    if (reprintBanner) {
+      if (exactPairs && exactPairs.size) {
+        const listStr = Array.from(exactPairs).sort().map(p => {
+          const [per, cls] = p.split(':');
+          return `第${per}節 ${cls}班`;
+        }).join('、');
+        reprintBanner.style.display = 'flex';
+        reprintBanner.innerHTML = `
+          <span>🎯 <strong>異動班級一鍵補印模式</strong>（已精準鎖定 ${exactPairs.size} 張：${escapeHtml(listStr)}）</span>
+          <button type="button" id="btnClearExactPairs" class="btn btn-sm" style="background:#ffffff;color:#1e3a8a;">✕ 解除鎖定・切回一般篩選</button>
+        `;
+        document.getElementById('btnClearExactPairs').onclick = () => {
+          state.exactPairs = null;
+          renderAll();
+        };
+      } else {
+        reprintBanner.style.display = 'none';
+      }
+    }
+
+    const targetPeriods = (exactPairs && exactPairs.size)
       ? [1, 2, 3, 4, 5, 6, 7]
-      : [Number(state.selectedPeriod)];
+      : (state.selectedPeriod === 'ALL' ? [1, 2, 3, 4, 5, 6, 7] : [Number(state.selectedPeriod)]);
 
-    const targetGrades = state.selectedGrade === 'ALL'
+    const targetGrades = (exactPairs && exactPairs.size)
       ? [7, 8, 9]
-      : [Number(state.selectedGrade)];
+      : (state.selectedGrade === 'ALL' ? [7, 8, 9] : [Number(state.selectedGrade)]);
 
-    // 依節次分組產生待印卡片（不同節次之間強制換新 A4 橫向頁）
+    // 依「節次 × 年級」分組產生待印卡片（不同節次與不同年級皆強制換新 A4 橫向頁，避免奇數班級數跨年級混印；指定班級補印則同節併頁省紙）
     const periodGroups = [];
     let totalSheets = 0;
 
@@ -739,7 +789,7 @@
         examMeta
       });
       const slot = schedInfo.schedule.find(s => s.period === period) || { label: `第${period}節`, examStart: '', examEnd: '' };
-      const groupItems = [];
+      const combinedFilterItems = [];
 
       targetGrades.forEach(grade => {
         const subject = (rule.subjects && rule.subjects[grade]) ? rule.subjects[grade] : '';
@@ -750,10 +800,15 @@
           return;
         }
 
+        const gradeItems = [];
         const n = Number(classCounts[grade] || classCounts[String(grade)] || 0);
         for (let i = 1; i <= n; i++) {
           const code = `${grade}${String(i).padStart(2, '0')}`;
-          if (filterSet && !filterSet.has(code)) continue;
+          if (exactPairs && exactPairs.size) {
+            if (!exactPairs.has(`${period}:${code}`)) continue;
+          } else if (filterSet && !filterSet.has(code)) {
+            continue;
+          }
 
           const resolved = Core.resolveInvigilator({
             targetClass: code,
@@ -775,7 +830,7 @@
           const timeStr = slot.examStart && slot.examEnd ? `${slot.examStart}～${slot.examEnd}` : '';
           const metaTag = `${shortDate}(${dayName.replace('週','')}) ${slot.label} ${timeStr}`;
 
-          groupItems.push({
+          gradeItems.push({
             headerTitle,
             headerSubtitle,
             metaTag,
@@ -788,11 +843,20 @@
             studentCount: studentCounts[code] !== undefined ? studentCounts[code] : ''
           });
         }
+
+        if (gradeItems.length) {
+          if (isTargetedReprint) {
+            combinedFilterItems.push(...gradeItems);
+          } else {
+            periodGroups.push({ period, grade, items: gradeItems });
+            totalSheets += gradeItems.length;
+          }
+        }
       });
 
-      if (groupItems.length) {
-        periodGroups.push({ period, items: groupItems });
-        totalSheets += groupItems.length;
+      if (isTargetedReprint && combinedFilterItems.length) {
+        periodGroups.push({ period, items: combinedFilterItems });
+        totalSheets += combinedFilterItems.length;
       }
     });
 
@@ -903,7 +967,12 @@
   });
   document.getElementById('btnRefresh').onclick = () => {
     state.filterClassesText = document.getElementById('inpFilterClasses').value;
-    renderAll();
+    if (db) {
+      document.getElementById('summaryPill').textContent = '重新載入雲端資料中...';
+      bindTermData(state.activeTerm);
+    } else {
+      renderAll();
+    }
   };
   document.getElementById('btnPrint').onclick = () => {
     if (!state.hasValidSubtitle) {
