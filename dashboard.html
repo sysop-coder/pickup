@@ -7,7 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="firebase-config.js"></script>
+<script src="firebase-config.js?v=28"></script>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -1947,6 +1947,65 @@
       missingBanner.style.display = hasRegular ? 'none' : 'flex';
     }
 
+    // 全類別通用連動：儲存／套用類別副標題時，自動切換並儲存對應作息表，且於安全條件下帶入「3. 單日考程表設定」
+    const applyCategoryAutoLink = (idx, val, isRegularSelect) => {
+      const m = getExamMeta();
+      const catObj = m.categories[idx];
+      if (!catObj) return;
+
+      const targetSchedType = catObj.scheduleType === 'regular' ? 'regular' : 'exam';
+      const schedLabel = targetSchedType === 'exam' ? '定期考作息（含預備時間）' : '一般上課作息';
+      let switchedBell = true;
+
+      if (state.bellDirty && state.editingSchedType && state.editingSchedType !== targetSchedType) {
+        const curLabel = state.editingSchedType === 'exam' ? '定期考作息' : '一般上課作息';
+        if (!confirm(`「雙作息各節時間表」中的「${curLabel}」有尚未儲存的修改，是否放棄未存變更並自動切換為「${schedLabel}」？`)) {
+          switchedBell = false;
+        }
+      }
+
+      if (switchedBell) {
+        // 若當下剛好在編輯同一套作息且有修改，一併讀取目前輸入值存入
+        if (state.editingSchedType === targetSchedType && state.bellDirty) {
+          const rows = Array.from(document.querySelectorAll('#bellTableBody tr'));
+          if (rows.length) {
+            m.bellSchedules[targetSchedType] = rows.map(tr => {
+              const p = Number(tr.dataset.period);
+              const label = Core.DEFAULT_SCHEDULES.exam[p - 1].label;
+              return {
+                period: p,
+                label,
+                prepStart: tr.querySelector('.bell-prep-start').value || '08:00',
+                prepEnd: tr.querySelector('.bell-prep-end').value || '08:05',
+                examStart: tr.querySelector('.bell-exam-start').value || '08:05',
+                examEnd: tr.querySelector('.bell-exam-end').value || '08:50'
+              };
+            });
+          }
+        }
+        state.editingSchedType = targetSchedType;
+        state.bellDirty = false;
+      }
+
+      if (isRegularSelect) state.regularExamPicked = true;
+      catObj.subtitle = val;
+      writeExamMeta(m);
+
+      // 安全帶入「3. 單日考程表設定」的考試類別（不覆蓋已載入既有考程或正在編輯中的其他日期）
+      const planCatSel = document.getElementById('planCategory');
+      const hasSavedPlanForCurDate = !!(state.planDate && state.termData.dayPlans && state.termData.dayPlans[state.planDate]);
+      let linkedPlanCat = false;
+      if (planCatSel && (!state.planDate || !planCatSel.value || (!hasSavedPlanForCurDate && !state.planDirty))) {
+        planCatSel.value = catObj.name;
+        renderPlanMatrix();
+        linkedPlanCat = true;
+      }
+
+      const bellMsg = switchedBell ? `，同步切換並儲存「${schedLabel}」` : '';
+      const planMsg = linkedPlanCat ? '，並已帶入單日考程表' : '（單日考程表維持目前編輯中的日期類別）';
+      toast(`✅ 已套用「${catObj.name}」(${val})${bellMsg}${planMsg}`);
+    };
+
     const saveCatSubtitle = (idx) => {
       const inp = catWrap.querySelector(`.cat-sub-inp[data-cat-idx="${idx}"]`);
       if (!inp) return;
@@ -1957,11 +2016,7 @@
         inp.focus();
         return;
       }
-      const m = getExamMeta();
-      if (!m.categories[idx]) return;
-      m.categories[idx].subtitle = val;
-      writeExamMeta(m);
-      toast(`✅ 已儲存「${m.categories[idx].name}」的副標題：${val}`);
+      applyCategoryAutoLink(idx, val, false);
     };
 
     catWrap.querySelectorAll('.cat-sub-inp').forEach(inp => {
@@ -1974,12 +2029,7 @@
             state.regularExamPicked = false;
             return;
           }
-          const m = getExamMeta();
-          if (!m.categories[idx]) return;
-          state.regularExamPicked = true;
-          m.categories[idx].subtitle = val;
-          writeExamMeta(m);
-          toast(`✅ 已套用「定期評量」副標題：${val}`);
+          applyCategoryAutoLink(idx, val, true);
         };
       } else {
         inp.oninput = () => inp.classList.toggle('warn-border', !inp.value.trim());
@@ -2200,11 +2250,14 @@
     const existing = state.planDate ? ((state.termData.dayPlans || {})[state.planDate] || null) : null;
 
     if (loadSaved) {
-      if (existing) {
+      if (!state.planDate) {
+        catSel.value = '';
+        shiftSel.value = '';
+      } else if (existing) {
         catSel.value = existing.category || '';
         shiftSel.value = existing.shift !== undefined ? String(existing.shift) : '';
       } else {
-        catSel.value = '';
+        // 選取尚未建立考程的新日期時，保留上方已自動帶入（或已預選）的考試類別，僅清空全校位移
         shiftSel.value = '';
       }
       setPlanDirty(false);
