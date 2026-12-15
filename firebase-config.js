@@ -164,6 +164,30 @@ window.ExamCore = (function () {
     return found ? String(found.subtitle || '').trim() : '';
   }
 
+  /**
+   * 依「日期」智慧判讀該日考程的考試類別與專屬副標題
+   * 優先順序：① 單日考程表已存副標題 (dayPlans[dateStr].subtitle) > ② 雲端類別綁定副標題 (examMeta.categories)
+   */
+  function getDayPlanSubtitle(dateStr, dayPlans, rawExamMeta) {
+    const meta = getMergedExamMeta(rawExamMeta);
+    const plan = dateStr && dayPlans ? dayPlans[dateStr] : null;
+    const hasPlan = !!plan;
+    const category = (plan && plan.category)
+      ? String(plan.category).trim()
+      : (meta.categories[0] ? meta.categories[0].name : '定期評量');
+    const daySub = (plan && plan.subtitle !== undefined && plan.subtitle !== null)
+      ? String(plan.subtitle).trim()
+      : '';
+    if (daySub) {
+      return { hasPlan, category, subtitle: daySub, source: 'dayPlan' };
+    }
+    const catSub = getCategorySubtitle(category, meta);
+    if (catSub) {
+      return { hasPlan, category, subtitle: catSub, source: 'category' };
+    }
+    return { hasPlan, category, subtitle: '', source: 'none' };
+  }
+
   function normalizeScheduleList(list, fallback) {
     const base = clone(fallback);
     if (!Array.isArray(list) || !list.length) return base;
@@ -1110,6 +1134,7 @@ window.ExamCore = (function () {
     normalizeAdvanceMinutes,
     getMergedExamMeta,
     getCategorySubtitle,
+    getDayPlanSubtitle,
     formatSlotTimeRange,
     getScheduleForDate,
     getSwitchTimeStr,
