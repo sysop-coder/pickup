@@ -194,20 +194,46 @@
     color: #000000;
   }
 
-  /* 列 1 & 列 2：班級 + 監考老師 + 大尺寸 QR Code（下方不印數字） */
+  /* 列 1 & 列 2：班級 + 監考老師（姓名最大化）+ 大尺寸 QR Code（下方不印數字） */
   .cell-class {
     font-size: 26pt;
     font-weight: 900;
     letter-spacing: 2pt;
     text-align: center;
-    padding: 2mm 2mm !important;
-    height: 24mm;
+    padding: 1.5mm 2mm !important;
+    height: 22mm;
   }
   .cell-invigilator {
-    font-size: 16pt;
+    padding: 1.5mm 2.5mm !important;
+    height: 19mm;
+  }
+  .invig-row {
+    display: flex;
+    align-items: center;
+    gap: 1mm;
+    width: 100%;
+    white-space: nowrap;
+  }
+  .invig-label {
+    font-size: 11.5pt;
     font-weight: 800;
-    padding: 2mm 3.5mm !important;
-    height: 17mm;
+    flex-shrink: 0;
+  }
+  .invig-name {
+    flex: 1;
+    text-align: center;
+    font-size: 36pt;
+    font-weight: 900;
+    letter-spacing: 2pt;
+    line-height: 1;
+  }
+  .invig-name.len-4 {
+    font-size: 30pt;
+    letter-spacing: 1pt;
+  }
+  .invig-name.len-long {
+    font-size: 16pt;
+    letter-spacing: 0.5pt;
   }
   .cell-qr {
     text-align: center;
@@ -635,6 +661,8 @@
       : '';
 
     const subjClass = String(subject || '').length > 3 ? 'subj-val long-text' : 'subj-val';
+    const invigLen = String(invigilator || '').trim().length;
+    const invigNameClass = invigLen >= 5 ? 'invig-name len-long' : (invigLen === 4 ? 'invig-name len-4' : 'invig-name');
 
     return `
       <div class="sheet-head">
@@ -659,7 +687,12 @@
           </td>
         </tr>
         <tr>
-          <td colspan="2" class="cell-invigilator">監考老師：${escapeHtml(invigilator)}</td>
+          <td colspan="2" class="cell-invigilator">
+            <div class="invig-row">
+              <span class="invig-label">監考老師：</span>
+              <span class="${invigNameClass}">${escapeHtml(invigilator)}</span>
+            </div>
+          </td>
         </tr>
         <tr>
           <td rowspan="2" class="cell-must-sign">
