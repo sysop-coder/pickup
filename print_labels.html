@@ -7,7 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="firebase-config.js?v=28"></script>
+<script src="firebase-config.js?v=30"></script>
 <style>
   :root {
     --bg: #0f172a;
@@ -747,11 +747,9 @@
     if (conflictBanner) conflictBanner.style.display = 'none';
 
     const curExamMeta = getExamMeta();
-    const curDayPlan = dateStr ? ((state.termData.dayPlans || {})[dateStr] || null) : null;
-    const curCatName = (curDayPlan && curDayPlan.category)
-      ? curDayPlan.category
-      : (curExamMeta.categories[0] ? curExamMeta.categories[0].name : '定期評量');
-    const effSubtitle = Core.getCategorySubtitle(curCatName, curExamMeta);
+    const daySubInfo = Core.getDayPlanSubtitle(dateStr, state.termData.dayPlans, curExamMeta);
+    const curCatName = daySubInfo.category;
+    const effSubtitle = daySubInfo.subtitle;
     state.activeCategoryName = curCatName;
     state.hasValidSubtitle = !!effSubtitle;
     if (subtitleBanner) {
@@ -857,7 +855,9 @@
             ? dayPlan.category
             : (examMeta.categories[0] ? examMeta.categories[0].name : '定期評量');
           const headerTitle = (dayPlan && dayPlan.headerTitle) ? dayPlan.headerTitle : examMeta.headerTitle;
-          const headerSubtitle = Core.getCategorySubtitle(selectedCategory, examMeta);
+          const headerSubtitle = (dayPlan && dayPlan.subtitle && String(dayPlan.subtitle).trim())
+            ? String(dayPlan.subtitle).trim()
+            : Core.getCategorySubtitle(selectedCategory, examMeta);
 
           const shortDate = formatShortDate(dateStr);
           const timeStr = slot.examStart && slot.examEnd ? `${slot.examStart}～${slot.examEnd}` : '';
