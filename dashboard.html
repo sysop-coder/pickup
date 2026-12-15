@@ -7,7 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="firebase-config.js?v=28"></script>
+<script src="firebase-config.js?v=30"></script>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -231,6 +231,15 @@
   }
   .leave-pill.swap {
     background: #e0e7ff; color: #3730a3; border-color: #a5b4fc;
+  }
+  .plan-auto-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
+    border-radius: 999px; padding: 4px 12px; font-size: 0.84rem; font-weight: 800;
+    white-space: nowrap;
+  }
+  .plan-auto-badge.warn {
+    background: #fef3c7; color: #92400e; border-color: #f59e0b;
   }
   .wizard-free-chips {
     display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; max-height: 76px; overflow-y: auto;
@@ -789,6 +798,7 @@
               <span id="subDateDisplay">請點選日期（僅平日）</span>
               <span>📅</span>
             </button>
+            <span id="subDatePlanBadge" class="plan-auto-badge" style="display:none;"></span>
           </div>
           <span class="muted">切換下方模式可分別處理「請假單筆排代」、「全天假拆節快排」或「雙師互調監考」。</span>
         </div>
@@ -1052,6 +1062,23 @@
   </div>
 </div>
 
+<!-- Quick Subtitle Modal（極端情況：雲端無副標題時原地補選並立刻列印，不切換分頁） -->
+<div id="modalQuickSub" class="modal-backdrop">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-head">
+      <span>📝 快速補選試場表副標題</span>
+      <button type="button" class="modal-close" id="btnCloseQuickSub">&times;</button>
+    </div>
+    <div id="quickSubDesc" class="muted" style="font-size:0.9rem;color:#334155;"></div>
+    <div id="quickSubControlWrap"></div>
+    <div id="quickSubSuggestWrap" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+      <button type="button" id="btnCancelQuickSub" class="btn btn-outline">取消</button>
+      <button type="button" id="btnConfirmQuickSub" class="btn btn-green">✅ 套用並立刻列印</button>
+    </div>
+  </div>
+</div>
+
 <datalist id="teacherDatalist"></datalist>
 <div id="toast"></div>
 
@@ -1198,55 +1225,132 @@
     };
   });
 
-  // 列印前強制檢查對應「考試類別」的綁定副標題是否已填寫且已儲存
-  function ensureSubtitleBeforePrint(targetDate) {
+  // =========================================================
+  // 智慧判讀副標題 ＋ 原地快速補選彈窗（全類別適用，免切換分頁）
+  // =========================================================
+  let quickSubContext = null; // { dateStr, category, targetUrl }
+
+  function closeQuickSubModal() {
+    document.getElementById('modalQuickSub').classList.remove('open');
+    quickSubContext = null;
+  }
+  document.getElementById('btnCloseQuickSub').onclick = closeQuickSubModal;
+  document.getElementById('btnCancelQuickSub').onclick = closeQuickSubModal;
+
+  function openQuickSubModal(dateStr, category, targetUrl) {
+    quickSubContext = { dateStr, category, targetUrl };
+    const isRegular = category === '定期評量';
+    const dayLabel = dateStr ? `${dateStr}（${Core.getDayNameFromDate(dateStr)}）` : '本次列印';
+    document.getElementById('quickSubDesc').innerHTML =
+      `日期 <strong>${escapeHtml(dayLabel)}</strong> 的考試類別「<strong>${escapeHtml(category)}</strong>」目前在雲端尚未設定試場表副標題，請直接於此選擇或輸入後立即列印（免切換分頁）：`;
+
+    const ctrlWrap = document.getElementById('quickSubControlWrap');
+    const sugWrap = document.getElementById('quickSubSuggestWrap');
+    const regularOpts = Core.REGULAR_EXAM_SUBTITLES || ['(第1次定期考)', '(第2次定期考)', '(第3次定期考)'];
+
+    if (isRegular) {
+      ctrlWrap.innerHTML = `
+        <select id="quickSubValInput" class="sel" style="width:100%;font-size:1rem;padding:10px 12px;">
+          <option value="">-- 請選擇定期考次數 --</option>
+          ${regularOpts.map(opt => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join('')}
+        </select>
+      `;
+      sugWrap.innerHTML = '';
+    } else {
+      const defCat = (Core.DEFAULT_EXAM_META.categories || []).find(c => c.name === category);
+      const suggestions = [];
+      if (defCat && defCat.subtitle) suggestions.push(defCat.subtitle);
+      if (category === '學藝競試') {
+        ['(週考)', '(第1次週考)', '(第2次週考)'].forEach(s => { if (!suggestions.includes(s)) suggestions.push(s); });
+      } else if (category === '暑期輔導') {
+        ['(暑期輔導測驗)', '(暑輔評量)'].forEach(s => { if (!suggestions.includes(s)) suggestions.push(s); });
+      } else {
+        suggestions.push(`(${category})`);
+      }
+
+      ctrlWrap.innerHTML = `
+        <input id="quickSubValInput" type="text" class="inp" style="width:100%;font-size:1rem;padding:10px 12px;" placeholder="請輸入副標題，例：(${escapeHtml(category)})" />
+      `;
+      sugWrap.innerHTML = suggestions.length
+        ? `<span class="muted" style="font-size:0.8rem;align-self:center;">建議快選：</span>` +
+          suggestions.map(s => `<button type="button" class="free-chip" data-quick-sug="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join('')
+        : '';
+      sugWrap.querySelectorAll('[data-quick-sug]').forEach(btn => {
+        btn.onclick = () => {
+          const el = document.getElementById('quickSubValInput');
+          if (el) { el.value = btn.dataset.quickSug; el.focus(); }
+        };
+      });
+    }
+
+    document.getElementById('modalQuickSub').classList.add('open');
+    setTimeout(() => {
+      const el = document.getElementById('quickSubValInput');
+      if (el) {
+        el.focus();
+        el.onkeydown = e => { if (e.key === 'Enter') document.getElementById('btnConfirmQuickSub').click(); };
+      }
+    }, 80);
+  }
+
+  document.getElementById('btnConfirmQuickSub').onclick = () => {
+    if (!quickSubContext) return;
+    const el = document.getElementById('quickSubValInput');
+    const val = el ? el.value.trim() : '';
+    if (!val) {
+      toast('⚠️ 請先選取或輸入副標題');
+      if (el) el.focus();
+      return;
+    }
+    const { dateStr, category, targetUrl } = quickSubContext;
+    const m = getExamMeta();
+    const idx = m.categories.findIndex(c => c.name === category);
+    if (idx !== -1) {
+      m.categories[idx].subtitle = val;
+      if (category === '定期評量') state.regularExamPicked = true;
+      writeExamMeta(m);
+    }
+    // 同步將副標題寫入該日期考程表，未來重印此日永保精準
+    if (dateStr && state.termData.dayPlans && state.termData.dayPlans[dateStr]) {
+      state.termData.dayPlans[dateStr].subtitle = val;
+      if (db) {
+        db.ref(`terms/${state.config.activeTerm}/dayPlans/${dateStr}/subtitle`).set(val);
+      }
+    }
+    closeQuickSubModal();
+    renderSavedPlansList();
+    renderSubDatePlanBadge();
+    toast(`✅ 已套用「${category}」副標題 ${val}，正在開啟列印頁...`);
+    window.open(targetUrl, '_blank');
+  };
+
+  /**
+   * 智慧判讀指定日期的考試類別與專屬副標題並直接送印（全類別適用，不強制跳回分頁 2）
+   */
+  function smartPrintWithSubtitleCheck(targetDate, targetUrl) {
     const meta = getExamMeta();
     const plans = state.termData.dayPlans || {};
-    let catsToCheck = [];
+    const info = Core.getDayPlanSubtitle(targetDate, plans, meta);
 
-    if (targetDate && plans[targetDate] && plans[targetDate].category) {
-      catsToCheck = [plans[targetDate].category];
-    } else if (targetDate && state.planDate === targetDate && document.getElementById('planCategory').value) {
-      catsToCheck = [document.getElementById('planCategory').value];
-    } else {
-      // 頂部總列印鈕：檢查所有已存在於考程表的類別（若尚無考程表則檢查全部類別）
-      const usedSet = new Set();
-      Object.values(plans).forEach(p => { if (p && p.category) usedSet.add(p.category); });
-      catsToCheck = usedSet.size ? Array.from(usedSet) : meta.categories.map(c => c.name);
-    }
+    let category = info.category;
+    let subtitle = info.subtitle;
 
-    for (const catName of catsToCheck) {
-      const idx = meta.categories.findIndex(c => c.name === catName);
-      if (idx === -1) continue;
-      const isRegular = catName === '定期評量';
-      const inp = document.querySelector(`.cat-sub-inp[data-cat-idx="${idx}"]`);
-      const inputSub = (inp ? inp.value : (isRegular && !state.regularExamPicked ? '' : meta.categories[idx].subtitle || '')).trim();
-      const savedSub = String(meta.categories[idx].subtitle || '').trim();
-
-      if (!inputSub || (isRegular && !state.regularExamPicked)) {
-        switchToTab('tabPlan');
-        if (inp) {
-          inp.classList.add('warn-border');
-          inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setTimeout(() => inp.focus(), 200);
-        }
-        toast(isRegular
-          ? '⚠️ 考試類別「定期評量」尚未選取定期考次數，請先從下拉選單選取後再列印！'
-          : `⚠️ 考試類別「${catName}」尚未填寫綁定副標題，請填寫並儲存後再列印！`);
-        return false;
-      }
-      if (!isRegular && (!savedSub || inputSub !== savedSub)) {
-        switchToTab('tabPlan');
-        const saveBtn = document.querySelector(`[data-save-cat-sub="${idx}"]`);
-        if (saveBtn) {
-          saveBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setTimeout(() => saveBtn.focus(), 200);
-        }
-        toast(`⚠️ 考試類別「${catName}」的副標題尚未儲存，請先按「💾 儲存」後再列印！`);
-        return false;
+    // 若該日期尚未存檔但正在「單日考程表設定」編輯中，改讀當下選取的類別
+    if (!info.hasPlan && targetDate && state.planDate === targetDate) {
+      const selCat = document.getElementById('planCategory').value;
+      if (selCat) {
+        category = selCat;
+        subtitle = Core.getCategorySubtitle(selCat, meta);
       }
     }
-    return true;
+
+    if (subtitle) {
+      window.open(targetUrl, '_blank');
+      return true;
+    }
+    // 極端情況：雲端該類別與該日期皆未存過副標題 → 原地跳出快速補選視窗，選完立刻印
+    openQuickSubModal(targetDate, category, targetUrl);
+    return false;
   }
 
   // 頂部列印鈕直接開啟列印頁（由列印頁針對「實際選定列印的日期類別」把關副標題，避免定期評量重設卡住週考列印）
@@ -1411,11 +1515,14 @@
         state.lastSnapshots.examMeta = snapExamMeta;
         renderExamMetaUI();
         if (!state.bellDirty) renderBellEditor();
+        renderSavedPlansList();
+        renderSubDatePlanBadge();
       }
       if (snapDayPlans !== state.lastSnapshots.dayPlans) {
         state.lastSnapshots.dayPlans = snapDayPlans;
         if (!state.planDirty) renderPlanMatrix();
         renderSavedPlansList();
+        renderSubDatePlanBadge();
         refreshSubAssist();
       }
       if (snapSubs !== state.lastSnapshots.substitutes) {
@@ -2401,9 +2508,20 @@
       return;
     }
 
+    const existingPlan = (state.termData.dayPlans || {})[dateStr] || null;
+    const savedCatSub = Core.getCategorySubtitle(category, meta);
+    const existingSameCatSub = (existingPlan && existingPlan.category === category && existingPlan.subtitle)
+      ? String(existingPlan.subtitle).trim()
+      : '';
+    // 若定期評量有於本次親自選取，優先採用新選取的副標題；否則沿用該日既有副標題或雲端類別副標題
+    const daySubtitle = (category === '定期評量' && state.regularExamPicked)
+      ? savedCatSub
+      : (existingSameCatSub || savedCatSub);
+
     const planObj = {
       shift,
       category,
+      subtitle: daySubtitle,
       scheduleType,
       periods,
       updatedAt: Date.now()
@@ -2425,14 +2543,14 @@
   };
 
   document.getElementById('btnGoPrintDate').onclick = () => {
-    if (!ensureSubtitleBeforePrint(state.planDate)) return;
     if (state.planDirty) {
       if (!confirm('此日考程表有尚未儲存的異動，確定要直接前往列印（將會使用舊資料）嗎？\n建議先按「取消」並點擊「💾 儲存此日考程表」。')) {
         return;
       }
     }
     const d = state.planDate;
-    window.open(`print_labels.html${d ? '?date=' + encodeURIComponent(d) : ''}`, '_blank');
+    const url = `print_labels.html${d ? '?date=' + encodeURIComponent(d) : ''}`;
+    smartPrintWithSubtitleCheck(d, url);
   };
 
   function renderSavedPlansList() {
@@ -2464,10 +2582,14 @@
           }
         });
       }
+      const subInfo = Core.getDayPlanSubtitle(d, plans, getExamMeta());
+      const subBadge = subInfo.subtitle
+        ? ` <span class="muted" style="font-size:0.8rem;">${escapeHtml(subInfo.subtitle)}</span>`
+        : '';
       return `
         <tr>
           <td><strong>${escapeHtml(d)}</strong> (${day})</td>
-          <td>${escapeHtml(p.category || '定期評量')}</td>
+          <td>${escapeHtml(p.category || '定期評量')}${subBadge}</td>
           <td>${Core.formatShift(p.shift ?? 1)}</td>
           <td style="font-size:0.84rem;color:#475569;">${escapeHtml(summaryParts.join('、') || '（未排科目）')}</td>
           <td>
@@ -2481,7 +2603,8 @@
 
     tbody.querySelectorAll('.btn-print-saved').forEach(a => {
       a.onclick = e => {
-        if (!ensureSubtitleBeforePrint(a.dataset.printDate)) e.preventDefault();
+        e.preventDefault();
+        smartPrintWithSubtitleCheck(a.dataset.printDate, a.getAttribute('href'));
       };
     });
     tbody.querySelectorAll('[data-edit-plan]').forEach(btn => {
@@ -2529,9 +2652,32 @@
     return t || n || '';
   }
 
+  function renderSubDatePlanBadge() {
+    const badge = document.getElementById('subDatePlanBadge');
+    if (!badge) return;
+    const d = state.subDate;
+    if (!d) {
+      badge.style.display = 'none';
+      return;
+    }
+    const info = Core.getDayPlanSubtitle(d, state.termData.dayPlans, getExamMeta());
+    badge.style.display = 'inline-flex';
+    if (!info.hasPlan) {
+      badge.className = 'plan-auto-badge warn';
+      badge.textContent = '⚠️ 此日尚未設定考程表';
+    } else if (info.subtitle) {
+      badge.className = 'plan-auto-badge';
+      badge.textContent = `📌 ${info.category}・${info.subtitle}`;
+    } else {
+      badge.className = 'plan-auto-badge warn';
+      badge.textContent = `📌 ${info.category}（尚未設副標題，補印時可原地快選）`;
+    }
+  }
+
   function setSubDate(dateStr) {
     state.subDate = dateStr || '';
     updateDateTriggerUI('btnPickSubDate', 'subDateDisplay', state.subDate, '請點選日期（僅平日）');
+    renderSubDatePlanBadge();
     renderSubList();
     refreshSubAssist();
     refreshSwapAssist();
@@ -2540,6 +2686,7 @@
     }
   }
   updateDateTriggerUI('btnPickSubDate', 'subDateDisplay', state.subDate, '請點選日期（僅平日）');
+  renderSubDatePlanBadge();
   document.getElementById('btnPickSubDate').onclick = () => openWeekdayCalendar('sub');
 
   function renderSubPreview() {
@@ -3123,9 +3270,8 @@
       toast('ℹ️ 此範圍內沒有需要補印的「有考試」班級（可能均為非考試年級原班自習）');
       return;
     }
-    if (!ensureSubtitleBeforePrint(dateStr)) return;
     const url = `print_labels.html?date=${encodeURIComponent(dateStr)}&pairs=${encodeURIComponent(uniq.join(','))}`;
-    window.open(url, '_blank');
+    smartPrintWithSubtitleCheck(dateStr, url);
   }
 
   document.getElementById('btnReprintDaySubs').onclick = () => {
