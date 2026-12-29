@@ -116,16 +116,20 @@
   .modal-backdrop.open { display: flex; }
   .modal {
     background: var(--panel); border: 1px solid #334e80; border-radius: 20px;
-    width: 100%; max-width: 460px; overflow: hidden;
+    width: 100%; max-width: 460px; max-height: 92vh; max-height: 92dvh;
+    display: flex; flex-direction: column; overflow: hidden;
     box-shadow: 0 20px 60px rgba(0,0,0,0.65);
   }
   .modal-head {
-    background: #172542; padding: 14px 18px;
+    background: #172542; padding: 14px 18px; flex-shrink: 0;
     display: flex; justify-content: space-between; align-items: center;
     font-size: 1.06rem; font-weight: 800; border-bottom: 1px solid var(--border);
   }
   .modal-close { background: none; border: none; color: var(--muted); font-size: 1.6rem; cursor: pointer; line-height: 1; }
-  .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .modal-body {
+    padding: 18px; display: flex; flex-direction: column; gap: 12px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
 
   .big-btn {
     width: 100%; border: none; border-radius: 14px; padding: 15px 14px;
@@ -192,15 +196,63 @@
     position: relative; width: 100%;
   }
   .input-clear-wrap .search-input {
-    padding-right: 44px;
+    padding-right: 48px;
   }
-  .btn-clear-inp {
+  .input-clear-wrap.has-value .search-input {
+    padding-right: 84px;
+  }
+  .inp-right-btns {
     position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-    width: 30px; height: 30px; border-radius: 50%; border: none;
-    background: #334155; color: #f8fafc; font-size: 1rem; font-weight: 900;
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    display: flex; align-items: center; gap: 6px;
   }
-  .btn-clear-inp:active { background: #475569; }
+  .btn-clear-inp, .btn-toggle-dd {
+    width: 32px; height: 32px; border-radius: 50%; border: none;
+    background: #334155; color: #f8fafc; font-size: 0.92rem; font-weight: 900;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    padding: 0; font-family: inherit;
+    transition: background 0.15s, transform 0.15s;
+  }
+  .btn-clear-inp { display: none; }
+  .input-clear-wrap.has-value .btn-clear-inp { display: inline-flex; }
+  .btn-toggle-dd.open { background: #2563eb; transform: rotate(180deg); }
+  .btn-clear-inp:active, .btn-toggle-dd:active { background: #475569; }
+  .btn-toggle-dd.open:active { background: #1d4ed8; }
+
+  /* 幫同事代領：跨平台自訂即時篩選下拉選單（解決 iPadOS Safari 不顯示 datalist 問題） */
+  .proxy-dd-wrap {
+    display: none; flex-direction: column;
+    background: #0b1120; border: 1.5px solid #3b82f6; border-radius: 12px;
+    overflow: hidden; box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+  }
+  .proxy-dd-wrap.open { display: flex; }
+  .proxy-dd-meta {
+    padding: 6px 12px; font-size: 0.8rem; font-weight: 700; color: #94a3b8;
+    background: #111c33; border-bottom: 1px solid #1e293b;
+  }
+  .proxy-dd-list {
+    max-height: 210px;
+    max-height: clamp(136px, 28dvh, 224px);
+    overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    display: flex; flex-direction: column;
+  }
+  .proxy-dd-item {
+    width: 100%; border: none; border-bottom: 1px solid #1e293b;
+    background: transparent; color: #f8fafc; font-family: inherit;
+    font-size: 1.12rem; font-weight: 700; text-align: left;
+    padding: 12px 16px; min-height: 48px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .proxy-dd-item:last-child { border-bottom: none; }
+  .proxy-dd-item:hover, .proxy-dd-item.active { background: #1e3a8a; color: #ffffff; }
+  .proxy-dd-item:active { background: #2563eb; }
+  .proxy-dd-item mark {
+    background: rgba(250, 204, 21, 0.28); color: #fde047;
+    border-radius: 3px; padding: 0 1px;
+  }
+  .proxy-dd-empty {
+    padding: 14px 12px; font-size: 0.9rem; color: #94a3b8;
+    text-align: center; line-height: 1.5;
+  }
   .lookup-result {
     max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
   }
@@ -735,9 +787,16 @@
           <button id="btnShowProxy" class="big-btn btn-blue">🤝 幫同事代領</button>
         </div>
         <div id="proxyBox" style="display:none;flex-direction:column;gap:10px;">
-          <div class="input-clear-wrap">
-            <input id="proxyNameInput" class="search-input" list="teacherDatalist" placeholder="請輸入代領老師姓名（必填）" />
-            <button type="button" id="btnClearProxyName" class="btn-clear-inp" title="清除姓名" aria-label="清除姓名">✕</button>
+          <div id="proxyInputWrap" class="input-clear-wrap">
+            <input id="proxyNameInput" class="search-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="請輸入或點選代領老師姓名（必填）" />
+            <div class="inp-right-btns">
+              <button type="button" id="btnClearProxyName" class="btn-clear-inp" title="清除姓名" aria-label="清除姓名">✕</button>
+              <button type="button" id="btnToggleProxyList" class="btn-toggle-dd" title="展開／收合教師名單" aria-label="展開或收合教師名單" aria-expanded="false">▼</button>
+            </div>
+          </div>
+          <div id="proxyDropdown" class="proxy-dd-wrap" role="listbox" aria-label="代領老師名單">
+            <div id="proxyDdMeta" class="proxy-dd-meta"></div>
+            <div id="proxyDdList" class="proxy-dd-list"></div>
           </div>
           <div style="display:flex;gap:8px;">
             <button id="btnProxyCancel" class="big-btn btn-gray" style="padding:12px;">❌ 取消</button>
@@ -792,33 +851,161 @@
         closePickupAfterConfirm();
       };
 
+      const inpWrapProxy = document.getElementById('proxyInputWrap');
+      const inpProxy = document.getElementById('proxyNameInput');
+      const btnOkProxy = document.getElementById('btnProxyConfirm');
+      const btnClrProxy = document.getElementById('btnClearProxyName');
+      const btnToggleDd = document.getElementById('btnToggleProxyList');
+      const ddWrap = document.getElementById('proxyDropdown');
+      const ddMeta = document.getElementById('proxyDdMeta');
+      const ddList = document.getElementById('proxyDdList');
+
+      let ddActiveIdx = -1;
+      let ddMatches = [];
+      let isComposing = false;
+
+      function syncProxyControls() {
+        const hasVal = inpProxy.value.length > 0;
+        if (inpWrapProxy) inpWrapProxy.classList.toggle('has-value', hasVal);
+        btnOkProxy.disabled = (db && !state.isOnline) || !inpProxy.value.trim();
+      }
+
+      function highlightMatch(text, query) {
+        const t = String(text || '');
+        const q = String(query || '').trim();
+        if (!q) return escapeHtml(t);
+        const idx = t.indexOf(q);
+        if (idx === -1) return escapeHtml(t);
+        return escapeHtml(t.slice(0, idx)) +
+          `<mark>${escapeHtml(t.slice(idx, idx + q.length))}</mark>` +
+          escapeHtml(t.slice(idx + q.length));
+      }
+
+      function getUniqueTeachers() {
+        const raw = (state.termData.meta && state.termData.meta.teachers) || [];
+        const seen = new Set();
+        const out = [];
+        for (const t of raw) {
+          const name = String(t || '').trim();
+          if (name && !seen.has(name)) {
+            seen.add(name);
+            out.push(name);
+          }
+        }
+        return out;
+      }
+
+      function closeProxyDropdown() {
+        ddWrap.classList.remove('open');
+        btnToggleDd.classList.remove('open');
+        btnToggleDd.setAttribute('aria-expanded', 'false');
+        ddActiveIdx = -1;
+      }
+
+      function syncActiveDdItem() {
+        const items = ddList.querySelectorAll('.proxy-dd-item');
+        items.forEach((el, i) => el.classList.toggle('active', i === ddActiveIdx));
+        if (ddActiveIdx >= 0 && items[ddActiveIdx]) {
+          items[ddActiveIdx].scrollIntoView({ block: 'nearest' });
+        }
+      }
+
+      function selectProxyTeacher(name) {
+        inpProxy.value = name;
+        syncProxyControls();
+        closeProxyDropdown();
+      }
+
+      function renderProxyDropdown(query, forceAll = false) {
+        const allTeachers = getUniqueTeachers();
+        const q = forceAll ? '' : String(query || '').trim();
+
+        if (!q) {
+          ddMatches = allTeachers;
+          ddMeta.textContent = allTeachers.length
+            ? `共 ${allTeachers.length} 位老師（點選姓名即可帶入）`
+            : '尚未匯入教師名單，可直接輸入姓名';
+        } else {
+          // 姓氏（開頭符合）排前面，其餘包含關鍵字的排後面
+          const starts = [];
+          const contains = [];
+          for (const name of allTeachers) {
+            if (name.startsWith(q)) starts.push(name);
+            else if (name.includes(q)) contains.push(name);
+          }
+          ddMatches = starts.concat(contains);
+          ddMeta.textContent = ddMatches.length
+            ? `符合 ${ddMatches.length} 位老師（點選姓名即可帶入）`
+            : '名單無完全相符姓名';
+        }
+
+        ddActiveIdx = -1;
+        if (!ddMatches.length) {
+          ddList.innerHTML = q
+            ? `<div class="proxy-dd-empty">名單中查無符合「${escapeHtml(q)}」的老師<br/>仍可直接按下方「✅ 確認代領」登記</div>`
+            : `<div class="proxy-dd-empty">目前無可選教師名單，請直接輸入姓名</div>`;
+        } else {
+          const curTrim = inpProxy.value.trim();
+          ddList.innerHTML = ddMatches.map((name, i) => {
+            const isExact = name === curTrim;
+            if (isExact && forceAll) ddActiveIdx = i;
+            return `<button type="button" class="proxy-dd-item${isExact && forceAll ? ' active' : ''}" role="option" data-dd-name="${escapeHtml(name)}">${highlightMatch(name, q)}</button>`;
+          }).join('');
+          ddList.querySelectorAll('.proxy-dd-item').forEach(btn => {
+            // 使用 click 而非 touchstart/pointerdown，確保 iPad 手指滑動捲動名單時不會誤選
+            btn.addEventListener('click', () => selectProxyTeacher(btn.dataset.ddName));
+          });
+        }
+
+        ddWrap.classList.add('open');
+        btnToggleDd.classList.add('open');
+        btnToggleDd.setAttribute('aria-expanded', 'true');
+        if (forceAll && ddActiveIdx >= 0) {
+          syncActiveDdItem();
+        } else {
+          ddList.scrollTop = 0;
+        }
+      }
+
       document.getElementById('btnShowProxy').onclick = () => {
         const primary = document.getElementById('primaryActions');
         const box = document.getElementById('proxyBox');
-        const inp = document.getElementById('proxyNameInput');
-        const btnOk = document.getElementById('btnProxyConfirm');
         if (primary) primary.style.display = 'none';
         box.style.display = 'flex';
         // 60s auto-prefill
         if (state.lastSelfPickup && (Date.now() - state.lastSelfPickup.ts) <= 60000) {
-          inp.value = state.lastSelfPickup.name;
+          inpProxy.value = state.lastSelfPickup.name;
+          syncProxyControls();
+          closeProxyDropdown();
         } else {
-          inp.value = '';
+          inpProxy.value = '';
+          syncProxyControls();
+          renderProxyDropdown('');
         }
-        btnOk.disabled = !inp.value.trim();
-        inp.focus();
+        inpProxy.focus();
       };
 
-      const inpProxy = document.getElementById('proxyNameInput');
-      const btnOkProxy = document.getElementById('btnProxyConfirm');
-      const btnClrProxy = document.getElementById('btnClearProxyName');
+      if (btnToggleDd) {
+        btnToggleDd.onclick = () => {
+          if (ddWrap.classList.contains('open')) {
+            closeProxyDropdown();
+          } else {
+            const q = inpProxy.value.trim();
+            const isExactSingle = q && getUniqueTeachers().includes(q);
+            renderProxyDropdown(q, !q || isExactSingle);
+          }
+        };
+      }
+
       if (btnClrProxy) {
         btnClrProxy.onclick = () => {
           inpProxy.value = '';
-          btnOkProxy.disabled = true;
+          syncProxyControls();
+          renderProxyDropdown('');
           inpProxy.focus();
         };
       }
+
       const submitProxy = () => {
         if (db && !state.isOnline) { showToast('⚠️ 網路已中斷，暫停代領簽收'); return; }
         const picker = inpProxy.value.trim();
@@ -836,15 +1023,56 @@
             ts: Date.now()
           });
         }
+        closeProxyDropdown();
         triggerDanmaku('proxy', `🤝 感謝 ${picker}老師 幫 ${code} 班 ${res.invigilator}老師代領！`);
         closePickupAfterConfirm();
       };
 
-      inpProxy.oninput = () => { btnOkProxy.disabled = (db && !state.isOnline) || !inpProxy.value.trim(); };
-      inpProxy.addEventListener('keydown', e => { if (e.key === 'Enter' && inpProxy.value.trim()) submitProxy(); });
+      inpProxy.addEventListener('compositionstart', () => { isComposing = true; });
+      inpProxy.addEventListener('compositionend', () => {
+        isComposing = false;
+        syncProxyControls();
+        renderProxyDropdown(inpProxy.value);
+      });
+      inpProxy.addEventListener('input', e => {
+        syncProxyControls();
+        if (isComposing || e.isComposing) return;
+        renderProxyDropdown(inpProxy.value);
+      });
+      inpProxy.addEventListener('keydown', e => {
+        if (isComposing || e.isComposing) return;
+        if (e.key === 'ArrowDown' && ddWrap.classList.contains('open') && ddMatches.length) {
+          e.preventDefault();
+          ddActiveIdx = (ddActiveIdx + 1) % ddMatches.length;
+          syncActiveDdItem();
+          return;
+        }
+        if (e.key === 'ArrowUp' && ddWrap.classList.contains('open') && ddMatches.length) {
+          e.preventDefault();
+          ddActiveIdx = (ddActiveIdx <= 0 ? ddMatches.length - 1 : ddActiveIdx - 1);
+          syncActiveDdItem();
+          return;
+        }
+        if (e.key === 'Escape' && ddWrap.classList.contains('open')) {
+          e.preventDefault();
+          closeProxyDropdown();
+          return;
+        }
+        if (e.key === 'Enter') {
+          if (ddWrap.classList.contains('open') && ddActiveIdx >= 0 && ddMatches[ddActiveIdx]) {
+            e.preventDefault();
+            selectProxyTeacher(ddMatches[ddActiveIdx]);
+          } else if (inpProxy.value.trim()) {
+            e.preventDefault();
+            submitProxy();
+          }
+        }
+      });
+
       btnOkProxy.onclick = submitProxy;
       document.getElementById('btnProxyCancel').onclick = () => {
         const primary = document.getElementById('primaryActions');
+        closeProxyDropdown();
         document.getElementById('proxyBox').style.display = 'none';
         if (primary) primary.style.display = 'flex';
       };
