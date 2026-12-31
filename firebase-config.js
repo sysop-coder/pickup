@@ -602,6 +602,369 @@ window.ExamCore = (function () {
   }
 
   /**
+   * 拆分 iSpace 教師的職稱與科目（與 campus-api.js 邏輯一致）
+   */
+  function splitCampusTitleSubject(dept, homeroomClass) {
+    const hr = String(homeroomClass || '').trim();
+    const d = String(dept || '').trim();
+    if (hr) {
+      if (d && d !== hr && d !== '導師') {
+        if (/(主任|組長|幹事|秘書|護理師|佐理員|守衛|協行|輔導老師|導師)/.test(d)) {
+          return { title: d, subject: '' };
+        }
+        return { title: '導師', subject: d };
+      }
+      return { title: '導師', subject: '' };
+    }
+    if (!d) return { title: '', subject: '' };
+    if (/(主任|組長|幹事|秘書|護理師|佐理員|守衛|協行|輔導老師|導師)/.test(d)) {
+      return { title: d, subject: '' };
+    }
+    return { title: '', subject: d };
+  }
+
+  /**
+   * 解析 iSpace public_campus 快照為定期考領卷系統格式（純讀取安全欄位，完全捨棄 extraInfo / 教室 IP）
+   * options:
+   *   - nameModes: { [scheduleName]: 'office' | 'schedule' | 'none' }
+   *   - defaultVariantMode: 'office' | 'schedule' | 'none' (預設 'office'：以教師總表為主)
+   */
+  function parseCampusSnapshot(campusData, options) {
+    if (!campusData || typeof campusData !== 'object') {
+      throw new Error('無效的 iSpace 資料格式');
+    }
+    const opts = options || {};
+    const defaultVariantMode = opts.defaultVariantMode || 'office';
+    const nameModes = (opts.nameModes && typeof opts.nameModes === 'object') ? opts.nameModes : {};
+    const placeholderNames = ['無座位', '電腦桌', '預', ''];
+    const safeKey = s => String(s || '').trim().replace(/[.#$\[\]\/]/g, '');
+
+    // Helper: Firebase REST 可能會把含空洞的陣列轉成物件，同時相容陣列與物件
+    const getIndexedEntries = (container, allowedKeys) => {
+      const out = [];
+      if (!container || typeof container !== 'object') return out;
+      allowedKeys.forEach(k => {
+        const val = Array.isArray(container) ? container[k] : (container[k] !== undefined ? container[k] : container[String(k)]);
+        if (val !== undefined && val !== null) out.push([k, val]);
+      });
+      return out;
+    };
+
+    const toArray = val => {
+      if (Array.isArray(val)) return val.filter(x => x !== null && x !== undefined);
+      if (val && typeof val === 'object') return Object.values(val).filter(x => x !== null && x !== undefined);
+      return [];
+    };
+
+    const getOrderedKeys = (obj, prefOrder) => {
+      const keys = Object.keys(obj || {});
+      const pref = toArray(prefOrder).map(String);
+      if (!pref.length) return keys;
+      const ordered = pref.filter(k => keys.includes(k));
+      keys.forEach(k => { if (!ordered.includes(k)) ordered.push(k); });
+      return ordered;
+    };
+
+    // 1. 解析 office（教師與行政處室分機，僅取安全欄位，不讀 extraInfo）
+    const officeObj = (campusData.office && typeof campusData.office === 'object') ? campusData.office : {};
+    const officeOrder = getOrderedKeys(officeObj, campusData.officeOrder);
+    const officeMap = {};
+    const duplicateOfficeNames = [];
+    let ignoredOfficeCount = 0;
+
+    officeOrder.forEach(offName => {
+      const loc = String(offName || '').trim();
+      toArray(officeObj[offName]).forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        const rawName = String(item.name || '').trim();
+        if (placeholderNames.includes(rawName)) {
+          ignoredOfficeCount++;
+          return;
+        }
+        const cleanName = safeKey(rawName);
+        if (!cleanName) {
+          ignoredOfficeCount++;
+          return;
+        }
+        const ext = String(item.ext || '').trim();
+        const homeroomClass = String(item.homeroomClass || '').trim();
+        const ts = (item.title !== undefined || item.subject !== undefined)
+          ? { title: String(item.title || '').trim(), subject: String(item.subject || '').trim() }
+          : splitCampusTitleSubject(item.dept, homeroomClass);
+
+        if (officeMap[cleanName]) {
+          duplicateOfficeNames.push({ name: cleanName, offices: [officeMap[cleanName].loc, loc] });
+          return;
+        }
+        officeMap[cleanName] = {
+          loc,
+          ext,
+          title: ts.title,
+          subject: ts.subject,
+          homeroomClass
+        };
+      });
+    });
+
+    // 2. 解析 classroom（僅篩選 3 碼一般班級，完全忽略 extraInfo / IP）
+    const clsObj = (campusData.classroom && typeof campusData.classroom === 'object') ? campusData.classroom : {};
+    const clsOrder = getOrderedKeys(clsObj, campusData.classroomOrder);
+    const rawClasses = {};
+    const duplicateClasses = [];
+    let specialRoomsCount = 0;
+    let emptyRoomSlotsCount = 0;
+
+    clsOrder.forEach(bld => {
+      toArray(clsObj[bld]).forEach(r => {
+        if (!r || typeof r !== 'object') return;
+        const cname = String(r.className || '').trim();
+        if (!cname) {
+          emptyRoomSlotsCount++;
+          return;
+        }
+        if (!/^[789]\d{2}$/.test(cname)) {
+          specialRoomsCount++;
+          return;
+        }
+        if (rawClasses[cname]) {
+          duplicateClasses.push(cname);
+        }
+        rawClasses[cname] = {
+          classCode: cname,
+          building: String(bld || '').trim(),
+          homeroomTeacher: safeKey(r.teacher || ''),
+          ext: String(r.ext || '').trim(),
+          fullSchedule: r.fullSchedule || null
+        };
+      });
+    });
+
+    const classCodes = Object.keys(rawClasses).sort();
+    if (!classCodes.length) {
+      throw new Error('iSpace classroom 節點中找不到任何 7/8/9 年級三碼班級資料');
+    }
+
+    // 初步解析全班課表儲存格 "科目 (教師)"
+    const rawSlots = []; // { classCode, dayNum, dayName, period, subject, teacher }
+    const rawTeacherSlots = {}; // teacher -> array of { classCode, dayName, period, subject }
+    const missingCells = [];
+    const unparsedCells = [];
+    const classCounts = { 7: 0, 8: 0, 9: 0 };
+
+    classCodes.forEach(code => {
+      const g = Number(code[0]);
+      const cNum = Number(code.slice(1));
+      if (cNum > (classCounts[g] || 0)) classCounts[g] = cNum;
+
+      const fs = rawClasses[code].fullSchedule;
+      for (let d = 1; d <= 5; d++) {
+        const dayName = DAYS[d - 1];
+        const dayVal = fs && (Array.isArray(fs) ? fs[d] : (fs[d] !== undefined ? fs[d] : fs[String(d)]));
+        for (let p = 1; p <= 7; p++) {
+          const rawCell = dayVal && (Array.isArray(dayVal) ? dayVal[p] : (dayVal[p] !== undefined ? dayVal[p] : dayVal[String(p)]));
+          const text = String(rawCell || '').trim();
+          if (!text) {
+            missingCells.push({ classCode: code, day: dayName, period: p });
+            continue;
+          }
+          const m = text.match(/^(.+?)\s*[(\uff08]([^()\uff08\uff09]+)[)\uff09]\s*$/);
+          if (!m) {
+            unparsedCells.push({ classCode: code, day: dayName, period: p, raw: text });
+            continue;
+          }
+          const subject = m[1].trim();
+          const teacher = safeKey(m[2]);
+          if (!teacher) {
+            unparsedCells.push({ classCode: code, day: dayName, period: p, raw: text });
+            continue;
+          }
+          rawSlots.push({ classCode: code, dayNum: d, dayName, period: p, subject, teacher });
+          if (!rawTeacherSlots[teacher]) rawTeacherSlots[teacher] = [];
+          rawTeacherSlots[teacher].push({ classCode: code, dayName, period: p, subject });
+        }
+      }
+    });
+
+    // 3. 自動偵測異體字／姓名不一致候選（如課表「王琇婷」↔ 教師總表與923導師「王綉婷」）
+    const variantCandidates = [];
+    const officeNames = Object.keys(officeMap);
+    const missingFromOfficeRaw = Object.keys(rawTeacherSlots).filter(t => !officeMap[t]).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+
+    const hammingDiff = (a, b) => {
+      if (a.length !== b.length) return 999;
+      let diff = 0;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
+      return diff;
+    };
+
+    missingFromOfficeRaw.forEach(sName => {
+      const slots = rawTeacherSlots[sName] || [];
+      const classSet = Array.from(new Set(slots.map(x => x.classCode))).sort();
+      let matchedOffice = '';
+      let reason = '';
+      let homeroomHint = '';
+
+      // 優先比對：該老師有任教的班級，其導師欄位在 office 且本身未出現在一般班課表中，且同姓同長度
+      for (const cc of classSet) {
+        const hrT = rawClasses[cc] && rawClasses[cc].homeroomTeacher;
+        if (hrT && hrT !== sName && officeMap[hrT] && !rawTeacherSlots[hrT] && hrT.length === sName.length && hrT[0] === sName[0]) {
+          matchedOffice = hrT;
+          reason = 'homeroom';
+          homeroomHint = cc;
+          break;
+        }
+      }
+
+      // 次優先：同長度且僅差 1 字（異體字／筆誤），優先比對不在課表中的 office 人員
+      if (!matchedOffice && sName.length >= 2) {
+        const exact1 = officeNames.filter(o => !rawTeacherSlots[o] && hammingDiff(sName, o) === 1);
+        if (exact1.length === 1) {
+          matchedOffice = exact1[0];
+          reason = 'similar';
+          homeroomHint = officeMap[matchedOffice].homeroomClass || '';
+        }
+      }
+
+      if (matchedOffice) {
+        const oInfo = officeMap[matchedOffice];
+        const mode = nameModes[sName] || defaultVariantMode;
+        variantCandidates.push({
+          scheduleName: sName,
+          officeName: matchedOffice,
+          reason,
+          homeroomClass: homeroomHint || oInfo.homeroomClass || '',
+          slotCount: slots.length,
+          sampleClasses: classSet,
+          officeLoc: oInfo.loc,
+          officeExt: oInfo.ext,
+          mode
+        });
+      }
+    });
+
+    // 4. 依使用者選擇套用異體字對齊（預設 'office'：以教師總表為主）
+    const scheduleRenameMap = {}; // scheduleName -> officeName
+    const extensions = {};
+    const appliedMappings = [];
+
+    // 先寫入全部有效 office 人員分機（210 筆）
+    officeNames.forEach(nm => {
+      const o = officeMap[nm];
+      extensions[nm] = {
+        loc: o.loc,
+        ext: o.ext,
+        title: o.title || '',
+        subject: o.subject || '',
+        homeroomClass: o.homeroomClass || ''
+      };
+    });
+
+    variantCandidates.forEach(cand => {
+      if (cand.mode === 'office') {
+        scheduleRenameMap[cand.scheduleName] = cand.officeName;
+        appliedMappings.push({
+          from: cand.scheduleName,
+          to: cand.officeName,
+          mode: 'office',
+          slotCount: cand.slotCount
+        });
+      } else if (cand.mode === 'schedule') {
+        const o = officeMap[cand.officeName];
+        if (o) {
+          extensions[cand.scheduleName] = {
+            loc: o.loc,
+            ext: o.ext,
+            title: o.title || '',
+            subject: o.subject || '',
+            homeroomClass: o.homeroomClass || ''
+          };
+        }
+        appliedMappings.push({
+          from: cand.officeName,
+          to: cand.scheduleName,
+          mode: 'schedule',
+          slotCount: cand.slotCount
+        });
+      }
+    });
+
+    // 5. 組裝最終 schedule、teachers（預設僅一般班有課表教師）與衝堂檢測
+    const schedule = {};
+    const teacherSet = new Set();
+    const slotByTeacherDP = {};
+    const doubleBooked = [];
+
+    rawSlots.forEach(s => {
+      const finalTeacher = scheduleRenameMap[s.teacher] || s.teacher;
+      if (!schedule[s.dayName]) schedule[s.dayName] = {};
+      if (!schedule[s.dayName][s.period]) schedule[s.dayName][s.period] = {};
+      schedule[s.dayName][s.period][s.classCode] = { t: finalTeacher, s: s.subject };
+      teacherSet.add(finalTeacher);
+
+      const dpKey = `${finalTeacher}|${s.dayName}|${s.period}`;
+      if (!slotByTeacherDP[dpKey]) slotByTeacherDP[dpKey] = [];
+      slotByTeacherDP[dpKey].push(s.classCode);
+    });
+
+    Object.keys(slotByTeacherDP).forEach(k => {
+      const classes = slotByTeacherDP[k];
+      if (classes.length > 1) {
+        const [teacher, day, period] = k.split('|');
+        doubleBooked.push({ teacher, day, period: Number(period), classes });
+      }
+    });
+
+    const teachers = Array.from(teacherSet).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+
+    // 最終缺分機教師清單（在課表中但 extensions 無資料或無分機號碼）
+    const missingExtTeachers = teachers.filter(t => !extensions[t] || !String(extensions[t].ext || '').trim());
+
+    // 未出現在一般班課表中的 office 人員（分機照收，但不放入 teachers 選單）
+    const aliasedOfficeNames = new Set(
+      variantCandidates.filter(c => c.mode === 'schedule').map(c => c.officeName)
+    );
+    const nonScheduledOffice = officeNames
+      .filter(nm => !teacherSet.has(nm) && !aliasedOfficeNames.has(nm))
+      .map(nm => ({
+        name: nm,
+        loc: officeMap[nm].loc,
+        ext: officeMap[nm].ext,
+        role: [officeMap[nm].title, officeMap[nm].subject].filter(Boolean).join(' / ') || ''
+      }));
+
+    return {
+      sourceUpdatedAt: String(campusData.updatedAt || ''),
+      schedule,
+      classCounts,
+      teachers,
+      extensions,
+      rowCount: rawSlots.length,
+      stats: {
+        classCount: classCodes.length,
+        expectedSlots: classCodes.length * 35,
+        parsedSlots: rawSlots.length,
+        teacherCount: teachers.length,
+        extensionCount: Object.keys(extensions).length,
+        officeRawValidCount: officeNames.length,
+        ignoredOfficeCount,
+        specialRoomsCount,
+        emptyRoomSlotsCount
+      },
+      anomalies: {
+        missingCells,
+        unparsedCells,
+        doubleBooked,
+        duplicateClasses,
+        duplicateOfficeNames,
+        variantCandidates,
+        appliedMappings,
+        missingExtTeachers,
+        nonScheduledOffice
+      }
+    };
+  }
+
+  /**
    * 從 SheetJS 解析出的學生資料列統計各班在籍人數（純本機統計，不保留個資）
    * 支援欄位：年級、班級、姓名、（選填）就學狀態
    */
@@ -1148,6 +1511,7 @@ window.ExamCore = (function () {
     getExtensionLabel,
     parseSTCCsv,
     parseExtensionsCsv,
+    parseCampusSnapshot,
     parseStudentCountsFromJson,
     getSwapPartner,
     getSubNoteText,
