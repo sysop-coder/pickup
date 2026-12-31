@@ -382,6 +382,10 @@
     background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857;
     border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; font-weight: 700;
   }
+  .badge-warn {
+    background: #fffbeb; border: 1px solid #fcd34d; color: #b45309;
+    border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; font-weight: 700;
+  }
   .badge-idle {
     background: #f8fafc; border: 1px solid var(--border-strong); color: #64748b;
     border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; font-weight: 700;
@@ -394,6 +398,89 @@
     padding-right: 4px;
     flex: 1;
     min-height: 0;
+  }
+
+  /* 名冊系統公開 API（roster-api.js）同步與差異預覽 (v33) */
+  .roster-banner {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .roster-banner.ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+  .roster-banner.diff { background: #fffbeb; border: 1.5px solid #fcd34d; color: #92400e; }
+  .roster-banner.warn { background: #fef2f2; border: 1.5px solid #fca5a5; color: #991b1b; }
+  .roster-banner.muted-box { background: #f8fafc; border: 1px solid #cbd5e1; color: #475569; }
+  .tab-diff-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #ea580c;
+    color: #fff;
+    font-size: 0.74rem;
+    font-weight: 800;
+    line-height: 1.4;
+    vertical-align: middle;
+  }
+  .roster-modal-scroll {
+    overflow-y: auto;
+    max-height: 46vh;
+    max-height: 46dvh;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .roster-diff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  .roster-diff-table th, .roster-diff-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: center;
+  }
+  .roster-diff-table th {
+    position: sticky;
+    top: 0;
+    background: #f1f5f9;
+    font-weight: 700;
+    color: #334155;
+    z-index: 1;
+  }
+  .roster-diff-table tr.unchecked td {
+    opacity: 0.55;
+    background: #f8fafc;
+  }
+  .roster-chk {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--brand);
+    cursor: pointer;
+    vertical-align: middle;
+  }
+  .roster-delta-up { color: #1d4ed8; font-weight: 700; }
+  .roster-delta-down { color: #b91c1c; font-weight: 700; }
+  .roster-delta-new { color: #047857; font-weight: 700; }
+  .roster-block-alert {
+    background: #fef2f2;
+    border: 2px solid #dc2626;
+    color: #991b1b;
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-weight: 700;
+    line-height: 1.7;
+  }
+  .roster-manual-divider {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--border-strong);
   }
 
   /* Date Picker Trigger */
@@ -1121,26 +1208,53 @@
         </details>
       </div>
 
-      <!-- 2. 全校各班應到人數管理（預設收合折疊面板） -->
+      <!-- 2. 全校各班應到人數管理（名冊 API 同步 ＋ 匯入 all.xlsx ＋ 手動微調） -->
       <div class="card">
         <div class="card-title">
-          <span>2. 全校各班應到人數管理（匯入 all.xlsx ＋ 手動微調）</span>
+          <span>2. 全校各班應到人數管理（名冊 API 同步 ＋ 匯入 all.xlsx ＋ 手動微調）</span>
           <span id="studentCountSummary" class="live-badge">尚未匯入人數</span>
         </div>
-        <p class="muted" style="margin-bottom:10px;">
-          上傳全校學生名單（<code>all.xlsx</code>），系統會<strong>純在瀏覽器本機統計各班人數</strong>，僅將「班級：人數」存入雲端，學生姓名、密碼與帳號完全不上傳。
-        </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <input id="xlsxFileInput" type="file" accept=".xlsx,.xls,.csv" class="inp" style="max-width:340px;" />
-          <button id="btnImportXlsx" class="btn btn-green">📊 統計並匯入各班人數</button>
-          <button id="btnToggleCountsEditor" class="btn btn-outline" style="margin-left:auto;">🔽 展開手動微調 74 班人數</button>
-        </div>
-        <div id="studentCountsCollapse" style="display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
-            <span class="muted">平時若有轉學生異動或抽離考場扣減，直接修改下方數字框後按儲存：</span>
-            <button id="btnSaveManualCounts" class="btn btn-blue btn-sm">💾 儲存手動修改人數</button>
+
+        <div class="sync-hero" style="margin-top:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div style="flex:1;min-width:240px;">
+              <div style="font-weight:800;font-size:0.98rem;color:#1e3a8a;margin-bottom:4px;">
+                🔄 從名冊系統（register）同步各班在籍人數（免登入・無個資）
+              </div>
+              <div class="muted" style="color:#334155;">
+                透過 <code>roster-api.js</code> 公開層讀取當前啟用學期的各班純數字人數（無學生姓名與具體空號），進入後台時會背景自動比對提醒、不自動覆寫；確認視窗支援<strong>逐班取消勾選</strong>以保護手動微調班級，學期代碼不一致時將<strong>紅字警告並強制阻擋寫入</strong>。
+              </div>
+            </div>
+            <button id="btnSyncRoster" type="button" class="btn btn-blue" style="white-space:nowrap;padding:10px 16px;">
+              🔄 從名冊系統同步人數
+            </button>
           </div>
-          <div id="studentCountsEditor"></div>
+          <div id="rosterDiffBanner" class="roster-banner muted-box" style="display:none;"></div>
+          <div class="sync-status-box" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;">
+            <span id="rosterLastSyncInfo">尚未執行名冊 API 同步寫入。</span>
+            <span id="rosterLastCheck" class="muted"></span>
+          </div>
+        </div>
+
+        <div class="roster-manual-divider">
+          <div style="font-weight:700;font-size:0.94rem;color:#1e293b;margin-bottom:6px;">
+            📁 備援／例外覆寫：匯入 all.xlsx ＋ 手動微調各班人數
+          </div>
+          <p class="muted" style="margin-bottom:10px;">
+            上傳全校學生名單（<code>all.xlsx</code>），系統會<strong>純在瀏覽器本機統計各班人數</strong>，僅將「班級：人數」存入雲端，學生姓名、密碼與帳號完全不上傳。
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input id="xlsxFileInput" type="file" accept=".xlsx,.xls,.csv" class="inp" style="max-width:340px;" />
+            <button id="btnImportXlsx" class="btn btn-green">📊 統計並匯入各班人數</button>
+            <button id="btnToggleCountsEditor" class="btn btn-outline" style="margin-left:auto;">🔽 展開手動微調 74 班人數</button>
+          </div>
+          <div id="studentCountsCollapse" style="display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+              <span class="muted">平時若有轉學生異動或抽離考場扣減，直接修改下方數字框後按儲存：</span>
+              <button id="btnSaveManualCounts" class="btn btn-blue btn-sm">💾 儲存手動修改人數</button>
+            </div>
+            <div id="studentCountsEditor"></div>
+          </div>
         </div>
       </div>
 
@@ -1249,13 +1363,248 @@
   </div>
 </div>
 
+<!-- 名冊系統各班人數差異預覽與勾選同步視窗 (v33) -->
+<div id="modalRosterSync" class="modal-backdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rosterModalTitle" style="max-width:700px;max-height:90vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <span id="rosterModalTitle">🔄 從名冊系統同步各班應到人數</span>
+      <button type="button" class="modal-close" id="btnCloseRosterModal">&times;</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div id="rosterModalMeta" class="muted"></div>
+      <button type="button" id="btnRefreshRosterInModal" class="btn btn-outline btn-sm">🔄 重新抓取名冊</button>
+    </div>
+    <div id="rosterModalBody" class="sync-modal-body"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px solid var(--border);">
+      <span id="rosterCheckedSummary" class="muted"></span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="btnCancelRosterSync" class="btn btn-outline">取消</button>
+        <button type="button" id="btnConfirmRosterSync" class="btn btn-green">✅ 確認寫入已勾選班級</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <datalist id="teacherDatalist"></datalist>
 <div id="toast"></div>
 
 <script>
 (function () {
-  const Core = window.ExamCore;
-  const db = Core.initFirebase();
+  const isMissingCore = !window.ExamCore;
+
+  // 若 firebase-config.js 未載入（例如獨立預覽環境或檔案遺失時），啟用離線預覽備援，避免腳本崩潰
+  function createFallbackExamCore() {
+    const DAYS = ['週一', '週二', '週三', '週四', '週五'];
+    const DEFAULT_CLASS_COUNTS = { 7: 22, 8: 24, 9: 28 };
+    const DEFAULT_ADVANCE_MINUTES = 35;
+    const REGULAR_EXAM_SUBTITLES = ['(第1次定期考)', '(第2次定期考)', '(第3次定期考)'];
+    const DEFAULT_SCHEDULES = {
+      exam: [
+        { period: 1, label: '第一節', prepStart: '08:00', prepEnd: '08:05', examStart: '08:05', examEnd: '08:50' },
+        { period: 2, label: '第二節', prepStart: '09:00', prepEnd: '09:05', examStart: '09:05', examEnd: '09:50' },
+        { period: 3, label: '第三節', prepStart: '10:00', prepEnd: '10:05', examStart: '10:05', examEnd: '10:50' },
+        { period: 4, label: '第四節', prepStart: '11:00', prepEnd: '11:05', examStart: '11:05', examEnd: '11:50' },
+        { period: 5, label: '第五節', prepStart: '13:10', prepEnd: '13:15', examStart: '13:15', examEnd: '14:00' },
+        { period: 6, label: '第六節', prepStart: '14:10', prepEnd: '14:15', examStart: '14:15', examEnd: '15:00' },
+        { period: 7, label: '第七節', prepStart: '15:10', prepEnd: '15:15', examStart: '15:15', examEnd: '16:00' }
+      ],
+      regular: [
+        { period: 1, label: '第一節', prepStart: '08:20', prepEnd: '08:20', examStart: '08:20', examEnd: '09:05' },
+        { period: 2, label: '第二節', prepStart: '09:15', prepEnd: '09:15', examStart: '09:15', examEnd: '10:00' },
+        { period: 3, label: '第三節', prepStart: '10:10', prepEnd: '10:10', examStart: '10:10', examEnd: '10:55' },
+        { period: 4, label: '第四節', prepStart: '11:05', prepEnd: '11:05', examStart: '11:05', examEnd: '11:50' },
+        { period: 5, label: '第五節', prepStart: '13:15', prepEnd: '13:15', examStart: '13:15', examEnd: '14:00' },
+        { period: 6, label: '第六節', prepStart: '14:10', prepEnd: '14:10', examStart: '14:10', examEnd: '14:55' },
+        { period: 7, label: '第七節', prepStart: '15:10', prepEnd: '15:10', examStart: '15:10', examEnd: '15:55' }
+      ]
+    };
+    const clone = v => JSON.parse(JSON.stringify(v));
+    const DEFAULT_EXAM_META = {
+      headerTitle: '115學年度第1學期試場記錄表',
+      categories: [
+        { name: '定期評量', scheduleType: 'exam', subtitle: '' },
+        { name: '學藝競試', scheduleType: 'regular', subtitle: '(週考)' },
+        { name: '暑期輔導', scheduleType: 'regular', subtitle: '(暑期輔導測驗)' }
+      ],
+      subjects: ['國文', '英語', '英語聽力', '數學', '自然', '社會', '地理', '歷史', '公民', '健教', '寫作'],
+      bellSchedules: clone(DEFAULT_SCHEDULES)
+    };
+
+    const pad = n => String(n).padStart(2, '0');
+    const toMin = str => {
+      const m = String(str || '').match(/^(\d{1,2}):(\d{2})$/);
+      return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+    };
+    const normalizeAdvanceMinutes = v => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(50, Math.max(5, Math.round(n))) : DEFAULT_ADVANCE_MINUTES;
+    };
+    const getSwitchTimeStr = (slot, adv) => {
+      const base = toMin(slot && (slot.prepStart || slot.examStart)) ?? 480;
+      const t = Math.max(0, base - normalizeAdvanceMinutes(adv));
+      return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
+    };
+    const getMergedExamMeta = raw => {
+      const base = clone(DEFAULT_EXAM_META);
+      if (!raw || typeof raw !== 'object') return base;
+      if (raw.headerTitle) base.headerTitle = String(raw.headerTitle);
+      if (Array.isArray(raw.categories) && raw.categories.length) base.categories = clone(raw.categories);
+      if (Array.isArray(raw.subjects) && raw.subjects.length) base.subjects = clone(raw.subjects);
+      if (raw.bellSchedules && typeof raw.bellSchedules === 'object') {
+        if (Array.isArray(raw.bellSchedules.exam)) base.bellSchedules.exam = clone(raw.bellSchedules.exam);
+        if (Array.isArray(raw.bellSchedules.regular)) base.bellSchedules.regular = clone(raw.bellSchedules.regular);
+      }
+      return base;
+    };
+    const getCategorySubtitle = (catName, meta) => {
+      const m = getMergedExamMeta(meta);
+      const found = m.categories.find(c => c.name === catName);
+      return found ? String(found.subtitle || '').trim() : '';
+    };
+    const getDayPlanSubtitle = (dateStr, dayPlans, meta) => {
+      const plan = dateStr && dayPlans && dayPlans[dateStr];
+      if (!plan) return { hasPlan: false, category: '定期評量', subtitle: getCategorySubtitle('定期評量', meta) };
+      const category = String(plan.category || '定期評量');
+      const subtitle = String(plan.subtitle || getCategorySubtitle(category, meta) || '').trim();
+      return { hasPlan: true, category, subtitle };
+    };
+    const getScheduleForDate = (dateStr, dayPlans, examMeta) => {
+      const m = getMergedExamMeta(examMeta);
+      const plan = dateStr && dayPlans && dayPlans[dateStr];
+      let schedType = 'exam';
+      if (plan && (plan.scheduleType === 'regular' || plan.scheduleType === 'exam')) {
+        schedType = plan.scheduleType;
+      } else if (plan && plan.category) {
+        const cat = m.categories.find(c => c.name === plan.category);
+        if (cat && cat.scheduleType === 'regular') schedType = 'regular';
+      }
+      return {
+        scheduleType: schedType,
+        scheduleLabel: schedType === 'regular' ? '一般上課作息' : '定期考作息',
+        schedule: m.bellSchedules[schedType] || clone(DEFAULT_SCHEDULES[schedType])
+      };
+    };
+
+    return {
+      DAYS,
+      DEFAULT_CLASS_COUNTS,
+      DEFAULT_ADVANCE_MINUTES,
+      REGULAR_EXAM_SUBTITLES,
+      DEFAULT_SCHEDULES,
+      DEFAULT_EXAM_META,
+      initFirebase: () => null,
+      getTodayDateStr: (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+      getDayNameFromDate: dateStr => {
+        const parts = String(dateStr || '').split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return '週一';
+        const idx = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+        return (idx >= 1 && idx <= 5) ? DAYS[idx - 1] : '週一';
+      },
+      getCurrentTimeStr: (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      normalizeAdvanceMinutes,
+      getSwitchTimeStr,
+      getMergedExamMeta,
+      getCategorySubtitle,
+      getDayPlanSubtitle,
+      getScheduleForDate,
+      getAutoPeriod: (d = new Date(), adv = DEFAULT_ADVANCE_MINUTES, schedule = DEFAULT_SCHEDULES.exam) => {
+        const curMin = d.getHours() * 60 + d.getMinutes();
+        let active = 1;
+        for (const slot of schedule) {
+          const sw = toMin(getSwitchTimeStr(slot, adv));
+          if (sw !== null && curMin >= sw) active = slot.period;
+        }
+        return active;
+      },
+      formatShift: shift => {
+        const s = Number(shift) || 0;
+        return s === 0 ? '0（原班）' : (s > 0 ? `+${s} 班` : `${s} 班`);
+      },
+      getExtensionLabel: (teacher, extensions) => {
+        const entry = extensions && extensions[teacher];
+        if (!entry) return '';
+        if (typeof entry === 'string') return entry;
+        return [entry.office, entry.ext].filter(Boolean).join('/');
+      },
+      getEffectivePeriodRule: ({ dateStr, period, liveOverride, dayPlans }) => {
+        const pKey = String(period);
+        const plan = dateStr && dayPlans && dayPlans[dateStr];
+        const pObj = (plan && plan.periods && (plan.periods[pKey] || plan.periods[period])) || {};
+        const hasSubjects = pObj['7'] || pObj['8'] || pObj['9'];
+        const examGrades = hasSubjects
+          ? { 7: !!pObj['7'], 8: !!pObj['8'], 9: !!pObj['9'] }
+          : (plan && plan.examGrades ? plan.examGrades : { 7: true, 8: true, 9: true });
+        if (liveOverride && liveOverride.date === dateStr && Number(liveOverride.period) === Number(period)) {
+          return {
+            shift: Number(liveOverride.shift ?? 1),
+            examGrades: liveOverride.examGrades || examGrades,
+            subjects: { 7: pObj['7'] || '', 8: pObj['8'] || '', 9: pObj['9'] || '' },
+            source: 'live'
+          };
+        }
+        return {
+          shift: plan && plan.shift !== undefined ? Number(plan.shift) : 1,
+          examGrades,
+          subjects: { 7: pObj['7'] || '', 8: pObj['8'] || '', 9: pObj['9'] || '' },
+          source: plan ? 'plan' : 'default'
+        };
+      },
+      resolveInvigilator: ({ targetClass, classCounts, shift }) => {
+        const code = String(targetClass || '').trim();
+        const grade = Number(code[0]);
+        const cNum = Number(code.slice(1));
+        const counts = classCounts || DEFAULT_CLASS_COUNTS;
+        const N = Number(counts[grade] || counts[String(grade)] || 22);
+        const origNum = (((cNum - 1 - (Number(shift) || 0)) % N) + N) % N + 1;
+        const origClass = `${grade}${pad(origNum)}`;
+        return {
+          targetClass: code,
+          grade,
+          origClass,
+          origTeacher: '（未連線）',
+          subject: '',
+          invigilator: '（預覽模式）',
+          isSub: false,
+          isSwap: false,
+          subNote: '未載入 firebase-config.js'
+        };
+      },
+      detectAllDayConflicts: () => [],
+      getFreeTeachersForPeriod: () => ({ relevantPeriods: [], freeTeachers: [] }),
+      checkSubConflicts: ({ origTeacher, newTeacher }) => ({
+        affectedPeriods: [],
+        isSelf: !!(origTeacher && origTeacher === newTeacher),
+        conflicts: []
+      }),
+      parseStcCsv: () => { throw new Error('未載入 firebase-config.js，無法解析 STC 課表 CSV'); },
+      parseExtensionsCsv: () => { throw new Error('未載入 firebase-config.js，無法解析分機表 CSV'); }
+    };
+  }
+
+  const Core = window.ExamCore || createFallbackExamCore();
+  const db = typeof Core.initFirebase === 'function' ? Core.initFirebase() : null;
+
+  // 若處於獨立預覽或遺失 firebase-config.js，於登入框與主畫面頂部顯示明顯提醒
+  if (isMissingCore) {
+    console.warn('[ExamDashboard] 未偵測到 window.ExamCore（firebase-config.js?v=32 載入失敗），已切換為離線預覽模式。');
+    const warnHtml = '⚠️ 未載入 <code>firebase-config.js?v=32</code>，目前為<strong>離線預覽模式</strong>（可輸入預設 PIN <code>1234</code> 檢視介面，無法讀寫 Firebase 雲端資料；正式部署請確認 <code>firebase-config.js</code> 與本檔位於同一目錄）。';
+    const pinBoxEl = document.getElementById('pinBox');
+    if (pinBoxEl) {
+      const note = document.createElement('div');
+      note.className = 'sync-alert sync-alert-warn';
+      note.style.cssText = 'font-size:0.8rem;text-align:left;padding:8px 10px;';
+      note.innerHTML = warnHtml;
+      pinBoxEl.insertBefore(note, pinBoxEl.querySelector('#gatePinInput'));
+    }
+    const mainContainer = document.querySelector('#appWrap .container');
+    if (mainContainer) {
+      const banner = document.createElement('div');
+      banner.className = 'sync-alert sync-alert-warn';
+      banner.style.marginBottom = '14px';
+      banner.innerHTML = warnHtml;
+      mainContainer.insertBefore(banner, mainContainer.firstChild);
+    }
+  }
 
   const state = {
     unlocked: false,
@@ -1294,6 +1643,19 @@
     lastSnapshots: { examMeta: '', studentCounts: '', teachers: '', dayPlans: '', substitutes: '', setup: '' }
   };
 
+  // 名冊 API（roster-api.js）狀態（置於頂部避免 bindTerm 早期觸發時 TDZ）
+  const ROSTER_API_URL = 'https://sysop-coder.github.io/register/roster-api.js';
+  const rosterState = {
+    cache: null,          // { summary, classes, fetchedAt }
+    checking: false,
+    checkSeq: 0,
+    diff: null,
+    modal: null,          // { localTerm, diff, checkedCodes: Set }
+    termLoadedFor: '',
+    autoCheckedTerm: '',
+    hasToastedTerm: ''
+  };
+
   // 若今天是週一～週五，代課日期預設今天；若為週末則留空
   (function initSubDate() {
     const now = new Date();
@@ -1306,7 +1668,7 @@
     el.textContent = msg;
     el.style.display = 'block';
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => { el.style.display = 'none'; }, 2800);
+    toast._t = setTimeout(() => { el.style.display = 'none'; }, 3000);
   }
 
   function escapeHtml(s) {
@@ -1372,6 +1734,7 @@
       document.getElementById('pinGate').style.display = 'none';
       document.getElementById('appWrap').style.display = 'block';
       syncUIFromState();
+      maybeAutoCheckRoster();
     } else {
       showGateError('❌ 密碼錯誤，請重新輸入！');
     }
@@ -1651,6 +2014,15 @@
     state.lastSnapshots = { examMeta: '', studentCounts: '', teachers: '', dayPlans: '', substitutes: '', setup: '' };
     state.bellDirty = false;
     state.countsDirty = false;
+
+    // 切換／新建學期時重設名冊 API 比對狀態
+    rosterState.termLoadedFor = '';
+    rosterState.autoCheckedTerm = '';
+    rosterState.hasToastedTerm = '';
+    rosterState.diff = null;
+    renderRosterDiffBanner();
+    renderRosterSyncInfo();
+
     if (!db) return;
     state.activeTermRef = db.ref(`terms/${termId}`);
     state.activeTermRef.on('value', snap => {
@@ -1669,13 +2041,17 @@
       const snapSubs = JSON.stringify(state.termData.substitutes || {});
       const snapCounts = JSON.stringify({
         c: state.termData.meta.classCounts || null,
-        s: state.termData.meta.studentCounts || {}
+        s: state.termData.meta.studentCounts || {},
+        rs: state.termData.meta.rosterSyncInfo ? (state.termData.meta.rosterSyncInfo.syncedAt || 0) : 0,
+        r: state.termData.meta.rowCount || 0
       });
       const snapSetup = JSON.stringify({
         r: state.termData.meta.rowCount || 0,
         c: state.termData.meta.classCounts || null,
         e: Object.keys(state.termData.meta.extensions || {}).length,
-        cs: state.termData.meta.campusSyncInfo ? (state.termData.meta.campusSyncInfo.syncedAt || 0) : 0
+        u: state.termData.meta.updatedAt || 0,
+        cs: state.termData.meta.campusSyncInfo ? (state.termData.meta.campusSyncInfo.syncedAt || 0) : 0,
+        eu: state.termData.meta.campusSyncInfo ? (state.termData.meta.campusSyncInfo.extUpdatedAt || 0) : 0
       });
 
       if (snapTeachers !== state.lastSnapshots.teachers) {
@@ -1704,6 +2080,8 @@
       if (snapCounts !== state.lastSnapshots.studentCounts) {
         state.lastSnapshots.studentCounts = snapCounts;
         if (!state.countsDirty) renderStudentCountsEditor();
+        renderRosterSyncInfo();
+        recomputeRosterDiffFromCache();
       }
       if (snapSetup !== state.lastSnapshots.setup) {
         state.lastSnapshots.setup = snapSetup;
@@ -1712,6 +2090,10 @@
 
       // 即時燈號牆永遠隨最新資料（含 checkins）同步更新
       syncUIFromState();
+
+      // 該學期雲端資料載入完畢後，觸發單次背景名冊比對（不隨 checkins 重複打 API）
+      rosterState.termLoadedFor = termId;
+      maybeAutoCheckRoster();
     });
   }
 
@@ -2985,437 +3367,376 @@
     freeBox.querySelectorAll('[data-pick-free]').forEach(btn => {
       btn.onclick = () => {
         document.getElementById('subNewTeacher').value = btn.dataset.pickFree;
-        evaluateSubConflicts();
+        renderSubConflict();
       };
     });
   }
 
-  function commitAddSub(forceOverride) {
+  function renderSubConflict() {
+    const cBox = document.getElementById('subConflictBox');
+    const addBtn = document.getElementById('btnAddSub');
     const d = state.subDate;
-    const p = document.getElementById('subPeriod').value;
-    const origT = document.getElementById('subOrigTeacher').value.trim().replace(/[.#$\[\]\/]/g, '');
+    const pSel = document.getElementById('subPeriod').value;
+    const origT = document.getElementById('subOrigTeacher').value.trim();
     const newT = document.getElementById('subNewTeacher').value.trim();
-    const leaveNote = composeLeaveNote(
-      document.getElementById('subLeaveType').value,
-      document.getElementById('subNoteInput').value
-    );
-    if (!d) { toast('⚠️ 請先點選作業日期'); return; }
-    if (!origT || !newT) { toast('⚠️ 請填寫請假老師與代監考老師'); return; }
+
+    if (!d || !origT || !newT) {
+      cBox.style.display = 'none';
+      addBtn.disabled = false;
+      return;
+    }
 
     const daySubs = (state.termData.substitutes && state.termData.substitutes[d]) || {};
-    const check = Core.checkSubstituteConflicts({
+    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const check = Core.checkSubConflicts({
       dateStr: d,
-      period: p,
+      period: pSel,
       origTeacher: origT,
       newTeacher: newT,
       schedule: state.termData.schedule,
-      classCounts: (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS,
+      classCounts: counts,
       dayPlans: state.termData.dayPlans,
       substitutes: daySubs,
       examMeta: getExamMeta()
     });
 
-    // 阻擋幽靈代課：請假老師於該時段課表查無任課班級（不得強制寫入無效資料）
-    if (!check.origHasClassPeriods || check.origHasClassPeriods.length === 0) {
-      toast(`🚫 課表中查無「${origT}」於該時段的任課班級，請確認日期、節次或姓名是否正確！`);
+    if (check.affectedPeriods.length === 0) {
+      cBox.style.display = 'none';
+      addBtn.disabled = false;
       return;
     }
 
-    // 阻擋無效全天代課：該老師當天所有有課節次皆已設有單節代課
-    if (p === 'ALL' && check.affectedPeriods.length === 0 && check.overriddenPeriods && check.overriddenPeriods.length > 0) {
-      toast(`ℹ️ 「${origT}」當天所有有課節次皆已設有單節代課，無須再新增全天代課`);
+    if (check.isSelf) {
+      cBox.style.display = 'block';
+      cBox.innerHTML = '⛔ <strong>無法指派：</strong>請假老師與代監考老師不可為同一人！';
+      addBtn.disabled = true;
       return;
     }
 
-    if (check.hasConflict && !forceOverride) {
-      toast('🚫 偵測到衝堂或連環請假衝突，系統已阻擋新增！');
-      return;
-    }
-    if (check.hasConflict && forceOverride) {
-      const msg = '⚠️ 警告：此筆代課存在以下衝堂／衝突，仍確定要強制新增嗎？\n\n' +
-        check.conflicts.map(c => '• ' + c.reason).join('\n');
-      if (!confirm(msg)) return;
-    }
-
-    // 重複新增同日期×同節次×同請假老師時，跳出覆蓋確認避免靜默蓋掉原代課人
-    const existingSub = daySubs.byTeacher && daySubs.byTeacher[p] && daySubs.byTeacher[p][origT];
-    const existingNote = daySubs.notes && daySubs.notes[p] && daySubs.notes[p][origT];
-    if (existingSub) {
-      if (existingSub === newT && (existingNote || '') === leaveNote) {
-        toast('ℹ️ 此筆代課紀錄已存在，無須重複新增');
-        return;
-      }
-      const pLabel = p === 'ALL' ? '全天' : `第 ${p} 節`;
-      if (!confirm(`「${origT}」於 ${d} ${pLabel} 已指派由「${existingSub}」代課，\n確定要覆蓋更新為「${newT}」（${leaveNote || '無假別'}）嗎？`)) {
-        return;
-      }
-    }
-
-    if (db) {
-      const updates = {};
-      updates[`byTeacher/${p}/${origT}`] = newT;
-      updates[`notes/${p}/${origT}`] = leaveNote || null;
-      db.ref(`terms/${state.config.activeTerm}/substitutes/${d}`).update(updates);
-    }
-    document.getElementById('subOrigTeacher').value = '';
-    document.getElementById('subNewTeacher').value = '';
-    document.getElementById('subNoteInput').value = '';
-    refreshSubAssist();
-    toast(forceOverride ? `⚠️ 已強制新增 ${d} 代課：${origT} → ${newT}` : `✅ 已新增 ${d} 代課：${origT} → ${newT}`);
-  }
-
-  function evaluateSubConflicts() {
-    const box = document.getElementById('subConflictBox');
-    const btnAdd = document.getElementById('btnAddSub');
-    const d = state.subDate;
-    const p = document.getElementById('subPeriod').value;
-    const origT = document.getElementById('subOrigTeacher').value.trim();
-    const newT = document.getElementById('subNewTeacher').value.trim();
-
-    if (!d || !origT || !newT) {
-      box.style.display = 'none';
-      btnAdd.disabled = false;
-      return;
-    }
-
-    const check = Core.checkSubstituteConflicts({
-      dateStr: d,
-      period: p,
-      origTeacher: origT,
-      newTeacher: newT,
-      schedule: state.termData.schedule,
-      classCounts: (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS,
-      dayPlans: state.termData.dayPlans,
-      substitutes: (state.termData.substitutes && state.termData.substitutes[d]) || {},
-      examMeta: getExamMeta()
-    });
-
-    const noOrigClass = !check.origHasClassPeriods || check.origHasClassPeriods.length === 0;
-    const allOverridden = p === 'ALL' && !noOrigClass && check.affectedPeriods.length === 0 && check.overriddenPeriods && check.overriddenPeriods.length > 0;
-
-    if (!check.hasConflict && !noOrigClass && !allOverridden) {
-      box.style.display = 'none';
-      btnAdd.disabled = false;
-      return;
-    }
-
-    btnAdd.disabled = true;
-    box.style.display = 'block';
-
-    if (check.hasConflict) {
-      const canForce = !noOrigClass && !allOverridden;
-      box.innerHTML = `
-        <div><strong>🚫 偵測到衝堂或連環請假衝突，已阻擋一般新增（含非考試年級原班自習看班）：</strong></div>
-        <div style="margin-top:4px;">${check.conflicts.map(c => `• ${escapeHtml(c.reason)}`).join('<br/>')}</div>
-        ${canForce ? `
-          <div class="conflict-bar-actions">
-            <span style="font-size:0.84rem;color:#b45309;">請從下方空堂名單改選其他老師，或僅於特殊例外時強制覆寫：</span>
-            <button type="button" id="btnForceAddSub" class="btn btn-red btn-sm">⚠️ 確認仍要強制新增</button>
-          </div>
-        ` : `
-          <div style="margin-top:6px;font-size:0.84rem;color:#b45309;">⚠️ 「${escapeHtml(origT)}」於此節原本並無任課班級，請直接修改或刪除下方受影響老師的代課紀錄。</div>
-        `}
+    if (check.conflicts.length > 0) {
+      cBox.style.display = 'block';
+      cBox.innerHTML = `
+        <div>⛔ <strong>衝堂警告：代監考老師「${escapeHtml(newT)}」無法接任，已暫時鎖定新增：</strong></div>
+        <div style="margin-top:4px;">${check.conflicts.map(c => `• ${escapeHtml(c.message)}`).join('<br/>')}</div>
+        <div class="conflict-bar-actions">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;">
+            <input type="checkbox" id="chkForceSub" /> 我已確認現場另有安排，仍強制新增
+          </label>
+        </div>
       `;
-      const btnForce = document.getElementById('btnForceAddSub');
-      if (btnForce) btnForce.onclick = () => commitAddSub(true);
-    } else if (noOrigClass) {
-      box.innerHTML = `<div><strong>🚫 無法新增無效代課：</strong>課表中查無「${escapeHtml(origT)}」於該時段的任課班級，請確認日期、節次或姓名是否正確。</div>`;
-    } else if (allOverridden) {
-      box.innerHTML = `<div><strong>ℹ️ 無須新增全天代課：</strong>「${escapeHtml(origT)}」當天所有有課節次皆已設有單節代課覆寫。</div>`;
+      addBtn.disabled = true;
+      document.getElementById('chkForceSub').onchange = e => {
+        addBtn.disabled = !e.target.checked;
+      };
+      return;
     }
+
+    cBox.style.display = 'none';
+    addBtn.disabled = false;
   }
 
   function refreshSubAssist() {
     renderSubPreview();
     renderSubFreeTeachers();
-    evaluateSubConflicts();
+    renderSubConflict();
   }
 
   document.getElementById('subPeriod').onchange = refreshSubAssist;
   document.getElementById('subOrigTeacher').oninput = refreshSubAssist;
-  document.getElementById('subNewTeacher').oninput = evaluateSubConflicts;
-  document.getElementById('btnAddSub').onclick = () => commitAddSub(false);
+  document.getElementById('subNewTeacher').oninput = renderSubConflict;
 
-  // =========================================================
-  // Mode 2: 全天假自動拆節排代精靈 (Split-by-Period Wizard)
-  // =========================================================
+  // ---------- 全天假自動拆節排代精靈 ----------
   function renderSplitWizard() {
     const area = document.getElementById('splitWizardArea');
     const d = state.subDate;
-    const origT = document.getElementById('splitOrigTeacher').value.trim().replace(/[.#$\[\]\/]/g, '');
+    const origT = document.getElementById('splitOrigTeacher').value.trim();
     if (!d) {
-      area.innerHTML = '<div class="placeholder-box">⚠️ 請先點選上方的「作業日期」。</div>';
+      area.innerHTML = '<div class="placeholder-box">⚠️ 請先選擇上方的「作業日期」。</div>';
       return;
     }
     if (!origT) {
-      area.innerHTML = '<div class="placeholder-box">👆 請輸入或選取「請假原任課老師」，再點擊「✨ 展開當日有課節次」。</div>';
+      area.innerHTML = '<div class="placeholder-box">⚠️ 請先輸入「請假原任課老師」姓名。</div>';
       return;
     }
 
     const dayName = Core.getDayNameFromDate(d);
-    const daySched = (state.termData.schedule && state.termData.schedule[dayName]) || {};
+    const schedule = state.termData.schedule || {};
+    const daySched = schedule[dayName] || {};
     const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
     const teachers = (state.termData.meta && state.termData.meta.teachers) || [];
     const extensions = (state.termData.meta && state.termData.meta.extensions) || {};
     const daySubs = (state.termData.substitutes && state.termData.substitutes[d]) || {};
+    const dayByTeacher = daySubs.byTeacher || {};
+    const dayMeta = daySubs.meta || {};
     const examMeta = getExamMeta();
-    const defaultLeave = document.getElementById('splitDefaultLeave').value;
+    const defaultLeave = document.getElementById('splitDefaultLeave').value || '公假排代';
     const defaultNote = document.getElementById('splitDefaultNote').value.trim();
 
-    const periodsFound = [];
-    for (let p = 1; p <= 7; p++) {
+    const rows = [];
+    [1, 2, 3, 4, 5, 6, 7].forEach(p => {
       const pMap = daySched[String(p)] || daySched[p] || {};
-      const origCls = Object.keys(pMap).sort().find(cls => pMap[cls] && pMap[cls].t === origT);
-      if (!origCls) continue;
-      const entry = pMap[origCls];
-      const rule = Core.getEffectivePeriodRule({ dateStr: d, period: p, liveOverride: null, dayPlans: state.termData.dayPlans, examMeta });
-      const grade = Number(origCls[0]);
-      const hasExam = !!rule.examGrades[grade];
-      let targetClass = origCls;
-      if (hasExam) {
-        const origNum = Number(origCls.slice(1));
-        const N = Number(counts[grade] || counts[String(grade)] || 22);
-        const targetNum = (((origNum - 1 + rule.shift) % N) + N) % N + 1;
-        targetClass = `${grade}${String(targetNum).padStart(2, '0')}`;
-      }
-      const examSubj = hasExam ? ((rule.subjects && rule.subjects[grade]) || '') : '';
-      const existingSingle = daySubs.byTeacher && daySubs.byTeacher[String(p)] && daySubs.byTeacher[String(p)][origT];
-      const existingAll = daySubs.byTeacher && daySubs.byTeacher['ALL'] && daySubs.byTeacher['ALL'][origT];
-      const existingSwap = Core.getSwapPartner(origT, p, daySubs);
-      const { freeTeachers } = Core.getFreeTeachersForPeriod({
-        dateStr: d, period: String(p), origTeacher: origT,
-        schedule: state.termData.schedule, teachers, substitutes: daySubs
+      const classes = Object.keys(pMap).sort().filter(cc => pMap[cc] && pMap[cc].t === origT);
+      if (!classes.length) return;
+
+      const rule = Core.getEffectivePeriodRule({
+        dateStr: d, period: p, liveOverride: null, dayPlans: state.termData.dayPlans, examMeta
+      });
+      const dutyLabels = classes.map(cc => {
+        const g = Number(cc[0]);
+        if (!rule.examGrades[g]) return `原 ${cc}（非考試・原班自習）`;
+        const num = Number(cc.slice(1));
+        const N = Number(counts[g] || counts[String(g)] || 22);
+        const tNum = (((num - 1 + rule.shift) % N) + N) % N + 1;
+        const tCode = `${g}${String(tNum).padStart(2, '0')}`;
+        const subj = (rule.subjects && rule.subjects[g]) ? ` ${rule.subjects[g]}` : '';
+        return `監考 ${tCode} 班${subj}（原 ${cc}）`;
       });
 
-      periodsFound.push({
-        period: p, origCls, origSubj: entry.s || '', targetClass, hasExam, examSubj,
-        existingSub: existingSingle || existingAll || '',
-        existingSwap: existingSwap ? existingSwap.partner : '',
-        freeTeachers
+      const existingSub = (dayByTeacher[String(p)] && dayByTeacher[String(p)][origT]) ||
+                          (dayByTeacher.ALL && dayByTeacher.ALL[origT]) || '';
+      const existingLeaveNote = (dayMeta[String(p)] && dayMeta[String(p)][origT]) || '';
+      const freeInfo = Core.getFreeTeachersForPeriod({
+        dateStr: d, period: String(p), origTeacher: origT, schedule, teachers, substitutes: daySubs
       });
-    }
 
-    if (!periodsFound.length) {
-      area.innerHTML = `<div class="placeholder-box" style="color:#b45309;border-color:#f59e0b;">ℹ️ ${escapeHtml(d)}（${dayName}）課表中查無「${escapeHtml(origT)}」的任何任課節次。</div>`;
+      rows.push({ p, dutyLabels, existingSub, existingLeaveNote, freeTeachers: freeInfo.freeTeachers });
+    });
+
+    if (!rows.length) {
+      area.innerHTML = `<div class="placeholder-box">⚠️ ${escapeHtml(d)} (${dayName}) 課表中查無「${escapeHtml(origT)}」的任課節次。</div>`;
       return;
     }
 
-    const leaveOpts = (Core.LEAVE_TYPES || ['公假排代', '病假', '事假', '喪假', '產假／陪產假', '休假', '自理／其他']);
     area.innerHTML = `
-      <div style="margin-bottom:8px;font-weight:700;color:#1e40af;font-size:0.92rem;">
-        ✨ 「${escapeHtml(origT)}」於 ${escapeHtml(d)}（${dayName}）共有 <strong>${periodsFound.length}</strong> 節課 — 請逐節點選或輸入代監考老師：
-      </div>
       <div style="overflow-x:auto;">
-        <table class="data-table" id="splitWizardTable">
+        <table class="data-table">
           <thead>
             <tr>
               <th style="width:76px;">節次</th>
-              <th style="width:210px;">監考班級與科目</th>
-              <th style="width:170px;">指派代監考老師</th>
-              <th style="width:130px;">假別</th>
-              <th>該節空堂可代老師（點擊直接填入）</th>
+              <th style="width:230px;">當節實際監考任務</th>
+              <th>指派代監考老師（可點下方空堂快選）</th>
+              <th style="width:140px;">該節假別</th>
+              <th style="width:145px;">該節備註</th>
             </tr>
           </thead>
           <tbody>
-            ${periodsFound.map(row => {
-              const dutyHtml = row.hasExam
-                ? `<strong>${row.targetClass} 班${row.examSubj ? `（${escapeHtml(row.examSubj)}）` : ''}</strong><div class="muted" style="font-size:0.76rem;">原 ${row.origCls} ${escapeHtml(row.origSubj)}</div>`
-                : `<strong>${row.origCls} 班（原班自習）</strong><div class="muted" style="font-size:0.76rem;">非考試年級・不位移</div>`;
-              const statusNote = row.existingSwap
-                ? `<div class="wizard-err">🔁 已與 ${escapeHtml(row.existingSwap)} 互調（不可再排代）</div>`
-                : (row.existingSub ? `<div class="wizard-ok">目前代課：${escapeHtml(row.existingSub)}</div>` : '');
-              return `
-                <tr data-wiz-period="${row.period}">
-                  <td><strong>第 ${row.period} 節</strong></td>
-                  <td>${dutyHtml}${statusNote}</td>
-                  <td>
-                    <input type="text" class="inp wiz-teacher-inp" data-wiz-p="${row.period}" list="teacherDatalist"
-                      value="${escapeHtml(row.existingSub)}" placeholder="留空則略過此節"
-                      ${row.existingSwap ? 'disabled' : ''} style="width:100%;" />
-                    <div class="wizard-err" data-wiz-err="${row.period}"></div>
-                  </td>
-                  <td>
-                    <select class="sel wiz-leave-sel" data-wiz-leave="${row.period}" ${row.existingSwap ? 'disabled' : ''} style="width:100%;">
-                      ${leaveOpts.map(lt => `<option value="${escapeHtml(lt)}" ${lt === defaultLeave ? 'selected' : ''}>${escapeHtml(lt)}</option>`).join('')}
-                    </select>
-                  </td>
-                  <td>
-                    ${row.freeTeachers.length
-                      ? `<div class="wizard-free-chips">${row.freeTeachers.map(t => {
+            ${rows.map(r => `
+              <tr data-split-p="${r.p}">
+                <td><strong>第 ${r.p} 節</strong></td>
+                <td style="font-size:0.86rem;">${r.dutyLabels.map(x => escapeHtml(x)).join('<br/>')}
+                  ${r.existingSub ? `<div style="margin-top:4px;font-size:0.78rem;color:#b45309;font-weight:700;">目前已排：${escapeHtml(r.existingSub)}</div>` : ''}
+                </td>
+                <td>
+                  <input type="text" class="inp split-sub-inp" data-split-p="${r.p}" list="teacherDatalist"
+                    value="${escapeHtml(r.existingSub)}" placeholder="輸入或點擊下方空堂老師" style="width:190px;" />
+                  <div class="split-status" data-split-p="${r.p}"></div>
+                  <div class="wizard-free-chips">
+                    ${r.freeTeachers.length
+                      ? r.freeTeachers.map(t => {
                           const ext = Core.getExtensionLabel(t, extensions);
-                          return `<button type="button" class="free-chip" data-wiz-pick="${row.period}|${escapeHtml(t)}" title="${escapeHtml(ext || '無分機資料')}" ${row.existingSwap ? 'disabled' : ''}>${escapeHtml(t)}</button>`;
-                        }).join('')}</div>`
-                      : '<span class="muted">本節無空堂教師</span>'}
-                  </td>
-                </tr>
-              `;
-            }).join('')}
+                          return `<button type="button" class="free-chip" data-split-pick="${r.p}" data-teacher="${escapeHtml(t)}" title="${escapeHtml(ext || '無分機')}">${escapeHtml(t)}</button>`;
+                        }).join('')
+                      : '<span class="muted" style="font-size:0.78rem;">（此節無完全空堂老師）</span>'}
+                  </div>
+                </td>
+                <td>
+                  <select class="sel split-leave-sel" data-split-p="${r.p}" style="width:100%;">
+                    ${['公假排代','病假','事假','喪假','產假／陪產假','休假','自理／其他'].map(lv =>
+                      `<option value="${lv}" ${lv === defaultLeave ? 'selected' : ''}>${lv}</option>`
+                    ).join('')}
+                  </select>
+                </td>
+                <td>
+                  <input type="text" class="inp split-note-inp" data-split-p="${r.p}" value="${escapeHtml(defaultNote)}" placeholder="選填" style="width:100%;" />
+                </td>
+              </tr>
+            `).join('')}
           </tbody>
         </table>
       </div>
-      <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center;">
-        <button type="button" id="btnSaveSplitBatch" class="btn btn-green">💾 一鍵批次儲存已填節次</button>
-        <button type="button" id="btnClearSplitInputs" class="btn btn-outline btn-sm">清空上方輸入</button>
-        <span class="muted">留空的節次不會寫入；已填寫的節次會各自以單節代課儲存並帶入假別備註。</span>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:12px;">
+        <span class="muted">留空的節次不會新增或覆蓋；若同一節與現有任務衝堂，系統會顯示紅字提醒。</span>
+        <button type="button" id="btnSaveSplitBatch" class="btn btn-green">💾 批次儲存已填寫的拆節代課</button>
       </div>
     `;
 
-    const validateWizardRow = (p) => {
-      const inp = area.querySelector(`.wiz-teacher-inp[data-wiz-p="${p}"]`);
-      const errEl = area.querySelector(`[data-wiz-err="${p}"]`);
-      if (!inp || !errEl) return true;
-      const newT = inp.value.trim();
-      if (!newT) { errEl.textContent = ''; return true; }
-      const check = Core.checkSubstituteConflicts({
-        dateStr: d, period: String(p), origTeacher: origT, newTeacher: newT,
-        schedule: state.termData.schedule,
-        classCounts: counts, dayPlans: state.termData.dayPlans,
+    const checkRowConflict = (p) => {
+      const inp = area.querySelector(`.split-sub-inp[data-split-p="${p}"]`);
+      const st = area.querySelector(`.split-status[data-split-p="${p}"]`);
+      if (!inp || !st) return { ok: true };
+      const val = inp.value.trim();
+      if (!val) { st.innerHTML = ''; inp.classList.remove('warn-border'); return { ok: true }; }
+      const chk = Core.checkSubConflicts({
+        dateStr: d, period: String(p), origTeacher: origT, newTeacher: val,
+        schedule, classCounts: counts, dayPlans: state.termData.dayPlans,
         substitutes: daySubs, examMeta
       });
-      if (check.hasConflict) {
-        errEl.textContent = '⚠️ ' + check.conflicts[0].reason;
-        return false;
+      if (chk.isSelf) {
+        inp.classList.add('warn-border');
+        st.innerHTML = '<div class="wizard-err">⛔ 不可與請假老師為同一人</div>';
+        return { ok: false, reason: `第 ${p} 節不可與請假老師為同一人` };
       }
-      errEl.textContent = '';
-      return true;
+      if (chk.conflicts.length) {
+        inp.classList.add('warn-border');
+        st.innerHTML = `<div class="wizard-err">⛔ ${escapeHtml(chk.conflicts[0].message)}</div>`;
+        return { ok: false, reason: `第 ${p} 節：${chk.conflicts[0].message}` };
+      }
+      inp.classList.remove('warn-border');
+      st.innerHTML = '<div class="wizard-ok">✅ 空堂無衝堂</div>';
+      return { ok: true };
     };
 
-    area.querySelectorAll('.wiz-teacher-inp').forEach(inp => {
-      inp.oninput = () => validateWizardRow(inp.dataset.wizP);
+    area.querySelectorAll('.split-sub-inp').forEach(inp => {
+      inp.oninput = () => checkRowConflict(inp.dataset.splitP);
+      if (inp.value.trim()) checkRowConflict(inp.dataset.splitP);
     });
-    area.querySelectorAll('[data-wiz-pick]').forEach(btn => {
+    area.querySelectorAll('[data-split-pick]').forEach(btn => {
       btn.onclick = () => {
-        const [p, tName] = btn.dataset.wizPick.split('|');
-        const inp = area.querySelector(`.wiz-teacher-inp[data-wiz-p="${p}"]`);
-        if (inp && !inp.disabled) {
-          inp.value = tName;
-          validateWizardRow(p);
-        }
+        const p = btn.dataset.splitPick;
+        const inp = area.querySelector(`.split-sub-inp[data-split-p="${p}"]`);
+        if (inp) { inp.value = btn.dataset.teacher; checkRowConflict(p); }
       };
     });
-    document.getElementById('btnClearSplitInputs').onclick = () => {
-      area.querySelectorAll('.wiz-teacher-inp').forEach(inp => {
-        if (!inp.disabled) { inp.value = ''; validateWizardRow(inp.dataset.wizP); }
-      });
-    };
+
     document.getElementById('btnSaveSplitBatch').onclick = () => {
-      const updates = {};
-      let savedCnt = 0;
-      const conflictList = [];
-      area.querySelectorAll('.wiz-teacher-inp').forEach(inp => {
-        if (inp.disabled) return;
-        const p = inp.dataset.wizP;
-        const newT = inp.value.trim();
+      const updates = [];
+      const hardErrs = [];
+      rows.forEach(r => {
+        const inp = area.querySelector(`.split-sub-inp[data-split-p="${r.p}"]`);
+        const newT = inp ? inp.value.trim() : '';
         if (!newT) return;
-        if (!validateWizardRow(p)) {
-          conflictList.push(`第 ${p} 節（${newT}）`);
-          return;
-        }
-        const leaveVal = area.querySelector(`.wiz-leave-sel[data-wiz-leave="${p}"]`).value;
-        const noteStr = composeLeaveNote(leaveVal, defaultNote);
-        updates[`byTeacher/${p}/${origT}`] = newT;
-        updates[`notes/${p}/${origT}`] = noteStr || null;
-        savedCnt++;
+        const res = checkRowConflict(String(r.p));
+        if (!res.ok) hardErrs.push(res.reason);
+        const lv = area.querySelector(`.split-leave-sel[data-split-p="${r.p}"]`).value;
+        const nt = area.querySelector(`.split-note-inp[data-split-p="${r.p}"]`).value.trim();
+        updates.push({ p: String(r.p), newT, leaveNote: composeLeaveNote(lv, nt) });
       });
 
-      if (conflictList.length) {
-        toast(`🚫 以下節次存在衝堂，請修正後再批次儲存：${conflictList.join('、')}`);
-        return;
+      if (!updates.length) { toast('⚠️ 請至少在 1 節填入代監考老師'); return; }
+      if (hardErrs.length) {
+        if (!confirm(`偵測到以下衝堂警告：\n${hardErrs.join('\n')}\n\n是否仍強制批次寫入？`)) return;
       }
-      if (!savedCnt) {
-        toast('⚠️ 請至少填入 1 個節次的代監考老師');
-        return;
-      }
+
       if (db) {
-        db.ref(`terms/${state.config.activeTerm}/substitutes/${d}`).update(updates);
+        const multi = {};
+        updates.forEach(u => {
+          multi[`byTeacher/${u.p}/${origT}`] = u.newT;
+          if (u.leaveNote) multi[`meta/${u.p}/${origT}`] = u.leaveNote;
+        });
+        db.ref(`terms/${state.config.activeTerm}/substitutes/${d}`).update(multi);
       }
-      toast(`✅ 已批次儲存「${origT}」於 ${d} 共 ${savedCnt} 節拆節代課紀錄！`);
-      renderSplitWizard();
+      toast(`✅ 已批次儲存 ${origT} 老師共 ${updates.length} 節拆節代課！`);
     };
   }
   document.getElementById('btnLoadSplitWizard').onclick = renderSplitWizard;
-  document.getElementById('splitOrigTeacher').addEventListener('keydown', e => {
-    if (e.key === 'Enter') renderSplitWizard();
-  });
+  document.getElementById('splitOrigTeacher').addEventListener('keydown', e => { if (e.key === 'Enter') renderSplitWizard(); });
 
-  // =========================================================
-  // Mode 3: 雙師互調監考 (Swap)
-  // =========================================================
+  // ---------- 雙師互調監考（Swap）----------
   function refreshSwapAssist() {
-    const prevBox = document.getElementById('swapPreviewBox');
-    const confBox = document.getElementById('swapConflictBox');
-    const btnSwap = document.getElementById('btnAddSwap');
+    const pBox = document.getElementById('swapPreviewBox');
+    const cBox = document.getElementById('swapConflictBox');
+    const btn = document.getElementById('btnAddSwap');
     const d = state.subDate;
     const p = document.getElementById('swapPeriod').value;
     const tA = document.getElementById('swapTeacherA').value.trim();
     const tB = document.getElementById('swapTeacherB').value.trim();
 
-    if (!d || (!tA && !tB)) {
-      prevBox.style.display = 'none';
-      confBox.style.display = 'none';
-      btnSwap.disabled = false;
+    if (!d || !tA || !tB) {
+      pBox.style.display = 'none';
+      cBox.style.display = 'none';
+      btn.disabled = false;
       return;
     }
 
-    const daySubs = (state.termData.substitutes && state.termData.substitutes[d]) || {};
-    const check = Core.checkSwapConflicts({
-      dateStr: d, period: p, teacherA: tA, teacherB: tB,
-      schedule: state.termData.schedule,
-      classCounts: (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS,
-      dayPlans: state.termData.dayPlans,
-      substitutes: daySubs,
-      examMeta: getExamMeta()
+    const dayName = Core.getDayNameFromDate(d);
+    const schedule = state.termData.schedule || {};
+    const daySched = schedule[dayName] || {};
+    const pMap = daySched[String(p)] || daySched[p] || {};
+    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const examMeta = getExamMeta();
+    const rule = Core.getEffectivePeriodRule({
+      dateStr: d, period: Number(p), liveOverride: null, dayPlans: state.termData.dayPlans, examMeta
     });
 
-    if (tA && tB && check.dutyA && check.dutyB) {
-      prevBox.style.display = 'block';
-      prevBox.innerHTML = `
-        🔁 <strong>雙師互調預覽（${escapeHtml(d)} ${Core.getDayNameFromDate(d)} 第 ${p} 節）</strong><br/>
-        • <strong>${escapeHtml(tA)}</strong>：原負責 ${escapeHtml(check.dutyA.label)} → 改監考 <strong>${escapeHtml(check.dutyB.label)}</strong><br/>
-        • <strong>${escapeHtml(tB)}</strong>：原負責 ${escapeHtml(check.dutyB.label)} → 改監考 <strong>${escapeHtml(check.dutyA.label)}</strong>
-      `;
-    } else {
-      prevBox.style.display = 'none';
+    const getDutyDesc = (t) => {
+      const cls = Object.keys(pMap).sort().filter(cc => pMap[cc] && pMap[cc].t === t);
+      return cls.map(cc => {
+        const g = Number(cc[0]);
+        if (!rule.examGrades[g]) return `原 ${cc} 班（非考試・原班自習）`;
+        const num = Number(cc.slice(1));
+        const N = Number(counts[g] || counts[String(g)] || 22);
+        const tNum = (((num - 1 + rule.shift) % N) + N) % N + 1;
+        const tCode = `${g}${String(tNum).padStart(2, '0')}`;
+        const subj = (rule.subjects && rule.subjects[g]) ? `（${rule.subjects[g]}）` : '';
+        return `監考 ${tCode} 班${subj}（原 ${cc}）`;
+      });
+    };
+
+    if (tA === tB) {
+      pBox.style.display = 'none';
+      cBox.style.display = 'block';
+      cBox.innerHTML = '⛔ <strong>無法互調：</strong>教師 A 與教師 B 不可為同一人！';
+      btn.disabled = true;
+      return;
     }
 
-    if (tA && tB && check.hasConflict) {
-      confBox.style.display = 'block';
-      confBox.innerHTML = `<div><strong>🚫 無法新增雙師互調：</strong></div><div style="margin-top:4px;">${check.conflicts.map(c => `• ${escapeHtml(c.reason)}`).join('<br/>')}</div>`;
-      btnSwap.disabled = true;
+    const dA = getDutyDesc(tA);
+    const dB = getDutyDesc(tB);
+
+    if (!dA.length || !dB.length) {
+      pBox.style.display = 'none';
+      cBox.style.display = 'block';
+      const missing = !dA.length && !dB.length
+        ? `「${escapeHtml(tA)}」與「${escapeHtml(tB)}」`
+        : (!dA.length ? `「${escapeHtml(tA)}」` : `「${escapeHtml(tB)}」`);
+      cBox.innerHTML = `⛔ <strong>無法互調：</strong>${escapeHtml(d)} (${dayName}) 第 ${p} 節課表中，${missing}沒有任課班級。若其中一方為空堂，請改用「📝 請假排代」模式。`;
+      btn.disabled = true;
+      return;
+    }
+
+    // 檢查兩人此節是否已有既有請假／被代課／互調紀錄
+    const daySubs = (state.termData.substitutes && state.termData.substitutes[d]) || {};
+    const existingNotes = [];
+    const byTP = (daySubs.byTeacher && (daySubs.byTeacher[p] || daySubs.byTeacher.ALL)) || {};
+    if (byTP[tA]) existingNotes.push(`「${tA}」此節已設定由「${byTP[tA]}」代課`);
+    if (byTP[tB]) existingNotes.push(`「${tB}」此節已設定由「${byTP[tB]}」代課`);
+    const swapP = (daySubs.swaps && daySubs.swaps[p]) || {};
+    Object.values(swapP).forEach(sw => {
+      if (sw && (sw.t1 === tA || sw.t2 === tA || sw.t1 === tB || sw.t2 === tB)) {
+        existingNotes.push(`既有互調：${sw.t1} ⇄ ${sw.t2}`);
+      }
+    });
+
+    pBox.style.display = 'block';
+    pBox.innerHTML = `
+      🔁 <strong>互調預覽（${escapeHtml(d)} ${dayName} 第 ${p} 節｜${Core.formatShift(rule.shift)}）：</strong><br/>
+      • <strong>${escapeHtml(tA)}</strong> 改去執行 → ${escapeHtml(dB.join('、'))}（原由 ${escapeHtml(tB)} 負責）<br/>
+      • <strong>${escapeHtml(tB)}</strong> 改去執行 → ${escapeHtml(dA.join('、'))}（原由 ${escapeHtml(tA)} 負責）
+    `;
+
+    if (existingNotes.length) {
+      cBox.style.display = 'block';
+      cBox.innerHTML = `⚠️ <strong>偵測到既有異動紀錄：</strong>${escapeHtml(existingNotes.join('；'))}，新增互調可能覆蓋或重複，請確認。`;
+      btn.disabled = false;
     } else {
-      confBox.style.display = 'none';
-      btnSwap.disabled = false;
+      cBox.style.display = 'none';
+      btn.disabled = false;
     }
   }
 
-  ['swapPeriod', 'swapTeacherA', 'swapTeacherB'].forEach(id => {
-    const el = document.getElementById(id);
-    el.oninput = refreshSwapAssist;
-    el.onchange = refreshSwapAssist;
-  });
+  document.getElementById('swapPeriod').onchange = refreshSwapAssist;
+  document.getElementById('swapTeacherA').oninput = refreshSwapAssist;
+  document.getElementById('swapTeacherB').oninput = refreshSwapAssist;
 
   document.getElementById('btnAddSwap').onclick = () => {
     const d = state.subDate;
     const p = document.getElementById('swapPeriod').value;
-    const tA = document.getElementById('swapTeacherA').value.trim().replace(/[.#$\[\]\/]/g, '');
-    const tB = document.getElementById('swapTeacherB').value.trim().replace(/[.#$\[\]\/]/g, '');
+    const tA = document.getElementById('swapTeacherA').value.trim();
+    const tB = document.getElementById('swapTeacherB').value.trim();
     const note = document.getElementById('swapNoteInput').value.trim() || '互調監考';
-    if (!d) { toast('⚠️ 請先點選作業日期'); return; }
-    if (!tA || !tB) { toast('⚠️ 請填寫互調的兩位老師姓名'); return; }
-
-    const daySubs = (state.termData.substitutes && state.termData.substitutes[d]) || {};
-    const check = Core.checkSwapConflicts({
-      dateStr: d, period: p, teacherA: tA, teacherB: tB,
-      schedule: state.termData.schedule,
-      classCounts: (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS,
-      dayPlans: state.termData.dayPlans,
-      substitutes: daySubs,
-      examMeta: getExamMeta()
-    });
-    if (check.hasConflict) {
-      toast('🚫 偵測到衝突，無法新增雙師互調！');
-      return;
-    }
+    if (!d) { toast('⚠️ 請先選擇日期'); return; }
+    if (!tA || !tB) { toast('⚠️ 請輸入教師 A 與教師 B 姓名'); return; }
+    if (tA === tB) { toast('⚠️ 不可與自己互調'); return; }
 
     const sortedPair = [tA, tB].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
     const pairKey = `${sortedPair[0]}__${sortedPair[1]}`;
@@ -3428,299 +3749,333 @@
     document.getElementById('swapTeacherB').value = '';
     document.getElementById('swapNoteInput').value = '';
     refreshSwapAssist();
-    toast(`✅ 已新增 ${d} 第 ${p} 節雙師互調：${tA} ⇄ ${tB}`);
+    toast(`✅ 已新增 ${tA} ⇄ ${tB} 第 ${p} 節互調監考！`);
   };
 
-  // =========================================================
-  // 一鍵補印異動班級 (print_labels.html?date=...&pairs=...)
-  // =========================================================
-  function openReprintForPairs(dateStr, pairsArr) {
-    if (!dateStr) { toast('⚠️ 請先點選日期'); return; }
-    const uniq = Array.from(new Set(pairsArr)).sort();
-    if (!uniq.length) {
-      toast('ℹ️ 此範圍內沒有需要補印的「有考試」班級（可能均為非考試年級原班自習）');
-      return;
-    }
-    const url = `print_labels.html?date=${encodeURIComponent(dateStr)}&pairs=${encodeURIComponent(uniq.join(','))}`;
-    smartPrintWithSubtitleCheck(dateStr, url);
+  // ---------- 取得當日受代課／互調影響的「實際監考班級清單」（供顯示與一鍵補印）----------
+  function getDayAffectedInfo(dateStr) {
+    const daySubs = (state.termData.substitutes && state.termData.substitutes[dateStr]) || {};
+    const byTeacher = daySubs.byTeacher || {};
+    const swaps = daySubs.swaps || {};
+    const dayName = Core.getDayNameFromDate(dateStr);
+    const daySched = (state.termData.schedule || {})[dayName] || {};
+    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const examMeta = getExamMeta();
+
+    const affectedSet = new Set();
+    const listMap = (pStr, teacher) => {
+      const checkP = pStr === 'ALL' ? [1, 2, 3, 4, 5, 6, 7] : [Number(pStr)];
+      const items = [];
+      checkP.forEach(p => {
+        const pMap = daySched[String(p)] || daySched[p] || {};
+        const rule = Core.getEffectivePeriodRule({
+          dateStr, period: p, liveOverride: null, dayPlans: state.termData.dayPlans, examMeta
+        });
+        Object.keys(pMap).sort().forEach(origClass => {
+          if (pMap[origClass] && pMap[origClass].t === teacher) {
+            const g = Number(origClass[0]);
+            if (!rule.examGrades[g]) {
+              items.push(`第${p}節 ${origClass}(非考試)`);
+            } else {
+              const num = Number(origClass.slice(1));
+              const N = Number(counts[g] || counts[String(g)] || 22);
+              const tNum = (((num - 1 + rule.shift) % N) + N) % N + 1;
+              const tCode = `${g}${String(tNum).padStart(2, '0')}`;
+              affectedSet.add(tCode);
+              items.push(`第${p}節 ${tCode}班(原${origClass})`);
+            }
+          }
+        });
+      });
+      return items;
+    };
+
+    return { byTeacher, swaps, affectedClasses: Array.from(affectedSet).sort(), describeTeacher: listMap };
   }
 
-  document.getElementById('btnReprintDaySubs').onclick = () => {
+  document.getElementById('btnAddSub').onclick = () => {
     const d = state.subDate;
-    if (!d) { toast('⚠️ 請先點選作業日期'); return; }
-    const daySubObj = (state.termData.substitutes && state.termData.substitutes[d]) || {};
-    const duties = Core.expandDaySubstituteDuties({
-      dateStr: d,
-      schedule: state.termData.schedule,
-      classCounts: (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS,
-      dayPlans: state.termData.dayPlans,
-      substitutes: daySubObj,
-      examMeta: getExamMeta()
+    const p = document.getElementById('subPeriod').value;
+    const origT = document.getElementById('subOrigTeacher').value.trim();
+    const newT = document.getElementById('subNewTeacher').value.trim();
+    const leaveType = document.getElementById('subLeaveType').value;
+    const noteText = document.getElementById('subNoteInput').value.trim();
+    const leaveNote = composeLeaveNote(leaveType, noteText);
+
+    if (!d) { toast('⚠️ 請先點選代課日期'); return; }
+    if (!origT || !newT) { toast('⚠️ 請填入請假老師與代監考老師姓名'); return; }
+    if (origT === newT) { toast('⚠️ 請假老師與代監考老師不可為同一人'); return; }
+
+    // 阻擋寫入「無任課節次」的無效代課
+    const daySubs = (state.termData.substitutes && state.termData.substitutes[d]) || {};
+    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const chk = Core.checkSubConflicts({
+      dateStr: d, period: p, origTeacher: origT, newTeacher: newT,
+      schedule: state.termData.schedule, classCounts: counts,
+      dayPlans: state.termData.dayPlans, substitutes: daySubs, examMeta: getExamMeta()
     });
-    const examPairs = duties.filter(x => x.hasExam).map(x => `${x.period}:${x.targetClass}`);
-    openReprintForPairs(d, examPairs);
-  };
-
-  // =========================================================
-  // 匯出當日 / 全學期代課與鐘點統計表 CSV
-  // =========================================================
-  function exportSubstitutesCsv(datesList, filename) {
-    const classCounts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
-    const examMeta = getExamMeta();
-    const allDuties = [];
-
-    datesList.sort().forEach(d => {
-      const daySubObj = (state.termData.substitutes && state.termData.substitutes[d]) || null;
-      if (!daySubObj) return;
-      const list = Core.expandDaySubstituteDuties({
-        dateStr: d,
-        schedule: state.termData.schedule,
-        classCounts,
-        dayPlans: state.termData.dayPlans,
-        substitutes: daySubObj,
-        examMeta
-      });
-      allDuties.push(...list);
-    });
-
-    if (!allDuties.length) {
-      toast('ℹ️ 所選範圍內尚無生效的代課或互調紀錄可匯出');
+    if (!chk.affectedPeriods.length) {
+      toast(`⚠️ 查無「${origT}」在 ${d} ${p === 'ALL' ? '全天' : `第 ${p} 節`} 的任課班級，已取消新增`);
       return;
     }
 
-    const csvRows = [
-      ['日期', '星期', '節次', '類型', '請假／原任課老師', '假別／備註', '代監考／互調老師', '實際負責班級', '考試科目', '性質']
-    ];
-    const teacherStats = {};
+    if (db) {
+      const multi = {};
+      multi[`byTeacher/${p}/${origT}`] = newT;
+      if (leaveNote) multi[`meta/${p}/${origT}`] = leaveNote;
+      db.ref(`terms/${state.config.activeTerm}/substitutes/${d}`).update(multi);
+    }
+    document.getElementById('subOrigTeacher').value = '';
+    document.getElementById('subNewTeacher').value = '';
+    document.getElementById('subNoteInput').value = '';
+    refreshSubAssist();
+    toast(`已新增代課：${origT} → ${newT}`);
+  };
 
-    allDuties.forEach(r => {
-      const kindLabel = r.kind === 'swap' ? '雙師互調' : '請假排代';
-      const nature = r.hasExam ? '監考' : '原班自習';
-      csvRows.push([
-        r.dateStr, r.day, `第${r.period}節`, kindLabel,
-        r.origTeacher, r.leaveNote || '', r.newTeacher,
-        r.targetClass, r.examSubject || '', nature
-      ]);
+  function renderSubList() {
+    const d = state.subDate;
+    const tbody = document.getElementById('subListBody');
+    if (!d) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);">請先點選上方作業日期</td></tr>';
+      return;
+    }
+    const daySubs = (state.termData.substitutes && state.termData.substitutes[d]) || {};
+    const byTeacher = daySubs.byTeacher || {};
+    const dayMeta = daySubs.meta || {};
+    const swaps = daySubs.swaps || {};
+    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const aff = getDayAffectedInfo(d);
+    const examMeta = getExamMeta();
 
-      if (!teacherStats[r.newTeacher]) {
-        teacherStats[r.newTeacher] = { totalSub: 0, examSub: 0, selfStudySub: 0, swapCnt: 0, byLeave: {} };
-      }
-      const st = teacherStats[r.newTeacher];
-      if (r.kind === 'swap') {
-        st.swapCnt++;
-      } else {
-        st.totalSub++;
-        if (r.hasExam) st.examSub++; else st.selfStudySub++;
-        const leaveKey = (r.leaveNote || '未填假別').split('：')[0];
-        st.byLeave[leaveKey] = (st.byLeave[leaveKey] || 0) + 1;
-      }
+    const rows = [];
+
+    // 1. 請假排代列表
+    Object.keys(byTeacher).sort().forEach(p => {
+      const mp = byTeacher[p] || {};
+      const mMeta = dayMeta[p] || {};
+      Object.keys(mp).sort().forEach(origT => {
+        const newT = mp[origT];
+        const lvNote = mMeta[origT] || '代課';
+        const chk = Core.checkSubConflicts({
+          dateStr: d, period: p, origTeacher: origT, newTeacher: newT,
+          schedule: state.termData.schedule, classCounts: counts,
+          dayPlans: state.termData.dayPlans, substitutes: daySubs, examMeta
+        });
+        const conflictPill = chk.conflicts.length
+          ? `<div class="sub-conflict-pill">⚠️ 衝堂：${escapeHtml(chk.conflicts[0].message)}</div>`
+          : '';
+        const desc = aff.describeTeacher(p, origT);
+        const targetCodes = [];
+        desc.forEach(s => {
+          const m = s.match(/\s([789]\d{2})班/);
+          if (m && !targetCodes.includes(m[1])) targetCodes.push(m[1]);
+        });
+        rows.push({
+          sortKey: `${p === 'ALL' ? '0' : p}_1_${origT}`,
+          html: `
+            <tr>
+              <td><strong>${p === 'ALL' ? '全天' : `第 ${p} 節`}</strong></td>
+              <td><span class="leave-pill">${escapeHtml(lvNote)}</span></td>
+              <td>${escapeHtml(origT)}</td>
+              <td><strong style="color:#059669;">${escapeHtml(newT)}</strong>${conflictPill}</td>
+              <td style="font-size:0.84rem;color:#475569;">${escapeHtml(desc.join('、') || '（課表無對應班級）')}</td>
+              <td style="display:flex;gap:5px;flex-wrap:wrap;">
+                ${targetCodes.length ? `<button class="btn btn-green btn-sm" data-print-classes="${targetCodes.join(',')}">🖨️ 補印</button>` : ''}
+                <button class="btn btn-red btn-sm" data-del-sub-p="${p}" data-del-sub-t="${escapeHtml(origT)}">刪除</button>
+              </td>
+            </tr>
+          `
+        });
+      });
     });
 
-    // 附掛各教師代課鐘點統計彙總表
-    csvRows.push([]);
-    csvRows.push(['【各教師代課／鐘點統計彙總表】', `學期：${state.config.activeTerm}`]);
-    csvRows.push(['代監考教師姓名', '總代課節數（不含互調）', '監考節數', '原班自習看班節數', '雙師互調節數', '依假別明細']);
-
-    Object.keys(teacherStats)
-      .sort((a, b) => (teacherStats[b].totalSub - teacherStats[a].totalSub) || a.localeCompare(b, 'zh-Hant'))
-      .forEach(t => {
-        const st = teacherStats[t];
-        const leaveDetail = Object.keys(st.byLeave).map(k => `${k}:${st.byLeave[k]}節`).join('、');
-        csvRows.push([t, st.totalSub, st.examSub, st.selfStudySub, st.swapCnt, leaveDetail]);
+    // 2. 雙師互調列表
+    Object.keys(swaps).sort().forEach(p => {
+      const sp = swaps[p] || {};
+      Object.keys(sp).sort().forEach(pairKey => {
+        const sw = sp[pairKey];
+        if (!sw || !sw.t1 || !sw.t2) return;
+        const d1 = aff.describeTeacher(p, sw.t1);
+        const d2 = aff.describeTeacher(p, sw.t2);
+        const targetCodes = [];
+        [...d1, ...d2].forEach(s => {
+          const m = s.match(/\s([789]\d{2})班/);
+          if (m && !targetCodes.includes(m[1])) targetCodes.push(m[1]);
+        });
+        rows.push({
+          sortKey: `${p}_2_${pairKey}`,
+          html: `
+            <tr>
+              <td><strong>第 ${p} 節</strong></td>
+              <td><span class="leave-pill swap">🔁 ${escapeHtml(sw.note || '互調監考')}</span></td>
+              <td><strong>${escapeHtml(sw.t1)}</strong></td>
+              <td><strong style="color:#3730a3;">⇄ ${escapeHtml(sw.t2)}</strong></td>
+              <td style="font-size:0.84rem;color:#475569;">${escapeHtml([...d1, ...d2].join('、') || '（無）')}</td>
+              <td style="display:flex;gap:5px;flex-wrap:wrap;">
+                ${targetCodes.length ? `<button class="btn btn-green btn-sm" data-print-classes="${targetCodes.join(',')}">🖨️ 補印</button>` : ''}
+                <button class="btn btn-red btn-sm" data-del-swap-p="${p}" data-del-swap-k="${escapeHtml(pairKey)}">刪除</button>
+              </td>
+            </tr>
+          `
+        });
       });
+    });
 
-    const csv = '\uFEFF' + csvRows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    rows.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+    tbody.innerHTML = rows.length
+      ? rows.map(r => r.html).join('')
+      : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">此日尚無代課或互調紀錄</td></tr>';
+
+    tbody.querySelectorAll('[data-del-sub-p]').forEach(btn => {
+      btn.onclick = () => {
+        const p = btn.dataset.delSubP;
+        const origT = btn.dataset.delSubT;
+        if (db) {
+          db.ref(`terms/${state.config.activeTerm}/substitutes/${d}/byTeacher/${p}/${origT}`).remove();
+          db.ref(`terms/${state.config.activeTerm}/substitutes/${d}/meta/${p}/${origT}`).remove();
+        }
+        toast(`已移除 ${origT} 的代課設定`);
+      };
+    });
+    tbody.querySelectorAll('[data-del-swap-p]').forEach(btn => {
+      btn.onclick = () => {
+        const p = btn.dataset.delSwapP;
+        const k = btn.dataset.delSwapK;
+        if (db) db.ref(`terms/${state.config.activeTerm}/substitutes/${d}/swaps/${p}/${k}`).remove();
+        toast('已移除此筆互調監考紀錄');
+      };
+    });
+    tbody.querySelectorAll('[data-print-classes]').forEach(btn => {
+      btn.onclick = () => {
+        const clsStr = btn.dataset.printClasses;
+        const url = `print_labels.html?date=${encodeURIComponent(d)}&classes=${encodeURIComponent(clsStr)}`;
+        smartPrintWithSubtitleCheck(d, url);
+      };
+    });
+  }
+
+  // 一鍵補印當日所有異動班級（自動智慧帶入該日類別與副標題）
+  document.getElementById('btnReprintDaySubs').onclick = () => {
+    const d = state.subDate;
+    if (!d) { toast('⚠️ 請先選擇作業日期'); return; }
+    const aff = getDayAffectedInfo(d);
+    if (!aff.affectedClasses.length) {
+      toast('此日目前沒有受代課或互調影響的「考試班級」可供補印');
+      return;
+    }
+    const url = `print_labels.html?date=${encodeURIComponent(d)}&classes=${encodeURIComponent(aff.affectedClasses.join(','))}`;
+    smartPrintWithSubtitleCheck(d, url);
+  };
+
+  // CSV 下載共用 helper
+  function downloadCsvFile(filename, rows) {
+    const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = filename;
     a.click();
-    toast(`✅ 已匯出 ${filename}（共 ${allDuties.length} 筆明細）`);
   }
 
+  // 匯出當日代課與互調 CSV
   document.getElementById('btnExportDaySubCsv').onclick = () => {
-    if (!state.subDate) { toast('⚠️ 請先點選作業日期'); return; }
-    exportSubstitutesCsv([state.subDate], `代課與調監考明細_${state.subDate}.csv`);
-  };
-  document.getElementById('btnExportTermSubCsv').onclick = () => {
-    const allDates = Object.keys(state.termData.substitutes || {});
-    exportSubstitutesCsv(allDates, `全學期代課與鐘點統計_${state.config.activeTerm}.csv`);
-  };
-
-  // =========================================================
-  // 統一當日代課與互調清單 (含假別、影響班級、單筆補印與刪除)
-  // =========================================================
-  function renderSubList() {
     const d = state.subDate;
-    const tbody = document.getElementById('subListBody');
-    if (!d) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);">請先點選日期以檢視或新增代課／互調紀錄</td></tr>';
-      return;
-    }
-    const daySubObj = (state.termData.substitutes && state.termData.substitutes[d]) || {};
-    const daySub = daySubObj.byTeacher || {};
-    const dayNotes = daySubObj.notes || {};
-    const daySwaps = daySubObj.swaps || {};
-    const classCounts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
-    const examMeta = getExamMeta();
+    if (!d) { toast('⚠️ 請先選擇作業日期'); return; }
+    const daySubs = (state.termData.substitutes && state.termData.substitutes[d]) || {};
+    const dayMeta = daySubs.meta || {};
+    const aff = getDayAffectedInfo(d);
+    const rows = [['日期', '節次', '類型/假別', '請假/原教師', '代監考/互調對象', '影響班級', '節數']];
 
-    const expandedDuties = Core.expandDaySubstituteDuties({
-      dateStr: d,
-      schedule: state.termData.schedule,
-      classCounts,
-      dayPlans: state.termData.dayPlans,
-      substitutes: daySubObj,
-      examMeta
+    Object.keys(daySubs.byTeacher || {}).sort().forEach(p => {
+      const mp = daySubs.byTeacher[p] || {};
+      const mMeta = dayMeta[p] || {};
+      Object.keys(mp).sort().forEach(origT => {
+        const desc = aff.describeTeacher(p, origT);
+        rows.push([d, p === 'ALL' ? '全天' : `第${p}節`, mMeta[origT] || '代課', origT, mp[origT], desc.join('、'), desc.length || 0]);
+      });
     });
+    Object.keys(daySubs.swaps || {}).sort().forEach(p => {
+      const sp = daySubs.swaps[p] || {};
+      Object.keys(sp).sort().forEach(k => {
+        const sw = sp[k];
+        if (!sw || !sw.t1 || !sw.t2) return;
+        const d1 = aff.describeTeacher(p, sw.t1);
+        const d2 = aff.describeTeacher(p, sw.t2);
+        rows.push([d, `第${p}節`, sw.note || '互調監考', sw.t1, `⇄ ${sw.t2}`, [...d1, ...d2].join('、'), 0]);
+      });
+    });
+    if (rows.length === 1) { toast('此日尚無代課或互調紀錄可匯出'); return; }
+    downloadCsvFile(`代課與互調紀錄_${d}.csv`, rows);
+    toast(`✅ 已匯出代課與互調紀錄_${d}.csv`);
+  };
 
-    const rows = [];
-    // 1. 雙師互調列
-    Object.keys(daySwaps).sort((a, b) => Number(a) - Number(b)).forEach(p => {
-      const sMap = daySwaps[p] || {};
-      Object.keys(sMap).forEach(key => {
-        const s = sMap[key];
-        if (!s || !s.t1 || !s.t2) return;
-        const relDuties = expandedDuties.filter(x => x.kind === 'swap' && x.sourcePeriodKey === String(p) && x.sourceKey === key);
-        rows.push({
-          kind: 'swap', period: String(p), key, t1: s.t1, t2: s.t2,
-          note: s.note || '互調監考',
-          duties: relDuties
+  // 匯出全學期代課鐘點彙總 CSV（明細＋各師彙總）
+  document.getElementById('btnExportTermSubCsv').onclick = () => {
+    const allSubs = state.termData.substitutes || {};
+    const dates = Object.keys(allSubs).sort();
+    const detailRows = [['日期', '節次', '類型/假別', '請假/原教師', '代監考/互調對象', '影響班級', '折算節數']];
+    const teacherTotals = {};
+    const leaveTotals = {};
+
+    dates.forEach(d => {
+      const daySubs = allSubs[d] || {};
+      const dayMeta = daySubs.meta || {};
+      const aff = getDayAffectedInfo(d);
+      const dayByT = daySubs.byTeacher || {};
+
+      Object.keys(dayByT).sort().forEach(p => {
+        const mp = dayByT[p] || {};
+        const mMeta = dayMeta[p] || {};
+        Object.keys(mp).sort().forEach(origT => {
+          const newT = mp[origT];
+          // 若設定全天，扣除已有單節覆蓋的節次避免重複算鐘點
+          const desc = aff.describeTeacher(p, origT);
+          let count = 0;
+          if (p === 'ALL') {
+            desc.forEach(str => {
+              const pm = str.match(/^第(\d+)節/);
+              const pn = pm ? pm[1] : '';
+              if (!pn || !(dayByT[pn] && dayByT[pn][origT])) count++;
+            });
+          } else {
+            count = desc.length || 0;
+          }
+          detailRows.push([d, p === 'ALL' ? '全天' : `第${p}節`, mMeta[origT] || '代課', origT, newT, desc.join('、'), count]);
+          teacherTotals[newT] = (teacherTotals[newT] || 0) + count;
+          leaveTotals[origT] = (leaveTotals[origT] || 0) + count;
+        });
+      });
+
+      Object.keys(daySubs.swaps || {}).sort().forEach(p => {
+        const sp = daySubs.swaps[p] || {};
+        Object.keys(sp).sort().forEach(k => {
+          const sw = sp[k];
+          if (!sw || !sw.t1 || !sw.t2) return;
+          const d1 = aff.describeTeacher(p, sw.t1);
+          const d2 = aff.describeTeacher(p, sw.t2);
+          detailRows.push([d, `第${p}節`, sw.note || '互調監考', sw.t1, `⇄ ${sw.t2}`, [...d1, ...d2].join('、'), 0]);
         });
       });
     });
 
-    // 2. 請假排代列
-    Object.keys(daySub).sort((a, b) => (a === 'ALL' ? -1 : b === 'ALL' ? 1 : Number(a) - Number(b))).forEach(p => {
-      const pMap = daySub[p] || {};
-      const nMap = dayNotes[p] || {};
-      Object.keys(pMap).forEach(origT => {
-        const relDuties = expandedDuties.filter(x => x.kind === 'sub' && x.sourcePeriodKey === String(p) && x.origTeacher === origT);
-        rows.push({
-          kind: 'sub', period: String(p), origT, newT: pMap[origT],
-          note: nMap[origT] || '',
-          duties: relDuties
-        });
-      });
+    if (detailRows.length === 1) { toast('本學期尚無代課或互調紀錄可匯出'); return; }
+
+    detailRows.push([]);
+    detailRows.push(['=== 各教師代課節數彙總（不含雙師互調）===', '', '', '', '', '', '']);
+    detailRows.push(['教師姓名', '累計代課節數', '累計請假被代節數']);
+    const allNames = Array.from(new Set([...Object.keys(teacherTotals), ...Object.keys(leaveTotals)]))
+      .sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+    allNames.forEach(name => {
+      detailRows.push([name, teacherTotals[name] || 0, leaveTotals[name] || 0]);
     });
 
-    if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);">${escapeHtml(d)} 尚無代課或互調紀錄</td></tr>`;
-      return;
-    }
-
-    const allDayConflicts = Core.detectAllDayConflicts({
-      dateStr: d,
-      schedule: state.termData.schedule,
-      classCounts,
-      dayPlans: state.termData.dayPlans,
-      substitutes: daySubObj,
-      examMeta
-    });
-
-    tbody.innerHTML = rows.map(r => {
-      const examPairs = r.duties.filter(x => x.hasExam).map(x => `${x.period}:${x.targetClass}`);
-      const impactText = r.duties.length
-        ? r.duties.map(x => `第${x.period}節 ${x.targetClass}${x.hasExam ? (x.examSubject ? `(${x.examSubject})` : '') : '(自習)'}`).join('、')
-        : '（未對應到有課班級）';
-      const reprintBtnHtml = examPairs.length
-        ? `<button type="button" class="btn btn-green btn-sm" data-reprint-pairs="${escapeHtml(examPairs.join(','))}" title="僅補印受此筆影響的試場記錄表">🖨️ 補印</button>`
-        : '';
-
-      if (r.kind === 'swap') {
-        return `
-          <tr>
-            <td>第 ${escapeHtml(r.period)} 節</td>
-            <td><span class="leave-pill swap">🔁 雙師互調</span>${r.note && r.note !== '互調監考' ? `<div class="muted" style="font-size:0.75rem;margin-top:2px;">${escapeHtml(r.note)}</div>` : ''}</td>
-            <td><strong>${escapeHtml(r.t1)}</strong></td>
-            <td><strong>⇄ ${escapeHtml(r.t2)}</strong></td>
-            <td style="font-size:0.84rem;color:#475569;">${escapeHtml(impactText)}</td>
-            <td>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                ${reprintBtnHtml}
-                <button class="btn btn-red btn-sm" data-del-swap="${escapeHtml(r.period)}|${escapeHtml(r.key)}|${escapeHtml(r.t1)}|${escapeHtml(r.t2)}">刪除</button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }
-
-      const matched = allDayConflicts.filter(c => {
-        if (c.teacher !== r.newT) return false;
-        if (r.period === 'ALL') {
-          const singleOverride = daySub[String(c.period)] && daySub[String(c.period)][r.origT];
-          return !singleOverride;
-        }
-        return Number(r.period) === Number(c.period);
-      });
-      const conflictBadge = matched.length
-        ? '<div>' + matched.map(c => `<span class="sub-conflict-pill">⚠️ 第${c.period}節衝堂（${escapeHtml(c.duties.join('、'))}）</span>`).join(' ') + '</div>'
-        : '';
-
-      return `
-        <tr>
-          <td>${r.period === 'ALL' ? '全天' : `第 ${escapeHtml(r.period)} 節`}</td>
-          <td><span class="leave-pill">${escapeHtml(r.note || '請假排代')}</span></td>
-          <td>${escapeHtml(r.origT)}</td>
-          <td><strong>${escapeHtml(r.newT)}</strong>${conflictBadge}</td>
-          <td style="font-size:0.84rem;color:#475569;">${escapeHtml(impactText)}</td>
-          <td>
-            <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              ${reprintBtnHtml}
-              <button class="btn btn-red btn-sm" data-del-sub="${escapeHtml(r.period)}|${escapeHtml(r.origT)}|${escapeHtml(r.newT)}">刪除</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    }).join('');
-
-    tbody.querySelectorAll('[data-reprint-pairs]').forEach(btn => {
-      btn.onclick = () => openReprintForPairs(d, btn.dataset.reprintPairs.split(','));
-    });
-
-    tbody.querySelectorAll('[data-del-sub]').forEach(btn => {
-      btn.onclick = () => {
-        const [p, origT, newT] = btn.dataset.delSub.split('|');
-        const pLabel = p === 'ALL' ? '全天' : `第 ${p} 節`;
-        if (!confirm(`確定要刪除 ${d} ${pLabel}「${origT} → ${newT}」的代課紀錄嗎？`)) return;
-        if (db) {
-          const updates = {};
-          updates[`byTeacher/${p}/${origT}`] = null;
-          updates[`notes/${p}/${origT}`] = null;
-          db.ref(`terms/${state.config.activeTerm}/substitutes/${d}`).update(updates);
-        }
-        toast('已刪除代課紀錄');
-      };
-    });
-
-    tbody.querySelectorAll('[data-del-swap]').forEach(btn => {
-      btn.onclick = () => {
-        const [p, key, t1, t2] = btn.dataset.delSwap.split('|');
-        if (!confirm(`確定要刪除 ${d} 第 ${p} 節「${t1} ⇄ ${t2}」的雙師互調紀錄嗎？`)) return;
-        if (db) db.ref(`terms/${state.config.activeTerm}/substitutes/${d}/swaps/${p}/${key}`).remove();
-        toast('已刪除雙師互調紀錄');
-      };
-    });
-  }
+    downloadCsvFile(`全學期代課鐘點統計_${state.config.activeTerm}.csv`, detailRows);
+    toast(`✅ 已匯出全學期代課鐘點統計_${state.config.activeTerm}.csv`);
+  };
 
   // =========================================================
-  // TAB 4: 學期、課表、分機、學生人數（折疊面板）、彈幕與 PIN
+  // TAB 4: 學期、課表、分機與預設收合之 74 班人數管理
   // =========================================================
-  function readFileAutoEncoding(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const buf = new Uint8Array(reader.result);
-        let text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
-        if (text.includes('\uFFFD')) {
-          try { text = new TextDecoder('big5').decode(buf); } catch (e) {}
-        }
-        resolve(text);
-      };
-      reader.onerror = reject;
-      reader.readAsArrayBuffer(file);
-    });
-  }
-
   document.getElementById('btnCreateTerm').onclick = () => {
     const code = document.getElementById('newTermInput').value.trim().replace(/[.#$\[\]\/]/g, '');
     if (!code) { toast('請輸入學期代碼（如 115-2）'); return; }
@@ -3734,25 +4089,39 @@
     toast(`已建立並切換至學期 ${code}`);
   };
 
+  async function readCsvFileAutoDecode(file) {
+    const buf = await file.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    const hasBom = u8.length >= 3 && u8[0] === 0xEF && u8[1] === 0xBB && u8[2] === 0xBF;
+    if (hasBom) return new TextDecoder('utf-8').decode(u8);
+    try {
+      const utf8Text = new TextDecoder('utf-8', { fatal: true }).decode(u8);
+      if (/班級|星期|節次|教師|分機|姓名/.test(utf8Text)) return utf8Text;
+    } catch (e) {}
+    return new TextDecoder('big5').decode(u8);
+  }
+
   document.getElementById('btnImportStc').onclick = async () => {
     const file = document.getElementById('stcFileInput').files[0];
     if (!file) { toast('請先選擇 STC_配課表.csv'); return; }
     try {
-      const text = await readFileAutoEncoding(file);
-      const parsed = Core.parseSTCCsv(text);
+      const text = await readCsvFileAutoDecode(file);
+      const parsed = Core.parseStcCsv(text);
       const term = state.config.activeTerm;
+      const hadCampusSync = !!(state.termData.meta && state.termData.meta.campusSyncInfo && state.termData.meta.campusSyncInfo.syncedAt);
       if (db) {
         await db.ref(`terms/${term}/schedule`).set(parsed.schedule);
         await db.ref(`terms/${term}/meta`).update({
           classCounts: parsed.classCounts,
           teachers: parsed.teachers,
           rowCount: parsed.rowCount,
+          campusSyncInfo: null,
           updatedAt: Date.now()
         });
       }
-      toast(`成功匯入 ${parsed.rowCount} 筆課表（${parsed.teachers.length} 位教師）`);
+      toast(`成功匯入 ${parsed.rowCount} 筆課表（${parsed.teachers.length} 位教師）${hadCampusSync ? '，已清除舊的 iSpace 快照標記' : ''}`);
     } catch (err) {
-      toast('匯入失敗：' + err.message);
+      alert('匯入 STC 課表失敗：' + err.message);
     }
   };
 
@@ -3760,124 +4129,774 @@
     const file = document.getElementById('extFileInput').files[0];
     if (!file) { toast('請先選擇 分機.csv'); return; }
     try {
-      const text = await readFileAutoEncoding(file);
+      const text = await readCsvFileAutoDecode(file);
       const parsed = Core.parseExtensionsCsv(text);
+      const term = state.config.activeTerm;
+      const hadCampusSync = !!(state.termData.meta && state.termData.meta.campusSyncInfo && state.termData.meta.campusSyncInfo.syncedAt);
       if (db) {
-        await db.ref(`terms/${state.config.activeTerm}/meta/extensions`).set(parsed.extensions);
+        const extUpdates = {
+          extensions: parsed.extensions,
+          updatedAt: Date.now()
+        };
+        if (hadCampusSync) {
+          extUpdates['campusSyncInfo/extSource'] = 'csv';
+          extUpdates['campusSyncInfo/extUpdatedAt'] = Date.now();
+          extUpdates['campusSyncInfo/extensionCount'] = parsed.count;
+        }
+        await db.ref(`terms/${term}/meta`).update(extUpdates);
       }
-      toast(`成功匯入 ${parsed.count} 筆教師分機資料`);
+      toast(`成功匯入 ${parsed.count} 筆教師分機資料${hadCampusSync ? '（已標記分機為手動 CSV 覆寫）' : ''}`);
     } catch (err) {
-      toast('匯入失敗：' + err.message);
+      alert('匯入分機表失敗：' + err.message);
     }
   };
 
-  // all.xlsx local student count parser + collapsible 74-class manual editor
+  // Collapsible 74-class Student Counts Editor（預設收合）
   document.getElementById('btnToggleCountsEditor').onclick = () => {
     state.countsExpanded = !state.countsExpanded;
     document.getElementById('studentCountsCollapse').style.display = state.countsExpanded ? 'block' : 'none';
+    const counts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const totalCls = (Number(counts[7] || 0) + Number(counts[8] || 0) + Number(counts[9] || 0)) || 74;
     document.getElementById('btnToggleCountsEditor').textContent = state.countsExpanded
-      ? '🔼 收合 74 班人數'
-      : '🔽 展開手動微調 74 班人數';
+      ? `🔼 收合手動微調 ${totalCls} 班人數`
+      : `🔽 展開手動微調 ${totalCls} 班人數`;
   };
 
   document.getElementById('btnImportXlsx').onclick = async () => {
     const file = document.getElementById('xlsxFileInput').files[0];
-    if (!file) { toast('請先選擇 all.xlsx 檔案'); return; }
-    if (typeof XLSX === 'undefined') { toast('Excel 解析元件尚未載入完成，請稍後再試'); return; }
+    if (!file) { toast('請先選擇 all.xlsx'); return; }
+    if (!window.XLSX) { alert('Excel 解析元件尚未載入，請檢查網路連線'); return; }
     try {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: 'array' });
-      let rows = [];
-      if (wb.SheetNames.includes('Worksheet')) {
-        rows = XLSX.utils.sheet_to_json(wb.Sheets['Worksheet'], { defval: '' });
-      } else if (['7', '8', '9'].every(s => wb.SheetNames.includes(s))) {
-        ['7', '8', '9'].forEach(s => {
-          rows = rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[s], { defval: '' }));
-        });
-      } else {
-        rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false });
+
+      if (rows.length < 2) throw new Error('檔案內容為空');
+      const header = rows[0].map(h => String(h || '').trim());
+      let clsCol = header.findIndex(h => h === '班級' || h === '班別' || h.includes('班級'));
+      if (clsCol === -1) {
+        clsCol = header.findIndex((h, i) => rows.slice(1, 20).some(r => /^(7|8|9|七|八|九)\d{2}$/.test(String(r[i] || '').trim())));
+      }
+      if (clsCol === -1) throw new Error('找不到「班級」欄位，請確認 Excel 第一列標題');
+
+      const counts = {};
+      let totalStudents = 0;
+      for (let i = 1; i < rows.length; i++) {
+        const raw = String((rows[i] && rows[i][clsCol]) || '').trim();
+        if (!raw) continue;
+        const code = raw.replace(/^七/, '7').replace(/^八/, '8').replace(/^九/, '9').replace(/年|班/g, '').replace(/[^0-9]/g, '');
+        if (/^[789]\d{2}$/.test(code)) {
+          counts[code] = (counts[code] || 0) + 1;
+          totalStudents++;
+        } else if (/^[789]\d$/.test(code)) {
+          const norm = `${code[0]}0${code[1]}`;
+          counts[norm] = (counts[norm] || 0) + 1;
+          totalStudents++;
+        }
       }
 
-      const parsed = Core.parseStudentCountsFromJson(rows);
-      if (db) {
-        state.countsDirty = false;
-        await db.ref(`terms/${state.config.activeTerm}/meta/studentCounts`).set(parsed.studentCounts);
-      }
-      toast(`本機統計完成：共 ${parsed.classCount} 班、${parsed.totalStudents} 人（僅存各班人數，個資未上傳）`);
+      if (totalStudents === 0) throw new Error('未解析出任何 7/8/9 年級班級人數，請檢查班級欄位格式');
+      state.countsDirty = false;
+      if (db) await db.ref(`terms/${state.config.activeTerm}/meta/studentCounts`).set(counts);
+      toast(`✅ 本機統計完成：共 ${Object.keys(counts).length} 班、${totalStudents} 人（零個資上傳）`);
     } catch (err) {
-      toast('解析失敗：' + err.message);
+      alert('統計 all.xlsx 失敗：' + err.message);
     }
   };
 
   function renderStudentCountsEditor() {
-    const wrap = document.getElementById('studentCountsEditor');
     const classCounts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
     const studentCounts = (state.termData.meta && state.termData.meta.studentCounts) || {};
+    const wrap = document.getElementById('studentCountsEditor');
 
-    let totalStudents = 0;
-    let filledClasses = 0;
+    let totalCls = 0, totalStu = 0;
     let html = '';
 
     [7, 8, 9].forEach(g => {
       const n = Number(classCounts[g] || classCounts[String(g)] || 0);
-      let gTotal = 0;
-      let itemsHtml = '';
+      totalCls += n;
+      html += `<div style="margin-top:12px;font-weight:800;color:var(--brand);">${g === 7 ? '七年級' : g === 8 ? '八年級' : '九年級'}（${n} 班）</div><div class="sc-grid">`;
       for (let i = 1; i <= n; i++) {
         const code = `${g}${String(i).padStart(2, '0')}`;
         const val = studentCounts[code] !== undefined ? Number(studentCounts[code]) : '';
-        if (val !== '') { gTotal += val; totalStudents += val; filledClasses++; }
-        itemsHtml += `
-          <div class="sc-item">
-            <span>${code}</span>
-            <input type="number" min="0" max="99" class="sc-inp" data-code="${code}" value="${val}" placeholder="-" />
-          </div>
-        `;
+        if (val !== '') totalStu += val;
+        html += `<div class="sc-item"><span>${code}</span><input type="number" min="0" max="99" class="sc-inp" data-code="${code}" value="${val}" /></div>`;
       }
-      html += `
-        <div style="margin-top:12px;">
-          <div style="font-weight:700;font-size:0.9rem;color:#334155;">
-            ${g === 7 ? '七年級' : g === 8 ? '八年級' : '九年級'}（${n} 班，合計 ${gTotal} 人）
-          </div>
-          <div class="sc-grid">${itemsHtml}</div>
-        </div>
-      `;
+      html += '</div>';
     });
 
     wrap.innerHTML = html;
     wrap.querySelectorAll('.sc-inp').forEach(inp => {
       inp.oninput = () => { state.countsDirty = true; };
     });
-    document.getElementById('studentCountSummary').textContent =
-      filledClasses ? `已設定 ${filledClasses} 班・全校共 ${totalStudents} 人` : '尚未匯入人數';
+
+    const toggleBtn = document.getElementById('btnToggleCountsEditor');
+    toggleBtn.textContent = state.countsExpanded
+      ? `🔼 收合手動微調 ${totalCls} 班人數`
+      : `🔽 展開手動微調 ${totalCls} 班人數`;
+
+    const filledCls = Object.keys(studentCounts).length;
+    document.getElementById('studentCountSummary').textContent = filledCls
+      ? `已設定 ${filledCls} 班・總人數 ${totalStu} 人`
+      : '尚未匯入人數';
   }
 
   document.getElementById('btnSaveManualCounts').onclick = () => {
     const out = {};
-    let total = 0, cnt = 0;
     document.querySelectorAll('.sc-inp').forEach(inp => {
-      const raw = inp.value.trim();
-      if (raw !== '') {
-        const v = Math.max(0, parseInt(raw, 10) || 0);
-        out[inp.dataset.code] = v;
-        total += v;
-        cnt++;
-      }
+      const v = inp.value.trim();
+      if (v !== '') out[inp.dataset.code] = Math.max(0, Number(v) || 0);
     });
     state.countsDirty = false;
-    if (db) {
-      db.ref(`terms/${state.config.activeTerm}/meta/studentCounts`).set(out);
-    }
-    toast(`已儲存 ${cnt} 班應到人數（全校共 ${total} 人）`);
+    if (db) db.ref(`terms/${state.config.activeTerm}/meta/studentCounts`).set(out);
+    toast('✅ 已儲存各班手動人數');
   };
 
-  // ---------------------------------------------------------
-  // iSpace 一鍵同步課表與分機 (v32 方案 B：預覽 + 凍結快照)
-  // ---------------------------------------------------------
-  const campusSyncState = {
-    rawData: null,
-    nameModes: {}, // { [scheduleName]: 'office' | 'schedule' | 'none' }
-    parsed: null
+  // =========================================================
+  // 名冊系統公開 API（roster-api.js）同步與差異預覽 (v33)
+  // =========================================================
+  function ensureRosterApiLoaded(timeoutMs = 8000) {
+    if (window.RosterAPI && typeof window.RosterAPI.getSummary === 'function' && typeof window.RosterAPI.getPublicClasses === 'function') {
+      return Promise.resolve(window.RosterAPI);
+    }
+    if (ensureRosterApiLoaded._p) return ensureRosterApiLoaded._p;
+
+    ensureRosterApiLoaded._p = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      let settled = false;
+      const cleanupAndReject = (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (s.parentNode) s.parentNode.removeChild(s);
+        ensureRosterApiLoaded._p = null;
+        reject(err);
+      };
+      const timer = setTimeout(() => {
+        cleanupAndReject(new Error('載入 roster-api.js 逾時，請檢查網路連線'));
+      }, timeoutMs);
+
+      s.src = ROSTER_API_URL;
+      s.async = true;
+      s.onload = () => {
+        if (settled) return;
+        if (window.RosterAPI && typeof window.RosterAPI.getSummary === 'function' && typeof window.RosterAPI.getPublicClasses === 'function') {
+          settled = true;
+          clearTimeout(timer);
+          resolve(window.RosterAPI);
+        } else {
+          cleanupAndReject(new Error('roster-api.js 已載入，但找不到完整的 RosterAPI 介面'));
+        }
+      };
+      s.onerror = () => {
+        cleanupAndReject(new Error('無法連線至 roster-api.js'));
+      };
+      document.head.appendChild(s);
+    });
+    return ensureRosterApiLoaded._p;
+  }
+
+  function toRosterClassCode(item) {
+    if (!item || typeof item !== 'object') return null;
+    let g = Number(item.grade);
+    let c = Number(item.cls);
+    if (!Number.isInteger(g) || !Number.isInteger(c)) {
+      const m = String(item.classKey || '').trim().match(/^([789])_(\d{1,2})$/);
+      if (m) { g = Number(m[1]); c = Number(m[2]); }
+    }
+    if (![7, 8, 9].includes(g) || !Number.isInteger(c) || c < 1 || c > 99) return null;
+    return `${g}${String(c).padStart(2, '0')}`;
+  }
+
+  function getStcValidCodes() {
+    const classCounts = (state.termData.meta && state.termData.meta.classCounts) || Core.DEFAULT_CLASS_COUNTS;
+    const valid = [];
+    [7, 8, 9].forEach(g => {
+      const n = Number(classCounts[g] || classCounts[String(g)] || 0);
+      for (let i = 1; i <= n; i++) valid.push(`${g}${String(i).padStart(2, '0')}`);
+    });
+    return valid;
+  }
+
+  function computeRosterDiff(summary, classes) {
+    const localTerm = String((state.config && state.config.activeTerm) || '').trim();
+    const remoteSem = String((summary && summary.semesterId) || '').trim();
+    const schoolName = String((summary && summary.schoolName) || '名冊系統').trim();
+    const usingDefaultClassCounts = !(state.termData.meta && state.termData.meta.rowCount);
+
+    if (!remoteSem || !localTerm || remoteSem !== localTerm) {
+      return {
+        semesterMismatch: true,
+        localTerm,
+        remoteSem,
+        schoolName,
+        summary,
+        usingDefaultClassCounts,
+        diffItems: [],
+        sameCount: 0,
+        extraItems: [],
+        missingCodes: [],
+        invalidItems: [],
+        localTotal: 0,
+        remoteMatchedTotal: 0,
+        remoteAllTotal: Number.isFinite(Number(summary && summary.totalStudents)) ? Number(summary.totalStudents) : 0
+      };
+    }
+
+    const validCodes = getStcValidCodes();
+    const validSet = new Set(validCodes);
+    const currentCounts = (state.termData.meta && state.termData.meta.studentCounts) || {};
+    const seen = new Set();
+
+    const diffItems = [];
+    const extraItems = [];
+    const invalidItems = [];
+    let sameCount = 0;
+    let remoteMatchedTotal = 0;
+
+    (Array.isArray(classes) ? classes : []).forEach(item => {
+      const code = toRosterClassCode(item);
+      const rawCount = item ? item.studentCount : undefined;
+      const count = (typeof rawCount === 'boolean' || rawCount === '' || rawCount === null || rawCount === undefined)
+        ? NaN
+        : Number(rawCount);
+      if (!code || !Number.isInteger(count) || count < 0 || count > 99) {
+        invalidItems.push(String((item && (item.label || item.classKey)) || '未知班級'));
+        return;
+      }
+      if (seen.has(code)) {
+        invalidItems.push(`${code}（重複資料）`);
+        return;
+      }
+      seen.add(code);
+
+      if (!validSet.has(code)) {
+        extraItems.push({ code, label: String((item && item.label) || `${code}班`), studentCount: count });
+        return;
+      }
+
+      remoteMatchedTotal += count;
+      const rawOld = currentCounts[code];
+      const parsedOld = (typeof rawOld === 'boolean' || rawOld === '' || rawOld === null || rawOld === undefined)
+        ? NaN
+        : Number(rawOld);
+      const hasOld = Number.isFinite(parsedOld);
+      const oldVal = hasOld ? parsedOld : null;
+
+      if (!hasOld || oldVal !== count) {
+        diffItems.push({
+          code,
+          label: String((item && item.label) || `${code}班`),
+          oldVal,
+          newVal: count,
+          delta: hasOld ? (count - oldVal) : null,
+          maxSeat: Number((item && item.maxSeat) || 0),
+          emptyCount: Number((item && item.emptyCount) || 0)
+        });
+      } else {
+        sameCount++;
+      }
+    });
+
+    diffItems.sort((a, b) => Number(a.code) - Number(b.code));
+    const missingCodes = validCodes.filter(c => !seen.has(c));
+
+    let localTotal = 0;
+    validCodes.forEach(c => {
+      const raw = currentCounts[c];
+      const v = (typeof raw === 'boolean' || raw === '' || raw === null || raw === undefined) ? NaN : Number(raw);
+      if (Number.isFinite(v)) localTotal += v;
+    });
+
+    return {
+      semesterMismatch: false,
+      localTerm,
+      remoteSem,
+      schoolName,
+      summary,
+      usingDefaultClassCounts,
+      diffItems,
+      sameCount,
+      extraItems,
+      missingCodes,
+      invalidItems,
+      localTotal,
+      remoteMatchedTotal,
+      remoteAllTotal: Number.isFinite(Number(summary && summary.totalStudents)) ? Number(summary.totalStudents) : remoteMatchedTotal
+    };
+  }
+
+  function updateTabRosterBadge(count) {
+    const tabBtn = document.querySelector('[data-tab="tabSetup"]');
+    if (!tabBtn) return;
+    let badge = tabBtn.querySelector('.tab-diff-badge');
+    if (count > 0) {
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'tab-diff-badge';
+        tabBtn.appendChild(badge);
+      }
+      badge.textContent = String(count);
+      badge.title = `有 ${count} 班人數與名冊不同`;
+    } else if (badge) {
+      badge.remove();
+    }
+  }
+
+  function renderRosterSyncInfo() {
+    const el = document.getElementById('rosterLastSyncInfo');
+    if (!el) return;
+    const info = state.termData.meta && state.termData.meta.rosterSyncInfo;
+    if (info && info.syncedAt) {
+      const tStr = formatIsoLocal(new Date(info.syncedAt).toISOString());
+      const kept = Number(info.keptCount || 0);
+      const updated = Number(info.updatedCount || 0);
+      const sem = info.semesterId || '';
+      el.innerHTML = `上次同步寫入：<strong>${escapeHtml(tStr)}</strong>（更新 ${updated} 班${kept > 0 ? `／保留 ${kept} 班` : ''}${sem ? `，名冊學期 ${escapeHtml(sem)}` : ''}）`;
+    } else {
+      el.textContent = '尚未執行名冊 API 同步寫入。';
+    }
+  }
+
+  function renderRosterDiffBanner(errMsg) {
+    const banner = document.getElementById('rosterDiffBanner');
+    const lastEl = document.getElementById('rosterLastCheck');
+    if (!banner) return;
+
+    if (errMsg) {
+      banner.style.display = 'flex';
+      banner.className = 'roster-banner muted-box';
+      banner.innerHTML = `<span>ℹ️ 目前無法連線名冊系統（${escapeHtml(errMsg)}）。仍可使用下方 <code>all.xlsx</code> 與手動微調。</span>`;
+      if (lastEl) lastEl.textContent = '比對失敗';
+      updateTabRosterBadge(0);
+      return;
+    }
+
+    const d = rosterState.diff;
+    if (!d) {
+      banner.style.display = 'none';
+      if (lastEl) lastEl.textContent = rosterState.checking ? '背景比對中...' : '';
+      updateTabRosterBadge(0);
+      return;
+    }
+
+    if (lastEl && rosterState.cache && rosterState.cache.fetchedAt) {
+      lastEl.textContent = `上次比對：${rosterState.cache.fetchedAt.toLocaleTimeString('zh-TW', { hour12: false })}`;
+    }
+
+    if (d.semesterMismatch) {
+      banner.style.display = 'flex';
+      banner.className = 'roster-banner warn';
+      banner.innerHTML = `
+        <span>⛔ 學期不一致：名冊為 <b>${escapeHtml(d.remoteSem || '未設定')}</b>、本系統為 <b>${escapeHtml(d.localTerm || '未設定')}</b>，已強制阻擋同步</span>
+        <button type="button" class="btn btn-red btn-sm" id="btnBannerViewMismatch">檢視說明</button>
+      `;
+      const bm = document.getElementById('btnBannerViewMismatch');
+      if (bm) bm.onclick = () => openRosterSyncModal(false);
+      updateTabRosterBadge(0);
+      return;
+    }
+
+    const n = d.diffItems.length;
+    if (n > 0) {
+      const notes = [];
+      if (d.extraItems.length) notes.push(`略過多出 ${d.extraItems.length} 班`);
+      if (d.missingCodes.length) notes.push(`名冊缺 ${d.missingCodes.length} 班`);
+      const extraNote = notes.length ? `（${notes.join('／')}）` : '';
+      banner.style.display = 'flex';
+      banner.className = 'roster-banner diff';
+      banner.innerHTML = `
+        <span>🔔 與名冊系統（${escapeHtml(d.remoteSem)}）比對：<strong>有 ${n} 班人數與名冊不同</strong>${escapeHtml(extraNote)}</span>
+        <button type="button" class="btn btn-orange btn-sm" id="btnBannerOpenDiff">檢視差異並同步</button>
+      `;
+      const btn = document.getElementById('btnBannerOpenDiff');
+      if (btn) btn.onclick = () => openRosterSyncModal(false);
+      updateTabRosterBadge(n);
+    } else {
+      const notes = [];
+      if (d.extraItems.length) notes.push(`已略過課表外 ${d.extraItems.length} 班`);
+      if (d.missingCodes.length) notes.push(`名冊缺 ${d.missingCodes.length} 班`);
+      const extraNote = notes.length ? `（${notes.join('／')}）` : '';
+      banner.style.display = 'flex';
+      banner.className = 'roster-banner ok';
+      banner.innerHTML = `<span>✅ 與名冊系統（${escapeHtml(d.remoteSem)}）一致（比對 ${d.sameCount} 班皆相同）${escapeHtml(extraNote)}</span>`;
+      updateTabRosterBadge(0);
+    }
+  }
+
+  async function fetchRosterData(forceRefresh) {
+    const api = await ensureRosterApiLoaded();
+    // 順序抓取並雙傳 forceRefresh，避免共用快取競爭或舊資料殘留
+    const summary = await api.getSummary({ forceRefresh: !!forceRefresh });
+    const classes = await api.getPublicClasses({ forceRefresh: !!forceRefresh });
+    if (!summary || typeof summary !== 'object') {
+      throw new Error('名冊摘要資料格式異常或尚未發布');
+    }
+    if (!Array.isArray(classes) || classes.length === 0) {
+      throw new Error('名冊系統目前尚未發布任何班級人數資料');
+    }
+    rosterState.cache = { summary, classes, fetchedAt: new Date() };
+    return rosterState.cache;
+  }
+
+  function recomputeRosterDiffFromCache() {
+    if (!rosterState.cache) return;
+    rosterState.diff = computeRosterDiff(rosterState.cache.summary, rosterState.cache.classes);
+    renderRosterDiffBanner();
+  }
+
+  async function maybeAutoCheckRoster() {
+    if (!state.unlocked || rosterState.checking) return;
+    const term = String((state.config && state.config.activeTerm) || '').trim();
+    if (!term || rosterState.termLoadedFor !== term || rosterState.autoCheckedTerm === term) return;
+
+    rosterState.checking = true;
+    rosterState.autoCheckedTerm = term;
+    const seq = ++rosterState.checkSeq;
+    renderRosterDiffBanner();
+
+    try {
+      const data = await fetchRosterData(true);
+      if (seq !== rosterState.checkSeq || String((state.config && state.config.activeTerm) || '').trim() !== term) {
+        return;
+      }
+      rosterState.diff = computeRosterDiff(data.summary, data.classes);
+      renderRosterDiffBanner();
+
+      if (!rosterState.diff.semesterMismatch && rosterState.diff.diffItems.length > 0 && rosterState.hasToastedTerm !== term) {
+        rosterState.hasToastedTerm = term;
+        toast(`名冊比對提示：有 ${rosterState.diff.diffItems.length} 班人數與名冊不同（可至設定頁確認同步）`);
+      }
+    } catch (err) {
+      if (seq !== rosterState.checkSeq || String((state.config && state.config.activeTerm) || '').trim() !== term) {
+        return;
+      }
+      console.warn('[RosterSync] 背景比對略過:', err && err.message);
+      renderRosterDiffBanner((err && err.message) || '連線失敗');
+    } finally {
+      rosterState.checking = false;
+      if (String((state.config && state.config.activeTerm) || '').trim() !== term) {
+        setTimeout(maybeAutoCheckRoster, 0);
+      }
+    }
+  }
+
+  function updateRosterCheckedSummary() {
+    const ms = rosterState.modal;
+    const summaryEl = document.getElementById('rosterCheckedSummary');
+    const confirmBtn = document.getElementById('btnConfirmRosterSync');
+    if (!ms || ms.diff.semesterMismatch) {
+      if (summaryEl) summaryEl.textContent = '⛔ 學期代碼不一致，已強制阻擋寫入';
+      if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = '⛔ 已阻擋寫入';
+      }
+      return;
+    }
+
+    const total = ms.diff.diffItems.length;
+    const checked = ms.checkedCodes.size;
+    const skipped = total - checked;
+    if (total === 0) {
+      if (summaryEl) summaryEl.textContent = '所有比對班級皆已一致，無須寫入';
+      if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = '✅ 確認寫入已勾選班級';
+      }
+    } else {
+      if (summaryEl) {
+        summaryEl.textContent = `已勾選 ${checked} / ${total} 班${skipped > 0 ? `（未勾選的 ${skipped} 班將保留原人數）` : ''}`;
+      }
+      if (confirmBtn) {
+        confirmBtn.disabled = checked === 0;
+        confirmBtn.textContent = checked > 0
+          ? `✅ 確認寫入已勾選 ${checked} 班`
+          : '請至少勾選 1 班';
+      }
+    }
+  }
+
+  function renderRosterModal() {
+    const ms = rosterState.modal;
+    if (!ms) return;
+    const d = ms.diff;
+    const metaEl = document.getElementById('rosterModalMeta');
+    const bodyEl = document.getElementById('rosterModalBody');
+
+    metaEl.textContent = `${d.schoolName}｜名冊學期：${d.remoteSem || '未設定'}｜本系統學期：${d.localTerm || '未設定'}`;
+
+    // 強制阻擋：學期代碼不一致或為空
+    if (d.semesterMismatch) {
+      bodyEl.innerHTML = `
+        <div class="roster-block-alert">
+          ⛔ 學期代碼不一致，已強制阻擋寫入！<br>
+          名冊系統目前為「<b>${escapeHtml(d.remoteSem || '未設定')}</b>」，
+          領考卷系統目前為「<b>${escapeHtml(d.localTerm || '未設定')}</b>」。<br>
+          為避免將其他學期人數誤蓋目前學期資料，系統已隱藏勾選清單並鎖定寫入按鈕。<br>
+          請先切換至正確學期，或請註冊組確認名冊系統已發布對應學期的公開摘要後再重試。
+        </div>
+      `;
+      updateRosterCheckedSummary();
+      return;
+    }
+
+    let html = `
+      <div class="sync-stat-grid">
+        <div class="sync-stat-box">
+          <div class="sync-stat-val" style="color:${d.diffItems.length ? '#d97706' : '#059669'};">${d.diffItems.length}</div>
+          <div class="sync-stat-lbl">有差異班數</div>
+        </div>
+        <div class="sync-stat-box">
+          <div class="sync-stat-val" style="color:#059669;">${d.sameCount}</div>
+          <div class="sync-stat-lbl">與名冊一致</div>
+        </div>
+        <div class="sync-stat-box">
+          <div class="sync-stat-val">${d.remoteMatchedTotal.toLocaleString()}</div>
+          <div class="sync-stat-lbl">比對班級名冊合計</div>
+        </div>
+        <div class="sync-stat-box">
+          <div class="sync-stat-val">${d.localTotal.toLocaleString()}</div>
+          <div class="sync-stat-lbl">本系統已填合計</div>
+        </div>
+      </div>
+    `;
+
+    if (d.usingDefaultClassCounts) {
+      html += `<div class="sync-alert sync-alert-info">ℹ️ 本學期尚未匯入 STC／iSpace 課表，目前暫以系統預設班級數（${getStcValidCodes().length} 班）作為比對基準。</div>`;
+    }
+    if (d.extraItems.length) {
+      html += `<div class="sync-alert sync-alert-warn">ℹ️ 名冊另有 ${d.extraItems.length} 班不在本學期課表班數範圍內，將<strong>自動略過不寫入</strong>：${escapeHtml(d.extraItems.map(x => `${x.code}(${x.studentCount}人)`).join('、'))}</div>`;
+    }
+    if (d.missingCodes.length) {
+      html += `<div class="sync-alert sync-alert-warn">ℹ️ 本學期課表有 ${d.missingCodes.length} 班未出現在名冊摘要中，將<strong>保留原本人數不覆蓋</strong>：${escapeHtml(d.missingCodes.join('、'))}</div>`;
+    }
+    if (d.invalidItems.length) {
+      html += `<div class="sync-alert sync-alert-err">⚠️ 已略過異常或重複資料：${escapeHtml(d.invalidItems.join('、'))}</div>`;
+    }
+
+    if (d.diffItems.length === 0) {
+      html += `<div class="sync-alert sync-alert-ok" style="text-align:center;font-weight:700;">✅ 所有可比對的 ${d.sameCount} 班人數與名冊系統完全一致，無需更新！</div>`;
+      bodyEl.innerHTML = html;
+      updateRosterCheckedSummary();
+      return;
+    }
+
+    html += `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <span class="muted" style="font-weight:600;color:#334155;">取消勾選可保留手動微調班級（例如抽離考場或轉學待核定班級）：</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="btnRosterCheckAll" class="btn btn-outline btn-sm">全選</button>
+          <button type="button" id="btnRosterCheckNone" class="btn btn-outline btn-sm">全不選</button>
+        </div>
+      </div>
+      <div class="roster-modal-scroll">
+        <table class="roster-diff-table">
+          <thead>
+            <tr>
+              <th style="width:54px;">更新</th>
+              <th style="width:92px;">班級</th>
+              <th style="width:78px;">目前</th>
+              <th style="width:78px;">名冊</th>
+              <th style="width:82px;">差異</th>
+              <th>備註（座號／空號）</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${d.diffItems.map(item => {
+              const checked = ms.checkedCodes.has(item.code);
+              const deltaHtml = item.delta === null
+                ? `<span class="roster-delta-new">新增</span>`
+                : (item.delta > 0
+                    ? `<span class="roster-delta-up">+${item.delta}</span>`
+                    : `<span class="roster-delta-down">${item.delta}</span>`);
+              const seatNote = item.maxSeat > 0
+                ? `至 ${item.maxSeat} 號${item.emptyCount > 0 ? `（含空號 ${item.emptyCount}）` : '（無空號）'}`
+                : '—';
+              return `
+                <tr class="${checked ? '' : 'unchecked'}" data-row-code="${escapeHtml(item.code)}">
+                  <td><input type="checkbox" class="roster-chk" data-code="${escapeHtml(item.code)}" aria-label="更新 ${escapeHtml(item.code)} 班" ${checked ? 'checked' : ''} /></td>
+                  <td><strong>${escapeHtml(item.code)}</strong></td>
+                  <td>${item.oldVal === null ? '<span class="muted">未設定</span>' : item.oldVal}</td>
+                  <td><strong>${item.newVal}</strong></td>
+                  <td>${deltaHtml}</td>
+                  <td class="muted">${escapeHtml(seatNote)}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    bodyEl.innerHTML = html;
+
+    bodyEl.querySelectorAll('.roster-chk').forEach(chk => {
+      chk.onchange = () => {
+        const code = chk.dataset.code;
+        const tr = bodyEl.querySelector(`tr[data-row-code="${code}"]`);
+        if (chk.checked) ms.checkedCodes.add(code);
+        else ms.checkedCodes.delete(code);
+        if (tr) tr.classList.toggle('unchecked', !chk.checked);
+        updateRosterCheckedSummary();
+      };
+    });
+
+    const btnAll = document.getElementById('btnRosterCheckAll');
+    const btnNone = document.getElementById('btnRosterCheckNone');
+    if (btnAll) {
+      btnAll.onclick = () => {
+        d.diffItems.forEach(item => ms.checkedCodes.add(item.code));
+        bodyEl.querySelectorAll('.roster-chk').forEach(c => { c.checked = true; });
+        bodyEl.querySelectorAll('tr[data-row-code]').forEach(tr => tr.classList.remove('unchecked'));
+        updateRosterCheckedSummary();
+      };
+    }
+    if (btnNone) {
+      btnNone.onclick = () => {
+        ms.checkedCodes.clear();
+        bodyEl.querySelectorAll('.roster-chk').forEach(c => { c.checked = false; });
+        bodyEl.querySelectorAll('tr[data-row-code]').forEach(tr => tr.classList.add('unchecked'));
+        updateRosterCheckedSummary();
+      };
+    }
+
+    updateRosterCheckedSummary();
+  }
+
+  function closeRosterSyncModal() {
+    document.getElementById('modalRosterSync').classList.remove('open');
+    rosterState.modal = null;
+  }
+
+  async function openRosterSyncModal(forceRefresh = true, options = {}) {
+    const { preserveUnchecked = false } = options;
+    if (state.countsDirty && !preserveUnchecked) {
+      if (!confirm('手動微調區有尚未儲存的修改，若確認同步寫入將重新載入雲端最新人數（未儲存的手動輸入將被放棄；若只開啟查看後按取消則會保留）。確定要開啟嗎？')) {
+        return;
+      }
+    }
+
+    const syncBtn = document.getElementById('btnSyncRoster');
+    const refreshBtn = document.getElementById('btnRefreshRosterInModal');
+    const origSyncText = syncBtn ? syncBtn.textContent : '';
+    const prevUnchecked = (preserveUnchecked && rosterState.modal && rosterState.modal.diff && !rosterState.modal.diff.semesterMismatch)
+      ? new Set(rosterState.modal.diff.diffItems.filter(x => !rosterState.modal.checkedCodes.has(x.code)).map(x => x.code))
+      : new Set();
+
+    if (syncBtn) { syncBtn.disabled = true; syncBtn.textContent = '⏳ 讀取名冊中...'; }
+    if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = '⏳ 抓取中...'; }
+
+    try {
+      const data = (forceRefresh || !rosterState.cache)
+        ? await fetchRosterData(true)
+        : rosterState.cache;
+      const diff = computeRosterDiff(data.summary, data.classes);
+      rosterState.diff = diff;
+      renderRosterDiffBanner();
+
+      const checkedSet = new Set();
+      diff.diffItems.forEach(item => {
+        if (!prevUnchecked.has(item.code)) checkedSet.add(item.code);
+      });
+
+      rosterState.modal = {
+        localTerm: diff.localTerm,
+        diff,
+        checkedCodes: checkedSet
+      };
+      renderRosterModal();
+      document.getElementById('modalRosterSync').classList.add('open');
+      if (preserveUnchecked) {
+        toast('已重新抓取最新名冊資料');
+      }
+    } catch (err) {
+      const msg = (err && err.message) || '連線失敗';
+      renderRosterDiffBanner(msg);
+      toast(`❌ 名冊讀取失敗：${msg}`);
+    } finally {
+      if (syncBtn) { syncBtn.disabled = false; syncBtn.textContent = origSyncText; }
+      if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = '🔄 重新抓取名冊'; }
+    }
+  }
+
+  document.getElementById('btnSyncRoster').onclick = () => openRosterSyncModal(true);
+  document.getElementById('btnRefreshRosterInModal').onclick = () => openRosterSyncModal(true, { preserveUnchecked: true });
+  document.getElementById('btnCloseRosterModal').onclick = closeRosterSyncModal;
+  document.getElementById('btnCancelRosterSync').onclick = closeRosterSyncModal;
+
+  document.getElementById('btnConfirmRosterSync').onclick = async () => {
+    const ms = rosterState.modal;
+    if (!ms) return;
+
+    // 寫入前雙重把關：嚴格比對當前啟用學期與名冊學期代碼
+    const liveTerm = String((state.config && state.config.activeTerm) || '').trim();
+    if (!liveTerm || ms.diff.semesterMismatch || ms.localTerm !== liveTerm || ms.diff.remoteSem !== liveTerm) {
+      toast('⛔ 學期代碼不一致，已強制阻擋寫入！');
+      ms.diff.semesterMismatch = true;
+      ms.diff.localTerm = liveTerm;
+      renderRosterModal();
+      renderRosterDiffBanner();
+      return;
+    }
+
+    if (!db) {
+      toast('❌ 尚未連線至 Firebase 資料庫');
+      return;
+    }
+
+    const validSet = new Set(getStcValidCodes());
+    const metaUpdates = {};
+    let updatedCount = 0;
+
+    ms.diff.diffItems.forEach(item => {
+      if (!ms.checkedCodes.has(item.code)) return;
+      if (!validSet.has(item.code)) return;
+      if (!Number.isInteger(item.newVal) || item.newVal < 0 || item.newVal > 99) return;
+      metaUpdates[`studentCounts/${item.code}`] = item.newVal;
+      updatedCount++;
+    });
+
+    if (updatedCount === 0) {
+      toast('請至少勾選 1 個欲更新的班級');
+      return;
+    }
+
+    const keptCount = ms.diff.diffItems.length - updatedCount;
+    metaUpdates['rosterSyncInfo'] = {
+      syncedAt: Date.now(),
+      semesterId: ms.diff.remoteSem,
+      schoolName: ms.diff.schoolName,
+      updatedCount,
+      keptCount,
+      skippedExtraCount: ms.diff.extraItems.length,
+      missingCount: ms.diff.missingCodes.length
+    };
+
+    const confirmBtn = document.getElementById('btnConfirmRosterSync');
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = '⏳ 寫入雲端中...';
+
+    try {
+      state.countsDirty = false;
+      await db.ref(`terms/${liveTerm}/meta`).update(metaUpdates);
+
+      closeRosterSyncModal();
+      recomputeRosterDiffFromCache();
+      toast(`✅ 已同步寫入 ${updatedCount} 班人數${keptCount > 0 ? `（保留未勾選 ${keptCount} 班）` : ''}`);
+    } catch (err) {
+      toast(`❌ 寫入失敗：${(err && err.message) || '權限不足或網路異常'}`);
+      updateRosterCheckedSummary();
+    }
   };
+
+  // =========================================================
+  // iSpace 一鍵同步課表與分機 (v32 方案 B：預覽 + 凍結快照)
+  // =========================================================
+  const CAMPUS_API_URL = 'https://sysop-coder.github.io/ispace/campus-api.js';
+  const CAMPUS_WEEKDAY_MAP = { 1: '週一', 2: '週二', 3: '週三', 4: '週四', 5: '週五' };
+  const CAMPUS_WEEKDAYS = ['週一', '週二', '週三', '週四', '週五'];
+  let campusSyncDraft = null; // 暫存抓取結果與異體字選擇
 
   function formatIsoLocal(isoStr) {
     if (!isoStr) return '未知時間';
@@ -3885,33 +4904,6 @@
     if (isNaN(d.getTime())) return String(isoStr);
     const pad = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
-
-  function ensureCampusApiLoaded(timeoutMs = 8000) {
-    if (window.CampusAPI && typeof window.CampusAPI.load === 'function') {
-      return Promise.resolve(window.CampusAPI);
-    }
-    return new Promise((resolve, reject) => {
-      const start = Date.now();
-      const existing = document.querySelector('script[src*="campus-api.js"]');
-      const poll = () => {
-        if (window.CampusAPI && typeof window.CampusAPI.load === 'function') {
-          resolve(window.CampusAPI);
-        } else if (Date.now() - start >= timeoutMs) {
-          reject(new Error('無法載入 iSpace campus-api.js（請確認網路與 HTTPS 連線，或先改用下方 CSV 備援匯入）'));
-        } else {
-          setTimeout(poll, 200);
-        }
-      };
-      if (!existing) {
-        const s = document.createElement('script');
-        s.src = 'https://sysop-coder.github.io/ispace/campus-api.js';
-        s.async = true;
-        s.onerror = () => reject(new Error('載入 campus-api.js 失敗（可能被網路阻擋或 GitHub Pages 暫時無法連線）'));
-        document.head.appendChild(s);
-      }
-      poll();
-    });
   }
 
   function findNameRefsInSubstitutes(name) {
@@ -3924,316 +4916,564 @@
       const byT = daySub.byTeacher || {};
       Object.keys(byT).forEach(p => {
         const mp = byT[p] || {};
-        if (mp[target]) hits.push(`${dateStr} 第${p === 'ALL' ? '全天' : p + '節'}（請假：${target}）`);
+        const pLabel = p === 'ALL' ? '全天' : `第${p}節`;
+        if (mp[target]) hits.push(`${dateStr} ${pLabel}（請假：${target}）`);
         Object.keys(mp).forEach(origT => {
           const val = mp[origT];
           const rep = typeof val === 'string' ? val : (val && val.name);
-          if (rep === target) hits.push(`${dateStr} 第${p === 'ALL' ? '全天' : p + '節'}（代課：${target}）`);
+          if (rep === target) hits.push(`${dateStr} ${pLabel}（代課：${target}）`);
         });
       });
       const byC = daySub.byClass || {};
       Object.keys(byC).forEach(p => {
         const mp = byC[p] || {};
+        const pLabel = p === 'ALL' ? '全天' : `第${p}節`;
         Object.keys(mp).forEach(cc => {
           const val = mp[cc];
           const rep = typeof val === 'string' ? val : (val && val.name);
-          if (rep === target) hits.push(`${dateStr} 第${p}節 ${cc}班（指定代監考：${target}）`);
+          if (rep === target) hits.push(`${dateStr} ${pLabel} ${cc}班（指定代監考：${target}）`);
         });
       });
       const swaps = daySub.swaps || {};
       Object.keys(swaps).forEach(p => {
         const mp = swaps[p] || {};
-        if (mp[target]) hits.push(`${dateStr} 第${p}節（互調：${target}）`);
+        Object.keys(mp).forEach(key => {
+          const sw = mp[key];
+          if (sw && (sw.t1 === target || sw.t2 === target)) {
+            const partner = sw.t1 === target ? sw.t2 : sw.t1;
+            hits.push(`${dateStr} 第${p}節（互調：${target} ⇄ ${partner}）`);
+          }
+        });
       });
     });
     return hits;
   }
 
-  function renderCampusSyncModal() {
-    if (!campusSyncState.rawData) return;
-    const parsed = Core.parseCampusSnapshot(campusSyncState.rawData, {
-      defaultVariantMode: 'office',
-      nameModes: campusSyncState.nameModes
+  function ensureCampusApiLoaded(timeoutMs = 8000) {
+    if (window.CampusAPI && typeof window.CampusAPI.getAll === 'function') {
+      return Promise.resolve(window.CampusAPI);
+    }
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[src^="${CAMPUS_API_URL}"]`);
+      const started = Date.now();
+      const poll = () => {
+        if (window.CampusAPI && typeof window.CampusAPI.getAll === 'function') {
+          resolve(window.CampusAPI);
+          return;
+        }
+        if (Date.now() - started >= timeoutMs) {
+          reject(new Error('無法載入 iSpace campus-api.js（可能網路連線異常或該站點暫時無法存取），請改用下方備援 CSV 匯入。'));
+          return;
+        }
+        setTimeout(poll, 120);
+      };
+      if (existing) {
+        poll();
+      } else {
+        const s = document.createElement('script');
+        s.src = CAMPUS_API_URL;
+        s.async = true;
+        s.onload = poll;
+        s.onerror = () => reject(new Error('載入 campus-api.js 失敗，請檢查網路或改用備援 CSV 匯入。'));
+        document.head.appendChild(s);
+      }
     });
-    campusSyncState.parsed = parsed;
+  }
 
-    const st = parsed.stats;
-    const an = parsed.anomalies;
-    const c = parsed.classCounts;
+  // 解析 iSpace 公開資料（完全依 campus-api.js 回傳格式：scheduleByClass, scheduleByTeacher, contacts, meta）
+  function analyzeCampusData(allData) {
+    const classData = (allData && allData.scheduleByClass) || {};
+    const teacherData = (allData && allData.scheduleByTeacher) || {};
+    const contactsObj = (allData && allData.contacts) || {};
+    const rawMeta = (allData && allData.meta) || {};
 
-    an.variantCandidates.forEach(v => {
-      if (!campusSyncState.nameModes[v.scheduleName]) {
-        campusSyncState.nameModes[v.scheduleName] = v.mode;
+    const classKeys = Object.keys(classData).filter(k => /^[789]\d{2}$/.test(String(k).trim())).sort();
+    const classCounts = { 7: 0, 8: 0, 9: 0 };
+    classKeys.forEach(c => {
+      const g = Number(c[0]);
+      if (classCounts[g] !== undefined) classCounts[g]++;
+    });
+
+    // 建立教師總表反向對照表：map[classCode][dayName][periodStr] = [{ t, s }]
+    // 預設以教師總表為準，並保留非排班格（如專長分組、本土語跑班）統計
+    const teacherGrid = {};
+    const nonStandardItems = [];
+    const teacherNamesSet = new Set();
+
+    Object.keys(teacherData).forEach(tNameRaw => {
+      const tName = String(tNameRaw || '').trim();
+      if (!tName) return;
+      teacherNamesSet.add(tName);
+      const tMap = teacherData[tNameRaw] || {};
+      Object.keys(tMap).forEach(slotKey => {
+        const m = String(slotKey).match(/^([1-5])[-_]([1-8])$/);
+        if (!m) return;
+        const dayNum = Number(m[1]);
+        const periodNum = Number(m[2]);
+        if (periodNum > 7) return; // 考程僅 1～7 節，第 8 節輔導課排除
+        const dayName = CAMPUS_WEEKDAY_MAP[dayNum];
+        const cell = tMap[slotKey] || {};
+        const subj = String(cell.s || cell.subject || '').trim();
+        const clsRaw = String(cell.c || cell.class || '').trim();
+
+        if (/^[789]\d{2}$/.test(clsRaw)) {
+          if (!teacherGrid[clsRaw]) teacherGrid[clsRaw] = {};
+          if (!teacherGrid[clsRaw][dayName]) teacherGrid[clsRaw][dayName] = {};
+          const pKey = String(periodNum);
+          if (!teacherGrid[clsRaw][dayName][pKey]) teacherGrid[clsRaw][dayName][pKey] = [];
+          teacherGrid[clsRaw][dayName][pKey].push({ t: tName, s: subj });
+        } else if (clsRaw) {
+          nonStandardItems.push({ dayName, period: periodNum, t: tName, c: clsRaw, s: subj });
+        }
+      });
+    });
+
+    // 整理教師姓名衝突與「與班級課表同名異體字」偵測
+    const missingCells = [];
+    const conflicts = [];
+    const nameDiffMap = {}; // key: `${tClass}__${tTeacher}` => { classTeacher, teacherTotal, count, samples }
+    const multiTeacherCells = [];
+
+    classKeys.forEach(classCode => {
+      const cMap = classData[classCode] || {};
+      CAMPUS_WEEKDAYS.forEach((dayName, dIdx) => {
+        const dayNum = dIdx + 1;
+        for (let p = 1; p <= 7; p++) {
+          const slotKey = `${dayNum}-${p}`;
+          const cCell = cMap[slotKey] || cMap[`${dayNum}_${p}`] || null;
+          const tList = (teacherGrid[classCode] && teacherGrid[classCode][dayName] && teacherGrid[classCode][dayName][String(p)]) || [];
+
+          const cSubj = cCell ? String(cCell.s || cCell.subject || '').trim() : '';
+          const cTeacher = cCell ? String(cCell.t || cCell.teacher || '').trim() : '';
+
+          if (!cSubj && !cTeacher && tList.length === 0) {
+            missingCells.push(`${classCode} ${dayName}第${p}節`);
+            continue;
+          }
+
+          if (tList.length > 1) {
+            // 雙師協同（如資優、特教、本土語分組）
+            const chosen = (cTeacher && tList.find(x => x.t === cTeacher)) || tList[0];
+            multiTeacherCells.push({
+              classCode, dayName, period: p,
+              teachers: tList.map(x => `${x.t}(${x.s})`).join('、'),
+              chosen: chosen.t
+            });
+          } else if (tList.length === 1 && cTeacher && tList[0].t !== cTeacher) {
+            const pairKey = `${cTeacher}__${tList[0].t}`;
+            if (!nameDiffMap[pairKey]) {
+              nameDiffMap[pairKey] = {
+                key: pairKey,
+                classTeacher: cTeacher,
+                teacherTotal: tList[0].t,
+                count: 0,
+                samples: [],
+                refsClass: findNameRefsInSubstitutes(cTeacher),
+                refsTeacher: findNameRefsInSubstitutes(tList[0].t)
+              };
+            }
+            nameDiffMap[pairKey].count++;
+            if (nameDiffMap[pairKey].samples.length < 3) {
+              nameDiffMap[pairKey].samples.push(`${classCode} ${dayName}第${p}節`);
+            }
+          }
+        }
+      });
+    });
+
+    // 偵測教師同節次重複排班（衝堂）
+    Object.keys(teacherData).forEach(tNameRaw => {
+      const tName = String(tNameRaw || '').trim();
+      const tMap = teacherData[tNameRaw] || {};
+      const seen = {};
+      Object.keys(tMap).forEach(slotKey => {
+        const m = String(slotKey).match(/^([1-5])[-_]([1-7])$/);
+        if (!m) return;
+        const cVal = String((tMap[slotKey] && (tMap[slotKey].c || tMap[slotKey].class)) || '').trim();
+        if (!cVal) return;
+        const normKey = `${m[1]}-${m[2]}`;
+        if (seen[normKey] && seen[normKey] !== cVal) {
+          conflicts.push(`${tName} ${CAMPUS_WEEKDAY_MAP[Number(m[1])]}第${m[2]}節：${seen[normKey]} 與 ${cVal}`);
+        }
+        seen[normKey] = cVal;
+      });
+    });
+
+    // 整理處室分機表（排除任何非公開欄位，只取處室/分機）
+    const extensions = {};
+    let extCount = 0;
+    Object.keys(contactsObj).forEach(nameRaw => {
+      const name = String(nameRaw || '').trim();
+      if (!name) return;
+      const entry = contactsObj[nameRaw];
+      let office = '';
+      let ext = '';
+      if (typeof entry === 'string') {
+        ext = entry.trim();
+      } else if (entry && typeof entry === 'object') {
+        office = String(entry.office || entry.dept || entry.department || '').trim();
+        ext = String(entry.ext || entry.extension || entry.phone || '').trim();
+      }
+      if (office || ext) {
+        extensions[name] = { office, ext };
+        extCount++;
       }
     });
 
-    const parts = [];
+    // 保留本系統既有的分機紀錄若 iSpace 未涵蓋（可避免清掉手動補上的老師分機，僅顯示統計）
+    const nameDiffs = Object.values(nameDiffMap).sort((a, b) => b.count - a.count);
+    const defaultChoices = {};
+    nameDiffs.forEach(d => { defaultChoices[d.key] = 'teacher'; }); // 預設以教師總表為準
 
-    parts.push(`
-      <div class="sync-alert sync-alert-info">
-        <strong>來源版本：</strong>iSpace <code>public_campus</code> 更新於 <strong>${escapeHtml(formatIsoLocal(parsed.sourceUpdatedAt))}</strong>
-        （目前寫入目標學期：<strong>${escapeHtml(state.config.activeTerm)}</strong>）
-      </div>
-      <div class="sync-stat-grid">
-        <div class="sync-stat-box">
-          <div class="sync-stat-val">${st.classCount} 班</div>
-          <div class="sync-stat-lbl">七 ${c[7]||0} / 八 ${c[8]||0} / 九 ${c[9]||0}</div>
-        </div>
-        <div class="sync-stat-box">
-          <div class="sync-stat-val">${st.parsedSlots} / ${st.expectedSlots}</div>
-          <div class="sync-stat-lbl">有效課表節數</div>
-        </div>
-        <div class="sync-stat-box">
-          <div class="sync-stat-val">${st.teacherCount} 位</div>
-          <div class="sync-stat-lbl">授課教師（選單）</div>
-        </div>
-        <div class="sync-stat-box">
-          <div class="sync-stat-val">${st.extensionCount} 筆</div>
-          <div class="sync-stat-lbl">教師／處室分機</div>
-        </div>
-      </div>
-      <div class="muted" style="font-size:0.81rem;">
-        已自動篩除 ${st.specialRoomsCount} 間專科／行政空間、${st.emptyRoomSlotsCount} 個教室空位、${st.ignoredOfficeCount} 筆佔位／空座位；<strong>完全略過 <code>extraInfo</code>（教室內網 IP）與所有私密節點</strong>。
-      </div>
-    `);
+    return {
+      rawMeta,
+      classData,
+      teacherGrid,
+      classKeys,
+      classCounts,
+      teachersCount: teacherNamesSet.size,
+      extCount,
+      extensions,
+      missingCells,
+      conflicts,
+      multiTeacherCells,
+      nonStandardItems,
+      nameDiffs,
+      nameChoices: defaultChoices
+    };
+  }
 
-    if (an.variantCandidates.length > 0) {
-      let rowsHtml = '';
-      const subWarnList = [];
-      an.variantCandidates.forEach(cand => {
-        const curMode = campusSyncState.nameModes[cand.scheduleName] || 'office';
-        if (curMode === 'office') {
-          const hits = findNameRefsInSubstitutes(cand.scheduleName);
-          if (hits.length) {
-            subWarnList.push(`<li>既有代課紀錄含「<strong>${escapeHtml(cand.scheduleName)}</strong>」：${escapeHtml(hits.slice(0, 4).join('、'))}${hits.length > 4 ? ` 等 ${hits.length} 筆` : ''} — 同步後請記得至代課管理頁更新為「<strong>${escapeHtml(cand.officeName)}</strong>」。</li>`);
+  // 依據管理者對異體字／差異姓名的選擇，組裝領考卷系統標準 schedule 結構
+  function buildScheduleFromDraft(draft) {
+    const schedule = {};
+    const teacherSet = new Set();
+    let rowCount = 0;
+
+    // 將 classTeacher__teacherTotal 的選用規則整理成 lookup
+    const pairChoice = draft.nameChoices || {};
+
+    CAMPUS_WEEKDAYS.forEach(dayName => { schedule[dayName] = {}; });
+
+    draft.classKeys.forEach(classCode => {
+      const cMap = draft.classData[classCode] || {};
+      CAMPUS_WEEKDAYS.forEach((dayName, dIdx) => {
+        const dayNum = dIdx + 1;
+        for (let p = 1; p <= 7; p++) {
+          const pKey = String(p);
+          const slotKey = `${dayNum}-${p}`;
+          const cCell = cMap[slotKey] || cMap[`${dayNum}_${p}`] || null;
+          const tList = (draft.teacherGrid[classCode] && draft.teacherGrid[classCode][dayName] && draft.teacherGrid[classCode][dayName][pKey]) || [];
+
+          const cSubj = cCell ? String(cCell.s || cCell.subject || '').trim() : '';
+          const cTeacher = cCell ? String(cCell.t || cCell.teacher || '').trim() : '';
+
+          let finalTeacher = '';
+          let finalSubj = cSubj;
+
+          if (tList.length === 1) {
+            const tEntry = tList[0];
+            if (cTeacher && tEntry.t !== cTeacher) {
+              const key = `${cTeacher}__${tEntry.t}`;
+              const pick = pairChoice[key] || 'teacher';
+              finalTeacher = pick === 'class' ? cTeacher : tEntry.t;
+            } else {
+              finalTeacher = tEntry.t;
+            }
+            if (!finalSubj) finalSubj = tEntry.s || '';
+          } else if (tList.length > 1) {
+            const chosen = (cTeacher && tList.find(x => x.t === cTeacher)) || tList[0];
+            finalTeacher = chosen.t;
+            if (!finalSubj) finalSubj = chosen.s || '';
+          } else if (cTeacher) {
+            finalTeacher = cTeacher;
+          }
+
+          if (finalTeacher || finalSubj) {
+            if (!schedule[dayName][pKey]) schedule[dayName][pKey] = {};
+            schedule[dayName][pKey][classCode] = { s: finalSubj, t: finalTeacher };
+            if (finalTeacher) teacherSet.add(finalTeacher);
+            rowCount++;
           }
         }
-        const reasonTxt = cand.reason === 'homeroom'
-          ? `同班導師（${cand.homeroomClass} 班）姓名異體字`
-          : '姓名僅差 1 字（疑似異體字）';
-        rowsHtml += `
-          <div class="sync-variant-row">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-              <div>
-                <strong>課表「${escapeHtml(cand.scheduleName)}」</strong>（${cand.slotCount} 節：${escapeHtml(cand.sampleClasses.join('、'))}）
-                ↔
-                <strong>教師總表「${escapeHtml(cand.officeName)}」</strong>（${escapeHtml(cand.officeLoc)}/${escapeHtml(cand.officeExt)}）
-              </div>
-              <span style="font-size:0.78rem;background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;font-weight:700;">${escapeHtml(reasonTxt)}</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <label style="font-size:0.84rem;font-weight:700;color:#334155;">對齊方式：</label>
-              <select class="sel sync-variant-sel" data-sname="${escapeHtml(cand.scheduleName)}" style="flex:1;min-width:260px;">
-                <option value="office" ${curMode === 'office' ? 'selected' : ''}>以教師總表為主（預設）：課表與名單統一轉成「${escapeHtml(cand.officeName)}」</option>
-                <option value="schedule" ${curMode === 'schedule' ? 'selected' : ''}>以課表為主：課表保留「${escapeHtml(cand.scheduleName)}」並連結 ${escapeHtml(cand.officeLoc)}/${escapeHtml(cand.officeExt)}</option>
-                <option value="none" ${curMode === 'none' ? 'selected' : ''}>不自動對齊：各自保留原狀（${escapeHtml(cand.scheduleName)} 將無分機資料）</option>
-              </select>
-            </div>
-          </div>
-        `;
       });
+    });
 
-      parts.push(`
-        <div class="sync-alert sync-alert-warn">
-          <div style="font-weight:800;margin-bottom:4px;">⚠️ 偵測到 ${an.variantCandidates.length} 組姓名異體字／差異（已預設「以教師總表為主」自動對齊）</div>
-          ${rowsHtml}
-          ${subWarnList.length ? `<ul style="margin:8px 0 0 18px;font-size:0.83rem;color:#991b1b;">${subWarnList.join('')}</ul>` : ''}
-        </div>
-      `);
-    }
+    // 若選擇使用班級課表姓名而非教師總表，且先前分機表只有教師總表姓名，自動補一份別名分機映射以免分機顯示空白
+    const extensions = Object.assign({}, draft.extensions);
+    draft.nameDiffs.forEach(d => {
+      const pick = pairChoice[d.key] || 'teacher';
+      if (pick === 'class' && !extensions[d.classTeacher] && extensions[d.teacherTotal]) {
+        extensions[d.classTeacher] = Object.assign({}, extensions[d.teacherTotal]);
+      } else if (pick === 'teacher' && !extensions[d.teacherTotal] && extensions[d.classTeacher]) {
+        extensions[d.teacherTotal] = Object.assign({}, extensions[d.classTeacher]);
+      }
+    });
 
-    const issues = [];
-    if (an.missingCells.length) {
-      issues.push(`缺課格數：<strong>${an.missingCells.length} 節</strong>（例：${an.missingCells.slice(0, 4).map(x => `${x.classCode} ${x.day}第${x.period}節`).join('、')}）`);
-    }
-    if (an.unparsedCells.length) {
-      issues.push(`無法解析格式：<strong>${an.unparsedCells.length} 格</strong>（例：${escapeHtml(an.unparsedCells.slice(0, 3).map(x => `${x.classCode}「${x.raw}」`).join('、'))}）`);
-    }
-    if (an.doubleBooked.length) {
-      issues.push(`同節師資衝堂：<strong>${an.doubleBooked.length} 筆</strong>（例：${escapeHtml(an.doubleBooked.slice(0, 3).map(x => `${x.teacher} ${x.day}第${x.period}節(${x.classes.join('/')})`).join('、'))}）`);
-    }
-    if (an.duplicateClasses.length) {
-      issues.push(`重複班級代碼：<strong>${escapeHtml(an.duplicateClasses.join('、'))}</strong>`);
-    }
-    if (an.duplicateOfficeNames.length) {
-      issues.push(`處室表重複姓名：<strong>${escapeHtml(an.duplicateOfficeNames.map(x => x.name).join('、'))}</strong>`);
-    }
-    if (an.missingExtTeachers.length) {
-      issues.push(`仍查無處室／分機之授課教師（${an.missingExtTeachers.length} 位）：<strong>${escapeHtml(an.missingExtTeachers.join('、'))}</strong>`);
-    }
+    const teachers = Array.from(teacherSet).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+    return { schedule, teachers, extensions, rowCount };
+  }
 
-    if (issues.length === 0) {
-      parts.push(`<div class="sync-alert sync-alert-ok">✅ <strong>體檢通過：</strong>無缺格、無格式異常、無同節衝堂，全部 ${st.teacherCount} 位授課教師皆已對應處室與 4 碼分機。</div>`);
-    } else {
-      parts.push(`
-        <div class="sync-alert sync-alert-err">
-          <div style="font-weight:800;margin-bottom:4px;">⚠️ 發現以下異常項目，請確認是否仍要寫入：</div>
-          <ul style="margin:0 0 0 18px;">${issues.map(i => `<li>${i}</li>`).join('')}</ul>
-        </div>
-      `);
-    }
-
-    if (an.nonScheduledOffice.length > 0) {
-      const chips = an.nonScheduledOffice.map(p =>
-        `<span class="sync-nonsched-chip">${escapeHtml(p.name)}（${escapeHtml(p.loc)}/${escapeHtml(p.ext)}${p.role ? '・' + escapeHtml(p.role) : ''}）</span>`
-      ).join('');
-      parts.push(`
-        <details style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:9px 12px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:0.86rem;color:#334155;">
-            ℹ️ 另外 ${an.nonScheduledOffice.length} 位無一般班課表人員：僅收錄分機，不列入代課／空堂教師名單（點擊展開）
-          </summary>
-          <div class="sync-nonsched-list">${chips}</div>
-        </details>
-      `);
-    }
-
+  function renderCampusSyncModal(draft) {
     const body = document.getElementById('campusSyncModalBody');
-    body.innerHTML = parts.join('');
-    body.querySelectorAll('.sync-variant-sel').forEach(sel => {
-      sel.onchange = () => {
-        campusSyncState.nameModes[sel.dataset.sname] = sel.value;
-        renderCampusSyncModal();
+    const c = draft.classCounts;
+    const expectedSlots = draft.classKeys.length * 35; // 5天 × 7節
+    const updatedAtStr = formatIsoLocal(draft.rawMeta && draft.rawMeta.updatedAt);
+
+    let html = `
+      <div class="sync-alert sync-alert-info">
+        <strong>來源快照時間：</strong>${escapeHtml(updatedAtStr)}
+        ${draft.rawMeta && draft.rawMeta.term ? `（iSpace 標記學期：${escapeHtml(draft.rawMeta.term)}）` : ''}
+        <br>將寫入本系統學期：<strong>${escapeHtml(state.config.activeTerm)}</strong>（凍結快照，不會覆蓋各班人數、考程表、代課與領卷紀錄）
+      </div>
+
+      <div class="sync-stat-grid">
+        <div class="sync-stat-box">
+          <div class="sync-stat-val">${draft.classKeys.length}</div>
+          <div class="sync-stat-lbl">班級數（7:${c[7]} / 8:${c[8]} / 9:${c[9]}）</div>
+        </div>
+        <div class="sync-stat-box">
+          <div class="sync-stat-val">${draft.teachersCount}</div>
+          <div class="sync-stat-lbl">教師總數</div>
+        </div>
+        <div class="sync-stat-box">
+          <div class="sync-stat-val">${draft.extCount}</div>
+          <div class="sync-stat-lbl">處室／分機筆數</div>
+        </div>
+        <div class="sync-stat-box">
+          <div class="sync-stat-val" style="color:${draft.missingCells.length ? '#b45309' : '#059669'};">${expectedSlots - draft.missingCells.length}/${expectedSlots}</div>
+          <div class="sync-stat-lbl">課表完整度（缺 ${draft.missingCells.length} 格）</div>
+        </div>
+      </div>
+    `;
+
+    // 1. 異體字／雙表姓名差異（重點：預設以教師總表為準，並警告既有代課紀錄）
+    if (draft.nameDiffs.length > 0) {
+      html += `
+        <div class="sync-alert sync-alert-warn">
+          <strong>⚠️ 偵測到 ${draft.nameDiffs.length} 組「班級課表」與「教師總表」教師姓名不一致（預設以教師總表為準）：</strong>
+          <div class="muted" style="color:#92400e;margin-top:2px;">請確認各組採用哪一種寫法（特別是已有代課／互調紀錄的姓名）。</div>
+          ${draft.nameDiffs.map(d => {
+            const pick = draft.nameChoices[d.key] || 'teacher';
+            const warnHtml = [];
+            if (d.refsClass.length) warnHtml.push(`班級課表姓名「${escapeHtml(d.classTeacher)}」在既有代課/互調紀錄中被引用 ${d.refsClass.length} 次（例：${escapeHtml(d.refsClass[0])}）`);
+            if (d.refsTeacher.length) warnHtml.push(`教師總表姓名「${escapeHtml(d.teacherTotal)}」在既有代課/互調紀錄中被引用 ${d.refsTeacher.length} 次（例：${escapeHtml(d.refsTeacher[0])}）`);
+            return `
+              <div class="sync-variant-row">
+                <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;align-items:center;">
+                  <span>影響 <strong>${d.count}</strong> 節（例：${escapeHtml(d.samples.join('、'))}）</span>
+                </div>
+                <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:0.88rem;">
+                  <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+                    <input type="radio" name="nameDiff_${escapeHtml(d.key)}" data-diff-key="${escapeHtml(d.key)}" value="teacher" ${pick === 'teacher' ? 'checked' : ''} />
+                    <span>採用教師總表：<strong>${escapeHtml(d.teacherTotal)}</strong>（預設）</span>
+                  </label>
+                  <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+                    <input type="radio" name="nameDiff_${escapeHtml(d.key)}" data-diff-key="${escapeHtml(d.key)}" value="class" ${pick === 'class' ? 'checked' : ''} />
+                    <span>採用班級課表：<strong>${escapeHtml(d.classTeacher)}</strong></span>
+                  </label>
+                </div>
+                ${warnHtml.length ? `<div style="font-size:0.8rem;color:#be123c;font-weight:700;">💡 提示：${warnHtml.join('；')}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else {
+      html += `<div class="sync-alert sync-alert-ok">✅ 「班級課表」與「教師總表」教師姓名 100% 一致，無異體字或拼寫差異。</div>`;
+    }
+
+    // 2. 缺格與教師衝堂
+    if (draft.conflicts.length > 0) {
+      html += `
+        <div class="sync-alert sync-alert-err">
+          <strong>⚠️ 偵測到 ${draft.conflicts.length} 筆教師同節衝堂（不影響寫入，但建議知會教學組）：</strong>
+          <div style="margin-top:4px;font-size:0.82rem;max-height:100px;overflow-y:auto;">${draft.conflicts.map(x => escapeHtml(x)).join('<br>')}</div>
+        </div>
+      `;
+    }
+    if (draft.missingCells.length > 0) {
+      html += `
+        <div class="sync-alert sync-alert-warn">
+          <strong>⚠️ 課表缺漏 ${draft.missingCells.length} 格（1～7 節完全空白）：</strong>
+          <div style="margin-top:4px;font-size:0.82rem;max-height:90px;overflow-y:auto;">${escapeHtml(draft.missingCells.slice(0, 40).join('、'))}${draft.missingCells.length > 40 ? ` ...等共 ${draft.missingCells.length} 格` : ''}</div>
+        </div>
+      `;
+    }
+
+    // 3. 多師協同與非標準班級（不強行塞入班級課表，展開明細供確認）
+    if (draft.multiTeacherCells.length > 0) {
+      html += `
+        <details class="sync-alert sync-alert-info" style="cursor:pointer;">
+          <summary style="font-weight:700;">ℹ️ 偵測到 ${draft.multiTeacherCells.length} 節為多師協同（已預設取班級課表對應教師或首位教師）</summary>
+          <div class="sync-nonsched-list">
+            ${draft.multiTeacherCells.slice(0, 50).map(m =>
+              `<span class="sync-nonsched-chip">${escapeHtml(m.classCode)} ${m.dayName}第${m.period}節：${escapeHtml(m.teachers)} → 取 <strong>${escapeHtml(m.chosen)}</strong></span>`
+            ).join('')}
+            ${draft.multiTeacherCells.length > 50 ? `<span class="sync-nonsched-chip">...等共 ${draft.multiTeacherCells.length} 節</span>` : ''}
+          </div>
+        </details>
+      `;
+    }
+
+    if (draft.nonStandardItems.length > 0) {
+      html += `
+        <details class="sync-alert sync-alert-info" style="cursor:pointer;">
+          <summary style="font-weight:700;">ℹ️ 另偵測到 ${draft.nonStandardItems.length} 筆非 7/8/9 標準班碼之排課（如跑班／專組，自動排除不影響監考名單）</summary>
+          <div class="sync-nonsched-list">
+            ${draft.nonStandardItems.slice(0, 60).map(n =>
+              `<span class="sync-nonsched-chip">${n.dayName}第${n.period}節 ${escapeHtml(n.t)}：${escapeHtml(n.c)} ${escapeHtml(n.s)}</span>`
+            ).join('')}
+            ${draft.nonStandardItems.length > 60 ? `<span class="sync-nonsched-chip">...等共 ${draft.nonStandardItems.length} 筆</span>` : ''}
+          </div>
+        </details>
+      `;
+    }
+
+    body.innerHTML = html;
+
+    // 綁定異體字 radio 切換
+    body.querySelectorAll('input[data-diff-key]').forEach(radio => {
+      radio.onchange = () => {
+        draft.nameChoices[radio.dataset.diffKey] = radio.value;
       };
     });
   }
+
+  function closeCampusSyncModal() {
+    document.getElementById('modalCampusSync').classList.remove('open');
+    campusSyncDraft = null;
+  }
+
+  document.getElementById('btnCloseCampusSync').onclick = closeCampusSyncModal;
+  document.getElementById('btnCancelCampusSync').onclick = closeCampusSyncModal;
 
   document.getElementById('btnPreviewCampusSync').onclick = async () => {
     const btn = document.getElementById('btnPreviewCampusSync');
     const origText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = '⏳ 正在連線抓取 iSpace...';
+    btn.textContent = '⏳ 正在讀取 iSpace 資料...';
     try {
       const api = await ensureCampusApiLoaded();
-      const rawData = await api.load({ includeClassrooms: true, forceRefresh: true });
-      campusSyncState.rawData = rawData;
-      campusSyncState.nameModes = {};
-      const testParsed = Core.parseCampusSnapshot(rawData, { defaultVariantMode: 'office' });
-      testParsed.anomalies.variantCandidates.forEach(v => {
-        campusSyncState.nameModes[v.scheduleName] = 'office';
-      });
-      renderCampusSyncModal();
-      document.getElementById('modalCampusSync').style.display = 'flex';
+      const allData = await api.getAll({ forceRefresh: true });
+      if (!allData || !allData.scheduleByClass || Object.keys(allData.scheduleByClass).length === 0) {
+        throw new Error('iSpace 目前未回傳任何班級課表資料，請改用下方備援 CSV 匯入。');
+      }
+      campusSyncDraft = analyzeCampusData(allData);
+      renderCampusSyncModal(campusSyncDraft);
+      document.getElementById('modalCampusSync').classList.add('open');
     } catch (err) {
-      toast('抓取失敗：' + (err && err.message ? err.message : err));
+      alert('讀取 iSpace 資料失敗：\n' + err.message);
     } finally {
       btn.disabled = false;
       btn.textContent = origText;
     }
   };
 
-  function closeCampusSyncModal() {
-    document.getElementById('modalCampusSync').style.display = 'none';
-  }
-  document.getElementById('btnCloseCampusSync').onclick = closeCampusSyncModal;
-  document.getElementById('btnCancelCampusSync').onclick = closeCampusSyncModal;
-
   document.getElementById('btnConfirmCampusSync').onclick = async () => {
-    if (!campusSyncState.parsed) return;
-    if (!db) { toast('尚未連線至雲端資料庫'); return; }
+    if (!campusSyncDraft) return;
     const btn = document.getElementById('btnConfirmCampusSync');
-    const origText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = '⏳ 寫入凍結快照中...';
+    btn.textContent = '⏳ 正在凍結寫入...';
     try {
-      const p = campusSyncState.parsed;
       const term = state.config.activeTerm;
-      const syncedAt = Date.now();
-      const campusSyncInfo = {
-        source: 'ispace',
-        sourceUpdatedAt: p.sourceUpdatedAt || '',
-        syncedAt,
-        classCount: p.stats.classCount,
-        rowCount: p.rowCount,
-        teacherCount: p.stats.teacherCount,
-        extensionCount: p.stats.extensionCount,
-        appliedMappings: p.anomalies.appliedMappings || []
+      const built = buildScheduleFromDraft(campusSyncDraft);
+      const syncInfo = {
+        source: 'ispace-campus-api',
+        syncedAt: Date.now(),
+        sourceUpdatedAt: (campusSyncDraft.rawMeta && campusSyncDraft.rawMeta.updatedAt) || '',
+        sourceTerm: (campusSyncDraft.rawMeta && campusSyncDraft.rawMeta.term) || '',
+        classCount: campusSyncDraft.classKeys.length,
+        teacherCount: built.teachers.length,
+        extensionCount: Object.keys(built.extensions).length,
+        rowCount: built.rowCount,
+        missingCount: campusSyncDraft.missingCells.length,
+        conflictCount: campusSyncDraft.conflicts.length,
+        variantResolvedCount: campusSyncDraft.nameDiffs.length
       };
-      await db.ref(`terms/${term}/schedule`).set(p.schedule);
-      await db.ref(`terms/${term}/meta`).update({
-        classCounts: p.classCounts,
-        teachers: p.teachers,
-        extensions: p.extensions,
-        rowCount: p.rowCount,
-        campusSyncInfo,
-        updatedAt: syncedAt
-      });
+
+      // 合併保留既有分機表中 iSpace 未列出的教師（避免遺失手動補齊的特殊教師分機）
+      const mergedExtensions = Object.assign({}, (state.termData.meta && state.termData.meta.extensions) || {}, built.extensions);
+      syncInfo.extensionCount = Object.keys(mergedExtensions).length;
+
+      if (db) {
+        await db.ref(`terms/${term}/schedule`).set(built.schedule);
+        await db.ref(`terms/${term}/meta`).update({
+          classCounts: campusSyncDraft.classCounts,
+          teachers: built.teachers,
+          extensions: mergedExtensions,
+          rowCount: built.rowCount,
+          campusSyncInfo: syncInfo,
+          updatedAt: Date.now()
+        });
+      }
       closeCampusSyncModal();
-      toast(`✅ 已同步並凍結快照：${p.stats.classCount} 班、${p.rowCount} 節、${p.stats.teacherCount} 位教師、${p.stats.extensionCount} 筆分機`);
+      toast(`✅ 已凍結寫入 iSpace 快照：${syncInfo.classCount} 班、${built.teachers.length} 位教師、${syncInfo.extensionCount} 筆分機！`);
     } catch (err) {
-      toast('寫入失敗：' + (err && err.message ? err.message : err));
+      alert('寫入 iSpace 快照失敗：' + err.message);
     } finally {
       btn.disabled = false;
-      btn.textContent = origText;
+      btn.textContent = '✅ 確認寫入並凍結為本學期快照';
     }
   };
 
   function renderSetupStatus() {
     const m = state.termData.meta || {};
     const c = m.classCounts || Core.DEFAULT_CLASS_COUNTS;
-    const extCnt = m.extensions ? Object.keys(m.extensions).length : 0;
-    const tCnt = Array.isArray(m.teachers) ? m.teachers.length : 0;
+    const tCnt = (m.teachers || []).length;
+    const extCnt = Object.keys(m.extensions || {}).length;
+
+    // 備援 CSV 區狀態字樣維持精確更新
+    document.getElementById('stcStatus').textContent = m.rowCount
+      ? `✅ 目前課表：${m.rowCount} 筆（七:${c[7]}班 / 八:${c[8]}班 / 九:${c[9]}班，${tCnt} 位教師）`
+      : '尚未匯入課表';
+    document.getElementById('extStatus').textContent = extCnt
+      ? `✅ 目前已載入 ${extCnt} 筆教師分機資料`
+      : '尚未匯入分機表（不影響監考與領卷功能）';
+
+    // 頂部 iSpace 同步狀態徽章與詳情
     const badge = document.getElementById('campusSyncBadge');
     const syncBox = document.getElementById('campusSyncStatus');
-
     if (m.campusSyncInfo && m.campusSyncInfo.syncedAt) {
       const info = m.campusSyncInfo;
       const syncDateStr = formatIsoLocal(new Date(info.syncedAt).toISOString());
-      const srcStr = info.sourceUpdatedAt ? formatIsoLocal(info.sourceUpdatedAt) : '未記錄';
-      const mappings = Array.isArray(info.appliedMappings) ? info.appliedMappings : [];
-      const mapText = mappings.length
-        ? `<br><strong>異體字對齊：</strong>${mappings.map(mp => escapeHtml(`${mp.from} → ${mp.to}` + (mp.mode === 'office' ? '（以教師總表為主）' : '（以課表為主）'))).join('、')}`
-        : '';
-      if (badge) {
-        badge.className = 'badge-ok';
-        badge.textContent = `已凍結快照・${syncDateStr}`;
-      }
-      if (syncBox) {
-        syncBox.innerHTML =
-          `<strong>目前快照：</strong>${info.classCount || ((c[7]||0)+(c[8]||0)+(c[9]||0))} 班（七 ${c[7]||0}／八 ${c[8]||0}／九 ${c[9]||0}）｜<strong>${m.rowCount || 0}</strong> 節課表｜<strong>${tCnt}</strong> 位授課教師｜<strong>${extCnt}</strong> 筆分機<br>` +
-          `<strong>iSpace 來源時間：</strong>${escapeHtml(srcStr)}｜<strong>同步凍結時間：</strong>${escapeHtml(syncDateStr)}` +
-          mapText;
-      }
+      const srcDateStr = formatIsoLocal(info.sourceUpdatedAt);
+      const extFromCsv = info.extSource === 'csv' && info.extUpdatedAt;
+      badge.className = extFromCsv ? 'badge-warn' : 'badge-ok';
+      badge.textContent = extFromCsv ? 'iSpace 課表快照＋CSV 分機' : `已凍結快照・${syncDateStr}`;
+      syncBox.innerHTML =
+        `<strong>目前資料來源：</strong>iSpace 凍結快照（${escapeHtml(syncDateStr)} 寫入；iSpace 原始更新：${escapeHtml(srcDateStr)}）` +
+        `<br><strong>快照內容：</strong>${m.rowCount || info.rowCount || 0} 節課表（七:${c[7]}班／八:${c[8]}班／九:${c[9]}班）、${tCnt} 位教師、${extCnt} 筆處室分機` +
+        (info.missingCount ? ` <span style="color:#b45309;font-weight:700;">（缺 ${info.missingCount} 格）</span>` : '') +
+        (info.variantResolvedCount ? ` <span style="color:#1e40af;font-weight:600;">（已確認 ${info.variantResolvedCount} 組異體字）</span>` : '') +
+        (extFromCsv
+          ? `<br><strong>分機覆寫：</strong><span style="color:#b45309;font-weight:700;">已於 ${escapeHtml(formatIsoLocal(new Date(info.extUpdatedAt).toISOString()))} 手動匯入 <code>分機.csv</code>（共 ${extCnt} 筆）</span>`
+          : '');
     } else if (m.rowCount || extCnt) {
-      if (badge) {
-        badge.className = 'badge-idle';
-        badge.textContent = '目前使用 CSV 資料';
-      }
-      if (syncBox) {
-        syncBox.innerHTML =
-          `目前尚未執行 iSpace 一鍵同步；現有資料來自手動 CSV 匯入：<strong>${m.rowCount || 0}</strong> 節課表（七 ${c[7]||0}／八 ${c[8]||0}／九 ${c[9]||0}）、<strong>${tCnt}</strong> 位教師、<strong>${extCnt}</strong> 筆分機。`;
-      }
+      badge.className = 'badge-idle';
+      badge.textContent = '目前使用 CSV 資料';
+      syncBox.innerHTML =
+        `目前學期使用手動 CSV 資料：<strong>${m.rowCount || 0}</strong> 節課表（七:${c[7]}班／八:${c[8]}班／九:${c[9]}班）、<strong>${tCnt}</strong> 位教師、<strong>${extCnt}</strong> 筆分機。點擊右側按鈕可隨時改從 iSpace 預覽同步並凍結為快照。`;
     } else {
-      if (badge) {
-        badge.className = 'badge-idle';
-        badge.textContent = '尚未從 iSpace 同步';
-      }
-      if (syncBox) {
-        syncBox.textContent = '目前尚未匯入課表或從 iSpace 同步。請點選上方「抓取並預覽 iSpace 最新資料」建立本學期快照。';
-      }
+      badge.className = 'badge-idle';
+      badge.textContent = '尚未從 iSpace 同步';
+      syncBox.textContent = '目前尚未匯入課表或從 iSpace 同步。建議點擊右側按鈕一鍵預覽並凍結快照。';
     }
-
-    document.getElementById('stcStatus').textContent = m.rowCount
-      ? `目前雲端共有：${m.rowCount} 筆課表｜七年級 ${c[7]||0} 班、八年級 ${c[8]||0} 班、九年級 ${c[9]||0} 班`
-      : '目前尚未匯入本學期課表';
-    document.getElementById('extStatus').textContent = extCnt
-      ? `目前雲端共有：${extCnt} 位教師分機資料`
-      : '尚未匯入教師分機表';
   }
 
   document.getElementById('chkDanmaku').onchange = e => {
     writeConfig({ danmakuEnabled: e.target.checked });
-    toast(`已${e.target.checked ? '開啟' : '關閉'} iPad 掃描站直播彈幕特效`);
+    toast(e.target.checked ? '已開啟 iPad 直播彈幕特效' : '已關閉 iPad 直播彈幕特效');
   };
 
   document.getElementById('btnSavePin').onclick = () => {
-    const pin = document.getElementById('newPinInput').value.trim();
-    if (!/^\d{4,6}$/.test(pin)) { toast('PIN 碼請輸入 4～6 位數字'); return; }
-    writeConfig({ pin });
+    const p = document.getElementById('newPinInput').value.trim();
+    if (p.length < 4) { toast('PIN 碼至少需要 4 碼'); return; }
+    writeConfig({ pin: p });
     document.getElementById('newPinInput').value = '';
-    toast('管理後台 PIN 碼已更新');
+    toast('✅ 管理後台 PIN 碼已更新');
   };
 
-  // Auto-refresh clock every 30s
+  // 每 30 秒刷新即時時段
   setInterval(() => {
     if (state.unlocked && state.mode === 'live') syncUIFromState();
   }, 30000);
