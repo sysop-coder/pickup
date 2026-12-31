@@ -7,7 +7,8 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="firebase-config.js?v=30"></script>
+<script src="https://sysop-coder.github.io/ispace/campus-api.js" async></script>
+<script src="firebase-config.js?v=32"></script>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -273,6 +274,127 @@
     background: #ffffff; border: 1px solid var(--border-strong); color: #334155;
   }
   .btn-outline:hover { background: #f8fafc; border-color: #94a3b8; filter: none; }
+
+  /* iSpace 同步區塊與預覽彈窗 (v32) */
+  .sync-hero {
+    background: linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%);
+    border: 1.5px solid #bfdbfe;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-top: 12px;
+  }
+  .sync-status-box {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-size: 0.86rem;
+    color: #334155;
+    line-height: 1.6;
+  }
+  .backup-details {
+    margin-top: 14px;
+    background: var(--panel2);
+    border: 1px dashed var(--border-strong);
+    border-radius: 10px;
+    padding: 10px 14px;
+  }
+  .backup-details > summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: #475569;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .backup-details > summary::-webkit-details-marker { display: none; }
+  .backup-details[open] > summary {
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sync-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+  }
+  .sync-stat-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 10px;
+    text-align: center;
+  }
+  .sync-stat-val {
+    font-size: 1.25rem;
+    font-weight: 900;
+    color: #1e3a8a;
+    line-height: 1.2;
+  }
+  .sync-stat-lbl {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 2px;
+    font-weight: 600;
+  }
+  .sync-alert {
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.87rem;
+    line-height: 1.55;
+    border: 1px solid;
+  }
+  .sync-alert-ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+  .sync-alert-warn { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+  .sync-alert-err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .sync-alert-info { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+  .sync-variant-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #ffffff;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    padding: 10px;
+    margin-top: 8px;
+  }
+  .sync-nonsched-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+  .sync-nonsched-chip {
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.8rem;
+    color: #334155;
+  }
+  .badge-ok {
+    background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857;
+    border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; font-weight: 700;
+  }
+  .badge-idle {
+    background: #f8fafc; border: 1px solid var(--border-strong); color: #64748b;
+    border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; font-weight: 700;
+  }
+  .sync-modal-body {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-right: 4px;
+    flex: 1;
+    min-height: 0;
+  }
 
   /* Date Picker Trigger */
   .date-trigger {
@@ -939,40 +1061,70 @@
 
     <!-- TAB 4: 學期、課表與人數設定 -->
     <div id="tabSetup" class="tab-panel">
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-title">1. 學期管理與匯入 STC_配課表.csv</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-            <input id="newTermInput" class="inp" placeholder="新學期代碼，例：115-2" style="width:170px;" />
-            <button id="btnCreateTerm" class="btn btn-blue btn-sm">➕ 新增並切換學期</button>
-          </div>
-          <p class="muted" style="margin-bottom:10px;">
-            上傳 STC 匯出的 <code>STC_配課表.csv</code>（自動偵測 UTF-8 / Big5），重匯課表不會清除已匯入的分機表、各班人數與考程表。
-          </p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <input id="stcFileInput" type="file" accept=".csv" class="inp" style="flex:1;" />
-            <button id="btnImportStc" class="btn btn-green">📤 匯入 STC 課表</button>
-          </div>
-          <div id="stcStatus" class="muted" style="margin-top:8px;"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">2. 匯入教師分機表（分機.csv）</div>
-          <p class="muted" style="margin-bottom:10px;">
-            匯入後，即時領卷燈號牆卡片將自動顯示每位老師的 <strong>處室/分機</strong>（例如：圖書館/5503）。支援 UTF-8 / Big5 編碼。
-          </p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <input id="extFileInput" type="file" accept=".csv" class="inp" style="flex:1;" />
-            <button id="btnImportExt" class="btn btn-green">📤 匯入分機表</button>
-          </div>
-          <div id="extStatus" class="muted" style="margin-top:8px;"></div>
-        </div>
-      </div>
-
-      <!-- 3. 全校各班應到人數管理（預設收合折疊面板） -->
       <div class="card">
         <div class="card-title">
-          <span>3. 全校各班應到人數管理（匯入 all.xlsx ＋ 手動微調）</span>
+          <span>1. 學期管理與 iSpace 一鍵同步課表／分機</span>
+          <span id="campusSyncBadge" class="badge-idle">尚未從 iSpace 同步</span>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input id="newTermInput" class="inp" placeholder="新學期代碼，例：115-2" style="width:185px;" />
+          <button id="btnCreateTerm" class="btn btn-blue btn-sm">➕ 新增並切換學期</button>
+        </div>
+
+        <div class="sync-hero">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div style="flex:1;min-width:240px;">
+              <div style="font-weight:800;font-size:0.98rem;color:#1e3a8a;margin-bottom:4px;">
+                🔄 從 iSpace 一鍵同步課表與教師分機（凍結快照）
+              </div>
+              <div class="muted" style="color:#334155;">
+                透過 <code>campus-api.js</code> 讀取公開課表與處室分機，先在預覽視窗檢查缺格、衝堂與異體字（預設以教師總表為準），確認後才寫入本系統凍結為本學期快照；<strong>不會讀取教室 IP 或私密節點，也不會覆蓋各班人數、考程表、代課與領卷紀錄</strong>。
+              </div>
+            </div>
+            <button id="btnPreviewCampusSync" class="btn btn-green" style="white-space:nowrap;padding:10px 16px;">
+              🔄 抓取並預覽 iSpace 最新資料
+            </button>
+          </div>
+          <div id="campusSyncStatus" class="sync-status-box">
+            目前尚未執行 iSpace 同步。
+          </div>
+        </div>
+
+        <details id="csvBackupDetails" class="backup-details">
+          <summary>🛠️ 備援：手動匯入 STC_配課表.csv ／ 分機.csv（離線或 iSpace 異常時展開使用）</summary>
+          <div class="grid-2" style="gap:12px;">
+            <div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px;">
+              <div style="font-weight:700;font-size:0.92rem;color:#1e293b;margin-bottom:6px;">備援 A：匯入 STC_配課表.csv</div>
+              <p class="muted" style="margin-bottom:8px;">
+                自動偵測 UTF-8 / Big5。新學期 iSpace 尚未更新完成，或需緊急手動補課表時使用。
+              </p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input id="stcFileInput" type="file" accept=".csv" class="inp" style="flex:1;min-width:140px;" />
+                <button id="btnImportStc" class="btn btn-outline btn-sm">📤 匯入 STC 課表</button>
+              </div>
+              <div id="stcStatus" class="muted" style="margin-top:6px;"></div>
+            </div>
+
+            <div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px;">
+              <div style="font-weight:700;font-size:0.92rem;color:#1e293b;margin-bottom:6px;">備援 B：匯入教師分機表（分機.csv）</div>
+              <p class="muted" style="margin-bottom:8px;">
+                僅更新即時燈號牆與代課選單上的 <strong>處室/分機</strong>，支援 UTF-8 / Big5 編碼。
+              </p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input id="extFileInput" type="file" accept=".csv" class="inp" style="flex:1;min-width:140px;" />
+                <button id="btnImportExt" class="btn btn-outline btn-sm">📤 匯入分機表</button>
+              </div>
+              <div id="extStatus" class="muted" style="margin-top:6px;"></div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- 2. 全校各班應到人數管理（預設收合折疊面板） -->
+      <div class="card">
+        <div class="card-title">
+          <span>2. 全校各班應到人數管理（匯入 all.xlsx ＋ 手動微調）</span>
           <span id="studentCountSummary" class="live-badge">尚未匯入人數</span>
         </div>
         <p class="muted" style="margin-bottom:10px;">
@@ -992,9 +1144,9 @@
         </div>
       </div>
 
-      <!-- 4. 直播彈幕與 PIN 碼 -->
+      <!-- 3. 直播彈幕與 PIN 碼 -->
       <div class="card">
-        <div class="card-title">4. 系統偏好與安全設定</div>
+        <div class="card-title">3. 系統偏好與安全設定</div>
         <div class="grid-2">
           <div class="switch-row">
             <div>
@@ -1075,6 +1227,24 @@
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
       <button type="button" id="btnCancelQuickSub" class="btn btn-outline">取消</button>
       <button type="button" id="btnConfirmQuickSub" class="btn btn-green">✅ 套用並立刻列印</button>
+    </div>
+  </div>
+</div>
+
+<!-- iSpace 課表與分機同步預覽視窗 (v32) -->
+<div id="modalCampusSync" class="modal-backdrop">
+  <div class="modal" style="max-width:740px;max-height:90vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <span>🔄 iSpace 課表與分機同步預覽（凍結快照）</span>
+      <button type="button" class="modal-close" id="btnCloseCampusSync">&times;</button>
+    </div>
+    <div id="campusSyncModalBody" class="sync-modal-body"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px solid var(--border);">
+      <span class="muted" style="font-size:0.8rem;">按下確認後將寫入本學期快照，iPad 掃描站與列印頁即同步使用。</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="btnCancelCampusSync" class="btn btn-outline">取消</button>
+        <button type="button" id="btnConfirmCampusSync" class="btn btn-green">✅ 確認寫入並凍結為本學期快照</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1504,7 +1674,8 @@
       const snapSetup = JSON.stringify({
         r: state.termData.meta.rowCount || 0,
         c: state.termData.meta.classCounts || null,
-        e: Object.keys(state.termData.meta.extensions || {}).length
+        e: Object.keys(state.termData.meta.extensions || {}).length,
+        cs: state.termData.meta.campusSyncInfo ? (state.termData.meta.campusSyncInfo.syncedAt || 0) : 0
       });
 
       if (snapTeachers !== state.lastSnapshots.teachers) {
@@ -3699,15 +3870,353 @@
     toast(`已儲存 ${cnt} 班應到人數（全校共 ${total} 人）`);
   };
 
+  // ---------------------------------------------------------
+  // iSpace 一鍵同步課表與分機 (v32 方案 B：預覽 + 凍結快照)
+  // ---------------------------------------------------------
+  const campusSyncState = {
+    rawData: null,
+    nameModes: {}, // { [scheduleName]: 'office' | 'schedule' | 'none' }
+    parsed: null
+  };
+
+  function formatIsoLocal(isoStr) {
+    if (!isoStr) return '未知時間';
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return String(isoStr);
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function ensureCampusApiLoaded(timeoutMs = 8000) {
+    if (window.CampusAPI && typeof window.CampusAPI.load === 'function') {
+      return Promise.resolve(window.CampusAPI);
+    }
+    return new Promise((resolve, reject) => {
+      const start = Date.now();
+      const existing = document.querySelector('script[src*="campus-api.js"]');
+      const poll = () => {
+        if (window.CampusAPI && typeof window.CampusAPI.load === 'function') {
+          resolve(window.CampusAPI);
+        } else if (Date.now() - start >= timeoutMs) {
+          reject(new Error('無法載入 iSpace campus-api.js（請確認網路與 HTTPS 連線，或先改用下方 CSV 備援匯入）'));
+        } else {
+          setTimeout(poll, 200);
+        }
+      };
+      if (!existing) {
+        const s = document.createElement('script');
+        s.src = 'https://sysop-coder.github.io/ispace/campus-api.js';
+        s.async = true;
+        s.onerror = () => reject(new Error('載入 campus-api.js 失敗（可能被網路阻擋或 GitHub Pages 暫時無法連線）'));
+        document.head.appendChild(s);
+      }
+      poll();
+    });
+  }
+
+  function findNameRefsInSubstitutes(name) {
+    const hits = [];
+    const target = String(name || '').trim();
+    if (!target) return hits;
+    const subs = state.termData.substitutes || {};
+    Object.keys(subs).forEach(dateStr => {
+      const daySub = subs[dateStr] || {};
+      const byT = daySub.byTeacher || {};
+      Object.keys(byT).forEach(p => {
+        const mp = byT[p] || {};
+        if (mp[target]) hits.push(`${dateStr} 第${p === 'ALL' ? '全天' : p + '節'}（請假：${target}）`);
+        Object.keys(mp).forEach(origT => {
+          const val = mp[origT];
+          const rep = typeof val === 'string' ? val : (val && val.name);
+          if (rep === target) hits.push(`${dateStr} 第${p === 'ALL' ? '全天' : p + '節'}（代課：${target}）`);
+        });
+      });
+      const byC = daySub.byClass || {};
+      Object.keys(byC).forEach(p => {
+        const mp = byC[p] || {};
+        Object.keys(mp).forEach(cc => {
+          const val = mp[cc];
+          const rep = typeof val === 'string' ? val : (val && val.name);
+          if (rep === target) hits.push(`${dateStr} 第${p}節 ${cc}班（指定代監考：${target}）`);
+        });
+      });
+      const swaps = daySub.swaps || {};
+      Object.keys(swaps).forEach(p => {
+        const mp = swaps[p] || {};
+        if (mp[target]) hits.push(`${dateStr} 第${p}節（互調：${target}）`);
+      });
+    });
+    return hits;
+  }
+
+  function renderCampusSyncModal() {
+    if (!campusSyncState.rawData) return;
+    const parsed = Core.parseCampusSnapshot(campusSyncState.rawData, {
+      defaultVariantMode: 'office',
+      nameModes: campusSyncState.nameModes
+    });
+    campusSyncState.parsed = parsed;
+
+    const st = parsed.stats;
+    const an = parsed.anomalies;
+    const c = parsed.classCounts;
+
+    an.variantCandidates.forEach(v => {
+      if (!campusSyncState.nameModes[v.scheduleName]) {
+        campusSyncState.nameModes[v.scheduleName] = v.mode;
+      }
+    });
+
+    const parts = [];
+
+    parts.push(`
+      <div class="sync-alert sync-alert-info">
+        <strong>來源版本：</strong>iSpace <code>public_campus</code> 更新於 <strong>${escapeHtml(formatIsoLocal(parsed.sourceUpdatedAt))}</strong>
+        （目前寫入目標學期：<strong>${escapeHtml(state.config.activeTerm)}</strong>）
+      </div>
+      <div class="sync-stat-grid">
+        <div class="sync-stat-box">
+          <div class="sync-stat-val">${st.classCount} 班</div>
+          <div class="sync-stat-lbl">七 ${c[7]||0} / 八 ${c[8]||0} / 九 ${c[9]||0}</div>
+        </div>
+        <div class="sync-stat-box">
+          <div class="sync-stat-val">${st.parsedSlots} / ${st.expectedSlots}</div>
+          <div class="sync-stat-lbl">有效課表節數</div>
+        </div>
+        <div class="sync-stat-box">
+          <div class="sync-stat-val">${st.teacherCount} 位</div>
+          <div class="sync-stat-lbl">授課教師（選單）</div>
+        </div>
+        <div class="sync-stat-box">
+          <div class="sync-stat-val">${st.extensionCount} 筆</div>
+          <div class="sync-stat-lbl">教師／處室分機</div>
+        </div>
+      </div>
+      <div class="muted" style="font-size:0.81rem;">
+        已自動篩除 ${st.specialRoomsCount} 間專科／行政空間、${st.emptyRoomSlotsCount} 個教室空位、${st.ignoredOfficeCount} 筆佔位／空座位；<strong>完全略過 <code>extraInfo</code>（教室內網 IP）與所有私密節點</strong>。
+      </div>
+    `);
+
+    if (an.variantCandidates.length > 0) {
+      let rowsHtml = '';
+      const subWarnList = [];
+      an.variantCandidates.forEach(cand => {
+        const curMode = campusSyncState.nameModes[cand.scheduleName] || 'office';
+        if (curMode === 'office') {
+          const hits = findNameRefsInSubstitutes(cand.scheduleName);
+          if (hits.length) {
+            subWarnList.push(`<li>既有代課紀錄含「<strong>${escapeHtml(cand.scheduleName)}</strong>」：${escapeHtml(hits.slice(0, 4).join('、'))}${hits.length > 4 ? ` 等 ${hits.length} 筆` : ''} — 同步後請記得至代課管理頁更新為「<strong>${escapeHtml(cand.officeName)}</strong>」。</li>`);
+          }
+        }
+        const reasonTxt = cand.reason === 'homeroom'
+          ? `同班導師（${cand.homeroomClass} 班）姓名異體字`
+          : '姓名僅差 1 字（疑似異體字）';
+        rowsHtml += `
+          <div class="sync-variant-row">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+              <div>
+                <strong>課表「${escapeHtml(cand.scheduleName)}」</strong>（${cand.slotCount} 節：${escapeHtml(cand.sampleClasses.join('、'))}）
+                ↔
+                <strong>教師總表「${escapeHtml(cand.officeName)}」</strong>（${escapeHtml(cand.officeLoc)}/${escapeHtml(cand.officeExt)}）
+              </div>
+              <span style="font-size:0.78rem;background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;font-weight:700;">${escapeHtml(reasonTxt)}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label style="font-size:0.84rem;font-weight:700;color:#334155;">對齊方式：</label>
+              <select class="sel sync-variant-sel" data-sname="${escapeHtml(cand.scheduleName)}" style="flex:1;min-width:260px;">
+                <option value="office" ${curMode === 'office' ? 'selected' : ''}>以教師總表為主（預設）：課表與名單統一轉成「${escapeHtml(cand.officeName)}」</option>
+                <option value="schedule" ${curMode === 'schedule' ? 'selected' : ''}>以課表為主：課表保留「${escapeHtml(cand.scheduleName)}」並連結 ${escapeHtml(cand.officeLoc)}/${escapeHtml(cand.officeExt)}</option>
+                <option value="none" ${curMode === 'none' ? 'selected' : ''}>不自動對齊：各自保留原狀（${escapeHtml(cand.scheduleName)} 將無分機資料）</option>
+              </select>
+            </div>
+          </div>
+        `;
+      });
+
+      parts.push(`
+        <div class="sync-alert sync-alert-warn">
+          <div style="font-weight:800;margin-bottom:4px;">⚠️ 偵測到 ${an.variantCandidates.length} 組姓名異體字／差異（已預設「以教師總表為主」自動對齊）</div>
+          ${rowsHtml}
+          ${subWarnList.length ? `<ul style="margin:8px 0 0 18px;font-size:0.83rem;color:#991b1b;">${subWarnList.join('')}</ul>` : ''}
+        </div>
+      `);
+    }
+
+    const issues = [];
+    if (an.missingCells.length) {
+      issues.push(`缺課格數：<strong>${an.missingCells.length} 節</strong>（例：${an.missingCells.slice(0, 4).map(x => `${x.classCode} ${x.day}第${x.period}節`).join('、')}）`);
+    }
+    if (an.unparsedCells.length) {
+      issues.push(`無法解析格式：<strong>${an.unparsedCells.length} 格</strong>（例：${escapeHtml(an.unparsedCells.slice(0, 3).map(x => `${x.classCode}「${x.raw}」`).join('、'))}）`);
+    }
+    if (an.doubleBooked.length) {
+      issues.push(`同節師資衝堂：<strong>${an.doubleBooked.length} 筆</strong>（例：${escapeHtml(an.doubleBooked.slice(0, 3).map(x => `${x.teacher} ${x.day}第${x.period}節(${x.classes.join('/')})`).join('、'))}）`);
+    }
+    if (an.duplicateClasses.length) {
+      issues.push(`重複班級代碼：<strong>${escapeHtml(an.duplicateClasses.join('、'))}</strong>`);
+    }
+    if (an.duplicateOfficeNames.length) {
+      issues.push(`處室表重複姓名：<strong>${escapeHtml(an.duplicateOfficeNames.map(x => x.name).join('、'))}</strong>`);
+    }
+    if (an.missingExtTeachers.length) {
+      issues.push(`仍查無處室／分機之授課教師（${an.missingExtTeachers.length} 位）：<strong>${escapeHtml(an.missingExtTeachers.join('、'))}</strong>`);
+    }
+
+    if (issues.length === 0) {
+      parts.push(`<div class="sync-alert sync-alert-ok">✅ <strong>體檢通過：</strong>無缺格、無格式異常、無同節衝堂，全部 ${st.teacherCount} 位授課教師皆已對應處室與 4 碼分機。</div>`);
+    } else {
+      parts.push(`
+        <div class="sync-alert sync-alert-err">
+          <div style="font-weight:800;margin-bottom:4px;">⚠️ 發現以下異常項目，請確認是否仍要寫入：</div>
+          <ul style="margin:0 0 0 18px;">${issues.map(i => `<li>${i}</li>`).join('')}</ul>
+        </div>
+      `);
+    }
+
+    if (an.nonScheduledOffice.length > 0) {
+      const chips = an.nonScheduledOffice.map(p =>
+        `<span class="sync-nonsched-chip">${escapeHtml(p.name)}（${escapeHtml(p.loc)}/${escapeHtml(p.ext)}${p.role ? '・' + escapeHtml(p.role) : ''}）</span>`
+      ).join('');
+      parts.push(`
+        <details style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:9px 12px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:0.86rem;color:#334155;">
+            ℹ️ 另外 ${an.nonScheduledOffice.length} 位無一般班課表人員：僅收錄分機，不列入代課／空堂教師名單（點擊展開）
+          </summary>
+          <div class="sync-nonsched-list">${chips}</div>
+        </details>
+      `);
+    }
+
+    const body = document.getElementById('campusSyncModalBody');
+    body.innerHTML = parts.join('');
+    body.querySelectorAll('.sync-variant-sel').forEach(sel => {
+      sel.onchange = () => {
+        campusSyncState.nameModes[sel.dataset.sname] = sel.value;
+        renderCampusSyncModal();
+      };
+    });
+  }
+
+  document.getElementById('btnPreviewCampusSync').onclick = async () => {
+    const btn = document.getElementById('btnPreviewCampusSync');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ 正在連線抓取 iSpace...';
+    try {
+      const api = await ensureCampusApiLoaded();
+      const rawData = await api.load({ includeClassrooms: true, forceRefresh: true });
+      campusSyncState.rawData = rawData;
+      campusSyncState.nameModes = {};
+      const testParsed = Core.parseCampusSnapshot(rawData, { defaultVariantMode: 'office' });
+      testParsed.anomalies.variantCandidates.forEach(v => {
+        campusSyncState.nameModes[v.scheduleName] = 'office';
+      });
+      renderCampusSyncModal();
+      document.getElementById('modalCampusSync').style.display = 'flex';
+    } catch (err) {
+      toast('抓取失敗：' + (err && err.message ? err.message : err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  };
+
+  function closeCampusSyncModal() {
+    document.getElementById('modalCampusSync').style.display = 'none';
+  }
+  document.getElementById('btnCloseCampusSync').onclick = closeCampusSyncModal;
+  document.getElementById('btnCancelCampusSync').onclick = closeCampusSyncModal;
+
+  document.getElementById('btnConfirmCampusSync').onclick = async () => {
+    if (!campusSyncState.parsed) return;
+    if (!db) { toast('尚未連線至雲端資料庫'); return; }
+    const btn = document.getElementById('btnConfirmCampusSync');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ 寫入凍結快照中...';
+    try {
+      const p = campusSyncState.parsed;
+      const term = state.config.activeTerm;
+      const syncedAt = Date.now();
+      const campusSyncInfo = {
+        source: 'ispace',
+        sourceUpdatedAt: p.sourceUpdatedAt || '',
+        syncedAt,
+        classCount: p.stats.classCount,
+        rowCount: p.rowCount,
+        teacherCount: p.stats.teacherCount,
+        extensionCount: p.stats.extensionCount,
+        appliedMappings: p.anomalies.appliedMappings || []
+      };
+      await db.ref(`terms/${term}/schedule`).set(p.schedule);
+      await db.ref(`terms/${term}/meta`).update({
+        classCounts: p.classCounts,
+        teachers: p.teachers,
+        extensions: p.extensions,
+        rowCount: p.rowCount,
+        campusSyncInfo,
+        updatedAt: syncedAt
+      });
+      closeCampusSyncModal();
+      toast(`✅ 已同步並凍結快照：${p.stats.classCount} 班、${p.rowCount} 節、${p.stats.teacherCount} 位教師、${p.stats.extensionCount} 筆分機`);
+    } catch (err) {
+      toast('寫入失敗：' + (err && err.message ? err.message : err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  };
+
   function renderSetupStatus() {
     const m = state.termData.meta || {};
     const c = m.classCounts || Core.DEFAULT_CLASS_COUNTS;
-    document.getElementById('stcStatus').textContent = m.rowCount
-      ? `目前已匯入：${m.rowCount} 筆課表｜七年級 ${c[7]||0} 班、八年級 ${c[8]||0} 班、九年級 ${c[9]||0} 班`
-      : '目前尚未匯入本學期 STC 課表';
     const extCnt = m.extensions ? Object.keys(m.extensions).length : 0;
+    const tCnt = Array.isArray(m.teachers) ? m.teachers.length : 0;
+    const badge = document.getElementById('campusSyncBadge');
+    const syncBox = document.getElementById('campusSyncStatus');
+
+    if (m.campusSyncInfo && m.campusSyncInfo.syncedAt) {
+      const info = m.campusSyncInfo;
+      const syncDateStr = formatIsoLocal(new Date(info.syncedAt).toISOString());
+      const srcStr = info.sourceUpdatedAt ? formatIsoLocal(info.sourceUpdatedAt) : '未記錄';
+      const mappings = Array.isArray(info.appliedMappings) ? info.appliedMappings : [];
+      const mapText = mappings.length
+        ? `<br><strong>異體字對齊：</strong>${mappings.map(mp => escapeHtml(`${mp.from} → ${mp.to}` + (mp.mode === 'office' ? '（以教師總表為主）' : '（以課表為主）'))).join('、')}`
+        : '';
+      if (badge) {
+        badge.className = 'badge-ok';
+        badge.textContent = `已凍結快照・${syncDateStr}`;
+      }
+      if (syncBox) {
+        syncBox.innerHTML =
+          `<strong>目前快照：</strong>${info.classCount || ((c[7]||0)+(c[8]||0)+(c[9]||0))} 班（七 ${c[7]||0}／八 ${c[8]||0}／九 ${c[9]||0}）｜<strong>${m.rowCount || 0}</strong> 節課表｜<strong>${tCnt}</strong> 位授課教師｜<strong>${extCnt}</strong> 筆分機<br>` +
+          `<strong>iSpace 來源時間：</strong>${escapeHtml(srcStr)}｜<strong>同步凍結時間：</strong>${escapeHtml(syncDateStr)}` +
+          mapText;
+      }
+    } else if (m.rowCount || extCnt) {
+      if (badge) {
+        badge.className = 'badge-idle';
+        badge.textContent = '目前使用 CSV 資料';
+      }
+      if (syncBox) {
+        syncBox.innerHTML =
+          `目前尚未執行 iSpace 一鍵同步；現有資料來自手動 CSV 匯入：<strong>${m.rowCount || 0}</strong> 節課表（七 ${c[7]||0}／八 ${c[8]||0}／九 ${c[9]||0}）、<strong>${tCnt}</strong> 位教師、<strong>${extCnt}</strong> 筆分機。`;
+      }
+    } else {
+      if (badge) {
+        badge.className = 'badge-idle';
+        badge.textContent = '尚未從 iSpace 同步';
+      }
+      if (syncBox) {
+        syncBox.textContent = '目前尚未匯入課表或從 iSpace 同步。請點選上方「抓取並預覽 iSpace 最新資料」建立本學期快照。';
+      }
+    }
+
+    document.getElementById('stcStatus').textContent = m.rowCount
+      ? `目前雲端共有：${m.rowCount} 筆課表｜七年級 ${c[7]||0} 班、八年級 ${c[8]||0} 班、九年級 ${c[9]||0} 班`
+      : '目前尚未匯入本學期課表';
     document.getElementById('extStatus').textContent = extCnt
-      ? `目前已匯入：${extCnt} 位教師分機資料`
+      ? `目前雲端共有：${extCnt} 位教師分機資料`
       : '尚未匯入教師分機表';
   }
 
